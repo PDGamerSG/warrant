@@ -19,6 +19,15 @@ modules:
   sql:
     - key: main
       engine: mysql
+  jira:entityProperty:
+    # Creation marker on every issue Warrant creates; searched after a lost response.
+    - key: warrant-op-property
+      entityType: issue
+      propertyKey: warrant-op
+      values:
+        - path: operationId
+          type: string
+          searchAlias: warrantOperation
   function:
     - key: resolver
       handler: index.handler
@@ -37,3 +46,4 @@ app:
 permissions:
   scopes:
     - read:jira-work
+    - write:jira-work

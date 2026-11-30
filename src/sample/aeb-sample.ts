@@ -131,7 +131,10 @@ export interface SampleUpdate {
   id: string;
   summary: string;
   fromBuildId: string;
+  /** The current revision's change from the from-build. */
   change: BuildChange;
+  /** Earlier revisions, oldest first, loaded before the current one. */
+  history?: BuildChange[];
 }
 
 export const SAMPLE_UPDATES: SampleUpdate[] = [
@@ -146,6 +149,8 @@ export const SAMPLE_UPDATES: SampleUpdate[] = [
     summary: 'AEB brake threshold 1.2 s to 1.1 s',
     fromBuildId: B0.id,
     change: { parameters: { 'aeb.ttc_brake_s': 1.1 }, components: {} },
+    // Revision 1 proposed 1.15 s; the calibration study moved it to 1.1 s.
+    history: [{ parameters: { 'aeb.ttc_brake_s': 1.15 }, components: {} }],
   },
 ];
 
@@ -175,6 +180,45 @@ export function sampleInput(updateId: string, parameterEdits: Record<string, Par
     parameters: SAMPLE_PARAMETERS,
     components: SAMPLE_COMPONENTS,
     revision: { updateId, revision: 1, fromBuild: from, toBuild: to },
+    evidence: { builds: [...SAMPLE_BUILDS, to], runs: SAMPLE_RUNS, reports: [], assumptions: SAMPLE_ASSUMPTIONS, resolutions: [] },
+    access: { appCannotRead: new Set(), viewerCannotRead: new Set() },
+    asOf: '2026-12-01',
+  };
+}
+
+/** A stored revision's target build, as the engine needs it. */
+export interface RevisionBuild {
+  revision: number;
+  buildId: string;
+  buildSeq: number;
+  parameters: Record<string, ParamValue>;
+  components: Record<string, string>;
+}
+
+/** Engine input for a stored revision of a sample update, optionally with draft edits on top. */
+export function revisionInput(
+  updateId: string,
+  stored: RevisionBuild,
+  draftEdits: Record<string, ParamValue> = {},
+): EvaluateInput {
+  const update = SAMPLE_UPDATES.find((u) => u.id === updateId);
+  if (!update) throw new Error(`Unknown sample update ${updateId}`);
+  const from = SAMPLE_BUILDS.find((b) => b.id === update.fromBuildId);
+  if (!from) throw new Error(`Unknown build ${update.fromBuildId}`);
+  const isDraft = Object.keys(draftEdits).length > 0;
+  const to: Build = {
+    id: isDraft ? `${stored.buildId}-draft` : stored.buildId,
+    seq: stored.buildSeq,
+    lineage: from.lineage,
+    rxswin: from.rxswin,
+    parameters: { ...stored.parameters, ...draftEdits },
+    components: { ...stored.components },
+  };
+  return {
+    approval: SAMPLE_APPROVAL,
+    parameters: SAMPLE_PARAMETERS,
+    components: SAMPLE_COMPONENTS,
+    revision: { updateId, revision: stored.revision, fromBuild: from, toBuild: to },
     evidence: { builds: [...SAMPLE_BUILDS, to], runs: SAMPLE_RUNS, reports: [], assumptions: SAMPLE_ASSUMPTIONS, resolutions: [] },
     access: { appCannotRead: new Set(), viewerCannotRead: new Set() },
     asOf: '2026-12-01',

@@ -55,3 +55,10 @@ describe('schema status', () => {
     expect(schemaStatus([...all, 'v999_future']).state).toBe('ready');
   });
 });
+
+describe('issue operation table', () => {
+  it('keeps one operation per subject, so an issue is never created twice for it', () => {
+    const ddl = MIGRATIONS.find(([name]) => name === 'v017_create_issue_operation')?.[1] ?? '';
+    expect(ddl).toMatch(/UNIQUE KEY \w+ \(subject\)/);
+  });
+});

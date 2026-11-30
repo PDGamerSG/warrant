@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Inline, SectionMessage, SectionMessageAction, Spinner, Stack, Text } from '@forge/react';
-import { api } from './api';
+import { api, type UpdateSummary } from './api';
+import { SampleLoader } from './SampleLoader';
 import type { SchemaReport } from '../setup/schema';
 
-export function SetupCard() {
+export function SetupCard({ updates, onLoaded }: { updates: UpdateSummary[]; onLoaded: () => void }) {
   const [schema, setSchema] = useState<SchemaReport | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,11 +55,12 @@ export function SetupCard() {
 
   if (schema.state === 'ready') {
     return (
-      <SectionMessage appearance="success" title="Database ready">
-        <Text>
-          All {schema.required} setup steps are applied.
-        </Text>
-      </SectionMessage>
+      <Stack space="space.150">
+        <SectionMessage appearance="success" title="Database ready">
+          <Text>All {schema.required} setup steps are applied.</Text>
+        </SectionMessage>
+        <SampleLoader updates={updates} onLoaded={onLoaded} />
+      </Stack>
     );
   }
 

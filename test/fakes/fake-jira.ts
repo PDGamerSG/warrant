@@ -1,0 +1,103 @@
+// Fake Jira that can lose responses, lag its search index and reject requests.
+
+import {
+  JiraError,
+  OPERATION_PROPERTY,
+  type CreateField,
+  type CreateIssueBody,
+  type IssueRef,
+  type IssueTypeInfo,
+  type JiraPort,
+  type ProjectInfo,
+} from '../../src/jira/port';
+
+export interface FakeIssue extends IssueRef {
+  fields: Record<string, unknown>;
+  properties: Record<string, unknown>;
+  comments: string[];
+  indexed: boolean;
+}
+
+export class FakeJira implements JiraPort {
+  project: ProjectInfo = { id: '10000', key: 'KAN', name: 'AEB Validation' };
+  issueTypes: IssueTypeInfo[] = [
+    { id: '10001', name: 'Epic', subtask: false },
+    { id: '10002', name: 'Task', subtask: false },
+    { id: '10003', name: 'Subtask', subtask: true },
+  ];
+  fields: CreateField[] = [
+    { fieldId: 'project', name: 'Project', required: true, hasDefaultValue: false },
+    { fieldId: 'issuetype', name: 'Issue type', required: true, hasDefaultValue: false },
+    { fieldId: 'summary', name: 'Summary', required: true, hasDefaultValue: false },
+    { fieldId: 'description', name: 'Description', required: false, hasDefaultValue: false },
+    { fieldId: 'labels', name: 'Labels', required: false, hasDefaultValue: false },
+    { fieldId: 'reporter', name: 'Reporter', required: true, hasDefaultValue: true },
+  ];
+  issues: FakeIssue[] = [];
+  createCalls = 0;
+
+  /** Next create succeeds in Jira but the response is lost. */
+  loseNextResponse = false;
+  /** Next create is rejected before anything is created. */
+  rejectNext: JiraError | null = null;
+  /** New issues are not searchable until indexAll() runs. */
+  lagIndex = false;
+
+  async getProject(): Promise<ProjectInfo> {
+    return this.project;
+  }
+
+  async listIssueTypes(): Promise<IssueTypeInfo[]> {
+    return this.issueTypes;
+  }
+
+  async listCreateFields(): Promise<CreateField[]> {
+    return this.fields;
+  }
+
+  async createIssue(body: CreateIssueBody): Promise<IssueRef> {
+    this.createCalls += 1;
+    if (this.rejectNext) {
+      const error = this.rejectNext;
+      this.rejectNext = null;
+      throw error;
+    }
+    const n = this.issues.length + 1;
+    const issue: FakeIssue = {
+      id: String(20000 + n),
+      key: `${this.project.key}-${n}`,
+      fields: body.fields,
+      properties: Object.fromEntries(body.properties.map((p) => [p.key, p.value])),
+      comments: [],
+      indexed: !this.lagIndex,
+    };
+    this.issues.push(issue);
+    if (this.loseNextResponse) {
+      this.loseNextResponse = false;
+      throw new JiraError('socket hang up', null, true);
+    }
+    return { id: issue.id, key: issue.key };
+  }
+
+  async findByOperation(_projectId: string, operationId: string): Promise<IssueRef[]> {
+    return this.issues
+      .filter((i) => i.indexed && (i.properties[OPERATION_PROPERTY] as { operationId?: string })?.operationId === operationId)
+      .map((i) => ({ id: i.id, key: i.key }));
+  }
+
+  async addComment(issueId: string, text: string): Promise<void> {
+    const issue = this.issues.find((i) => i.id === issueId);
+    if (!issue) throw new JiraError('Issue does not exist', 404, false);
+    issue.comments.push(text);
+  }
+
+  indexAll(): void {
+    for (const i of this.issues) i.indexed = true;
+  }
+
+  byKey(key: string): FakeIssue {
+    const issue = this.issues.find((i) => i.key === key);
+    if (!issue) throw new Error(`No issue ${key}`);
+    return issue;
+  }
+}

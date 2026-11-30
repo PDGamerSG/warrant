@@ -239,6 +239,20 @@ export const MIGRATIONS: ReadonlyArray<readonly [name: string, ddl: string]> = [
       KEY idx_audit_at (at)
     )`,
   ],
+  [
+    // Exactly-once record for every issue Warrant creates (src/jira/create-once.ts).
+    'v017_create_issue_operation',
+    `CREATE TABLE IF NOT EXISTS issue_operation (
+      id VARCHAR(64) NOT NULL PRIMARY KEY,
+      subject VARCHAR(191) NOT NULL,
+      state VARCHAR(24) NOT NULL,
+      issue_id VARCHAR(32) NULL,
+      issue_key VARCHAR(64) NULL,
+      updated_ms BIGINT NOT NULL,
+      created_at DATETIME NOT NULL,
+      UNIQUE KEY uq_operation_subject (subject)
+    )`,
+  ],
 ];
 
 const last = MIGRATIONS[MIGRATIONS.length - 1];

@@ -33,13 +33,32 @@ Warrant supports the reviewer's decision; it does not certify or approve anythin
 | Path | What it holds |
 |---|---|
 | `src/engine/` | Pure, deterministic evidence engine and the R152 case matrix |
-| `src/sample/` | Fictional sample approval (every result labelled SAMPLE) |
+| `src/sample/` | Fictional sample approval (every result labelled SAMPLE) and the sample loader |
+| `src/updates/` | Stored update revisions: review and compare-and-set save |
+| `src/tasks/` | Re-test tasks on reviewer confirmation |
+| `src/jira/` | Preflight, exactly-once issue creation, issue bodies, Forge Jira client |
+| `src/store/` | Storage interface used by the logic above |
 | `src/view/` | View model for the project page and request validation |
-| `src/db/migrations.ts` | Forge SQL schema, one idempotent DDL statement per migration |
+| `src/db/` | Forge SQL schema (one idempotent DDL statement per migration) and the SQL store |
 | `src/setup/` | Queue-driven schema setup with retry |
 | `src/resolvers/` | Resolver functions for the UI |
 | `src/frontend/` | UI Kit project page |
 | `test/` | Release tests for the engine, schema checks |
+
+## Jira issues and tasks
+
+- **Preflight:** before creating anything, Warrant shows the project and issue type it will use and the required
+  fields it found, and stops if Jira requires a field it cannot fill.
+- **Exactly once:** every issue Warrant creates has an operation record written before the Jira call and a creation
+  marker (issue property `warrant-op`) set in the same request. After a lost response, Warrant searches the marker
+  first; while the search cannot yet rule out an earlier create, the item shows *Pending resolution* and nothing is
+  created twice.
+- **Revisions:** saving an edit creates the next revision. The unique (update, revision) key is the compare-and-set,
+  so a save or a task confirmation based on an older revision is rejected.
+- **Re-test tasks:** created only for the cases the reviewer confirms. A later revision reuses the open task and
+  comments the new target; a task the revision no longer needs is marked and commented, never deleted. Closing a task
+  changes nothing; only accepted evidence changes a case.
+- Jira calls run as the signed-in user, so Jira's own permissions apply.
 
 ## Development
 
@@ -60,6 +79,7 @@ database status and offers a retry if setup has not finished.
 ## Status
 
 - Engine core with release tests, R152 case matrix, Forge SQL schema and setup flow.
-- Project page: setup card, software update review on the sample approval with a what-if editor for the brake
-  threshold, and the modeled case table.
-- Next: updates as Jira issues, stored revisions, re-test tasks, the assessment record and the Rovo agent.
+- Project page: setup card with preflight and sample loader, software update review with draft preview and saved
+  revisions, re-test task confirmation, and the modeled case table.
+- Sample updates U-101 and U-102 load as Jira issues; the approval, cases and runs come from the bundled sample.
+- Next: evidence drawer, paste-a-result, the assessment record, the issue panel and the Rovo agent.

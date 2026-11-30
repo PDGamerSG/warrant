@@ -1,0 +1,242 @@
+// Store on Forge SQL. Uniqueness comes from the table keys: INSERT IGNORE on a
+// unique key is the compare-and-set for operations and revisions.
+
+import { sql, type UpdateQueryResponse } from '@forge/sql';
+import type { ParamValue } from '../engine/types';
+import type {
+  AuditEntry,
+  OperationRecord,
+  OperationState,
+  Store,
+  StoredRevision,
+  StoredUpdate,
+  TaskRecord,
+  TaskState,
+  TaskTarget,
+} from '../store/types';
+
+type Row = Record<string, unknown>;
+
+async function rows(query: string, ...params: unknown[]): Promise<Row[]> {
+  const result = await sql.prepare<Row>(query).bindParams(...params).execute();
+  return result.rows as Row[];
+}
+
+async function affected(query: string, ...params: unknown[]): Promise<number> {
+  const result = await sql.prepare<UpdateQueryResponse>(query).bindParams(...params).execute();
+  return result.rows.affectedRows;
+}
+
+const json = <T>(value: unknown): T => (typeof value === 'string' ? JSON.parse(value) : value) as T;
+const str = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
+const nullableStr = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
+const dateTime = (ms: number): string => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+const parseDateTime = (value: unknown): number => {
+  const s = str(value);
+  return Date.parse(s.includes('T') ? s : `${s.replace(' ', 'T')}Z`);
+};
+
+export interface SqlStoreOptions {
+  approvalId: string;
+  baselineBuildId: string;
+  lineage: string;
+  rxswin: string;
+}
+
+export class SqlStore implements Store {
+  constructor(private readonly options: SqlStoreOptions) {}
+
+  async nextSeq(name: string): Promise<number> {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const [row] = await rows('SELECT value FROM sequence_counter WHERE name = ?', name);
+      if (!row) {
+        if ((await affected('INSERT IGNORE INTO sequence_counter (name, value) VALUES (?, 1)', name)) === 1) return 1;
+        continue;
+      }
+      const current = Number(row.value);
+      const won = await affected(
+        'UPDATE sequence_counter SET value = ? WHERE name = ? AND value = ?',
+        current + 1,
+        name,
+        current,
+      );
+      if (won === 1) return current + 1;
+    }
+    throw new Error(`Could not take the next ${name} number; try again.`);
+  }
+
+  private toOperation(row: Row): OperationRecord {
+    return {
+      id: str(row.id),
+      subject: str(row.subject),
+      state: str(row.state) as OperationState,
+      issueId: nullableStr(row.issue_id),
+      issueKey: nullableStr(row.issue_key),
+      updatedMs: Number(row.updated_ms),
+    };
+  }
+
+  async claimOperation(subject: string, id: string, nowMs: number) {
+    const inserted = await affected(
+      `INSERT IGNORE INTO issue_operation (id, subject, state, issue_id, issue_key, updated_ms, created_at)
+       VALUES (?, ?, 'pending', NULL, NULL, ?, ?)`,
+      id,
+      subject,
+      nowMs,
+      dateTime(nowMs),
+    );
+    const [row] = await rows('SELECT * FROM issue_operation WHERE subject = ?', subject);
+    if (!row) throw new Error(`Operation for ${subject} could not be recorded.`);
+    return { record: this.toOperation(row), fresh: inserted === 1 };
+  }
+
+  async updateOperation(id: string, patch: { state: OperationState; issueId?: string; issueKey?: string }, nowMs: number) {
+    await affected(
+      `UPDATE issue_operation SET state = ?, issue_id = COALESCE(?, issue_id), issue_key = COALESCE(?, issue_key),
+       updated_ms = ? WHERE id = ?`,
+      patch.state,
+      patch.issueId ?? null,
+      patch.issueKey ?? null,
+      nowMs,
+      id,
+    );
+  }
+
+  private toUpdate(row: Row): StoredUpdate {
+    return {
+      id: str(row.id),
+      issueId: str(row.issue_id),
+      issueKey: str(row.issue_key),
+      currentRevision: Number(row.current_revision ?? 0),
+    };
+  }
+
+  private static readonly UPDATE_SELECT = `SELECT u.id, u.issue_id, u.issue_key,
+      COALESCE((SELECT MAX(r.revision) FROM update_revision r WHERE r.update_id = u.id), 0) AS current_revision
+    FROM software_update u`;
+
+  async getUpdate(id: string): Promise<StoredUpdate | null> {
+    const [row] = await rows(`${SqlStore.UPDATE_SELECT} WHERE u.id = ?`, id);
+    return row ? this.toUpdate(row) : null;
+  }
+
+  async listUpdates(): Promise<StoredUpdate[]> {
+    return (await rows(`${SqlStore.UPDATE_SELECT} WHERE u.approval_id = ? ORDER BY u.id`, this.options.approvalId)).map(
+      (r) => this.toUpdate(r),
+    );
+  }
+
+  async insertUpdate(update: StoredUpdate, nowMs: number): Promise<void> {
+    await affected(
+      `INSERT IGNORE INTO software_update (id, approval_id, issue_id, issue_key, current_revision, created_by_app, created_at)
+       VALUES (?, ?, ?, ?, ?, TRUE, ?)`,
+      update.id,
+      this.options.approvalId,
+      update.issueId,
+      update.issueKey,
+      update.currentRevision,
+      dateTime(nowMs),
+    );
+  }
+
+  async getRevision(updateId: string, revision: number): Promise<StoredRevision | null> {
+    const [row] = await rows(
+      `SELECT r.update_id, r.revision, r.to_build_id, r.created_by, r.created_at, b.seq, b.parameters, b.components
+       FROM update_revision r JOIN sw_build b ON b.id = r.to_build_id
+       WHERE r.update_id = ? AND r.revision = ?`,
+      updateId,
+      revision,
+    );
+    if (!row) return null;
+    return {
+      updateId: str(row.update_id),
+      revision: Number(row.revision),
+      buildId: str(row.to_build_id),
+      buildSeq: Number(row.seq),
+      parameters: json<Record<string, ParamValue>>(row.parameters),
+      components: json<Record<string, string>>(row.components),
+      createdBy: str(row.created_by),
+      createdMs: parseDateTime(row.created_at),
+    };
+  }
+
+  async insertRevision(revision: StoredRevision): Promise<boolean> {
+    const at = dateTime(revision.createdMs);
+    // The build id is unique per attempt, so a losing save leaves only an unused build row.
+    await affected(
+      `INSERT IGNORE INTO sw_build (id, approval_id, seq, lineage, version_label, rxswin, parameters, components, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      revision.buildId,
+      this.options.approvalId,
+      revision.buildSeq,
+      this.options.lineage,
+      `${revision.updateId} revision ${revision.revision}`,
+      this.options.rxswin,
+      JSON.stringify(revision.parameters),
+      JSON.stringify(revision.components),
+      at,
+    );
+    const inserted = await affected(
+      `INSERT IGNORE INTO update_revision (id, update_id, revision, seq, from_build_id, to_build_id, state, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'saved', ?, ?)`,
+      `${revision.updateId}-r${revision.revision}`,
+      revision.updateId,
+      revision.revision,
+      revision.buildSeq,
+      this.options.baselineBuildId,
+      revision.buildId,
+      revision.createdBy,
+      at,
+    );
+    if (inserted !== 1) return false;
+    await affected(
+      'UPDATE software_update SET current_revision = GREATEST(current_revision, ?) WHERE id = ?',
+      revision.revision,
+      revision.updateId,
+    );
+    return true;
+  }
+
+  async listTasks(updateId: string): Promise<TaskRecord[]> {
+    return (await rows('SELECT * FROM task_operation WHERE update_id = ? ORDER BY case_id', updateId)).map((r) => ({
+      id: str(r.id),
+      updateId: str(r.update_id),
+      caseId: str(r.case_id),
+      state: str(r.state) as TaskState,
+      issueId: str(r.issue_id),
+      issueKey: str(r.issue_key),
+      target: json<TaskTarget>(r.target),
+    }));
+  }
+
+  async saveTask(task: TaskRecord, nowMs: number): Promise<void> {
+    const at = dateTime(nowMs);
+    await affected(
+      `INSERT INTO task_operation (id, update_id, case_id, state, issue_id, issue_key, target, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE state = VALUES(state), issue_id = VALUES(issue_id), issue_key = VALUES(issue_key),
+         target = VALUES(target), updated_at = VALUES(updated_at)`,
+      task.id,
+      task.updateId,
+      task.caseId,
+      task.state,
+      task.issueId,
+      task.issueKey,
+      JSON.stringify(task.target),
+      at,
+      at,
+    );
+  }
+
+  async audit(entry: AuditEntry, nowMs: number): Promise<void> {
+    await affected(
+      'INSERT INTO audit_log (id, at, actor, action, subject, detail) VALUES (?, ?, ?, ?, ?, ?)',
+      crypto.randomUUID(),
+      dateTime(nowMs),
+      entry.actor,
+      entry.action,
+      entry.subject,
+      entry.detail ? JSON.stringify(entry.detail) : null,
+    );
+  }
+}

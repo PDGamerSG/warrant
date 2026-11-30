@@ -1,0 +1,90 @@
+// In-memory Store with the same uniqueness rules as the SQL tables.
+
+import type {
+  AuditEntry,
+  OperationRecord,
+  OperationState,
+  Store,
+  StoredRevision,
+  StoredUpdate,
+  TaskRecord,
+} from '../../src/store/types';
+
+export class MemoryStore implements Store {
+  counters = new Map<string, number>();
+  operations = new Map<string, OperationRecord>();
+  updates = new Map<string, Omit<StoredUpdate, 'currentRevision'>>();
+  revisions = new Map<string, StoredRevision>();
+  tasks = new Map<string, TaskRecord>();
+  auditLog: AuditEntry[] = [];
+
+  async nextSeq(name: string): Promise<number> {
+    const next = (this.counters.get(name) ?? 0) + 1;
+    this.counters.set(name, next);
+    return next;
+  }
+
+  async claimOperation(subject: string, id: string, nowMs: number) {
+    const existing = [...this.operations.values()].find((o) => o.subject === subject);
+    if (existing) return { record: { ...existing }, fresh: false };
+    const record: OperationRecord = { id, subject, state: 'pending', issueId: null, issueKey: null, updatedMs: nowMs };
+    this.operations.set(id, record);
+    return { record: { ...record }, fresh: true };
+  }
+
+  async updateOperation(id: string, patch: { state: OperationState; issueId?: string; issueKey?: string }, nowMs: number) {
+    const record = this.operations.get(id);
+    if (!record) throw new Error(`No operation ${id}`);
+    this.operations.set(id, {
+      ...record,
+      state: patch.state,
+      issueId: patch.issueId ?? record.issueId,
+      issueKey: patch.issueKey ?? record.issueKey,
+      updatedMs: nowMs,
+    });
+  }
+
+  private current(updateId: string): number {
+    return Math.max(0, ...[...this.revisions.values()].filter((r) => r.updateId === updateId).map((r) => r.revision));
+  }
+
+  async getUpdate(id: string): Promise<StoredUpdate | null> {
+    const u = this.updates.get(id);
+    return u ? { ...u, currentRevision: this.current(id) } : null;
+  }
+
+  async listUpdates(): Promise<StoredUpdate[]> {
+    return [...this.updates.values()]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((u) => ({ ...u, currentRevision: this.current(u.id) }));
+  }
+
+  async insertUpdate(update: StoredUpdate): Promise<void> {
+    if (this.updates.has(update.id)) return;
+    const { currentRevision: _ignored, ...row } = update;
+    this.updates.set(update.id, row);
+  }
+
+  async getRevision(updateId: string, revision: number): Promise<StoredRevision | null> {
+    return this.revisions.get(`${updateId}#${revision}`) ?? null;
+  }
+
+  async insertRevision(revision: StoredRevision): Promise<boolean> {
+    const key = `${revision.updateId}#${revision.revision}`;
+    if (this.revisions.has(key)) return false;
+    this.revisions.set(key, structuredClone(revision));
+    return true;
+  }
+
+  async listTasks(updateId: string): Promise<TaskRecord[]> {
+    return [...this.tasks.values()].filter((t) => t.updateId === updateId).map((t) => structuredClone(t));
+  }
+
+  async saveTask(task: TaskRecord): Promise<void> {
+    this.tasks.set(`${task.updateId}#${task.caseId}`, structuredClone(task));
+  }
+
+  async audit(entry: AuditEntry): Promise<void> {
+    this.auditLog.push(entry);
+  }
+}
