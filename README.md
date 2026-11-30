@@ -34,11 +34,12 @@ Warrant supports the reviewer's decision; it does not certify or approve anythin
 |---|---|
 | `src/engine/` | Pure, deterministic evidence engine and the R152 case matrix |
 | `src/sample/` | Fictional sample approval (every result labelled SAMPLE) and the sample loader |
+| `src/evidence/` | Paste-a-result import and failed-run resolutions |
 | `src/updates/` | Stored update revisions: review and compare-and-set save |
 | `src/tasks/` | Re-test tasks on reviewer confirmation |
 | `src/jira/` | Preflight, exactly-once issue creation, issue bodies, Forge Jira client |
 | `src/store/` | Storage interface used by the logic above |
-| `src/view/` | View model for the project page and request validation |
+| `src/view/` | View models for the project page and evidence drawer, and request validation |
 | `src/db/` | Forge SQL schema (one idempotent DDL statement per migration) and the SQL store |
 | `src/setup/` | Queue-driven schema setup with retry |
 | `src/resolvers/` | Resolver functions for the UI |
@@ -60,6 +61,20 @@ Warrant supports the reviewer's decision; it does not certify or approve anythin
   changes nothing; only accepted evidence changes a case.
 - Jira calls run as the signed-in user, so Jira's own permissions apply.
 
+## Evidence drawer and pasted results
+
+- **Evidence drawer:** every case row has a *Details* button. The drawer lists the runs and reports behind the state
+  (the ones that hold or support the case first), the result of each check with the measured impact speed against its
+  limit, the AEB values each run differs in from the new build, the assumption used, and the resolution history.
+  Evidence set aside before the checks is listed with its reason. A case the viewer cannot fully read shows nothing.
+- **Paste a result:** one row with its header, as CSV or tab-separated values. Warrant checks the format and ranges
+  and takes the parameter snapshot from the named build; the engine then decides whether the run counts. The run id
+  comes from the lab reference, so pasting the same row twice changes nothing.
+- **Failed runs and resolutions:** a failed run on the new build's AEB inputs puts the case *On hold*, even when older
+  passes exist. The drawer shows the R152 6.10 third-attempt rule and a form to record a resolution (test-setup fault
+  or accepted explanation, with the root cause). Resolutions are append-only; once one is recorded the case is decided
+  on the remaining runs, which must still include an accepted pair.
+
 ## Development
 
 Requires Node.js 22.23+ or 24.22+ (see `.nvmrc`) and the Forge CLI (installed as a dev dependency).
@@ -80,6 +95,8 @@ database status and offers a retry if setup has not finished.
 
 - Engine core with release tests, R152 case matrix, Forge SQL schema and setup flow.
 - Project page: setup card with preflight and sample loader, software update review with draft preview and saved
-  revisions, re-test task confirmation, and the modeled case table.
-- Sample updates U-101 and U-102 load as Jira issues; the approval, cases and runs come from the bundled sample.
-- Next: evidence drawer, paste-a-result, the assessment record, the issue panel and the Rovo agent.
+  revisions, re-test task confirmation, evidence drawer, pasted results, and the modeled case table.
+- Sample updates U-101 and U-102 load as Jira issues; the approval, cases and baseline runs come from the bundled
+  sample. Pasted runs and resolutions are stored in Forge SQL.
+- Evidence drawer per case, paste-a-result import and failed-run resolutions.
+- Next: the assessment record, the issue panel, the reviewer role and the Rovo agent.

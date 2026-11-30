@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { importRun } from '../../src/evidence/import';
+import { recordResolution } from '../../src/evidence/resolve';
+import { exampleFailedRow } from '../../src/evidence/run-row';
+import { SAMPLE_APPROVAL } from '../../src/sample/aeb-sample';
+import { loadSample } from '../../src/sample/loader';
+import { loadReview } from '../../src/updates/review';
+import { saveRevision } from '../../src/updates/revisions';
+import { PLAN, fakeDeps } from '../fakes/deps';
+
+const TODAY = '2026-12-01';
+
+const example = (buildId: string, over: Partial<{ source: string }> = {}) => {
+  const text = exampleFailedRow({
+    buildId,
+    date: TODAY,
+    vehicleVariant: SAMPLE_APPROVAL.vehicleVariant,
+    testPlanRevision: SAMPLE_APPROVAL.testPlanRevision,
+  });
+  return over.source ? text.replace('SAMPLE-LAB-0101', over.source) : text;
+};
+
+async function loaded() {
+  const f = fakeDeps();
+  await loadSample(f.deps, PLAN);
+  const review = await loadReview(f.store, 'U-102');
+  return { ...f, buildId: review!.revision.buildId };
+}
+
+const caseState = async (store: Parameters<typeof loadReview>[0], caseId: string) =>
+  (await loadReview(store, 'U-102'))!.result.cases.find((c) => c.caseId === caseId)!;
+
+describe('importing a pasted run', () => {
+  it('stores a failed run on the current build and puts the case on hold', async () => {
+    const { store, deps, buildId } = await loaded();
+    const outcome = await importRun(deps, example(buildId));
+    expect(outcome).toEqual({
+      ok: true,
+      run: { id: 'run-SAMPLE-LAB-0101', caseId: 'stat-mm-40', buildId, ref: 'SAMPLE-LAB-0101' },
+      failedChecks: ['impact-speed'],
+    });
+    const mm40 = await caseState(store, 'stat-mm-40');
+    expect(mm40.state).toBe('on-hold');
+    expect(mm40.citedEvidence).toEqual(['run-SAMPLE-LAB-0101']);
+    // The older passes are still there; the failure decides.
+    expect(mm40.considered.filter((e) => e.passed)).toHaveLength(2);
+    expect(store.auditLog.at(-1)).toMatchObject({ action: 'run-imported', subject: 'run-SAMPLE-LAB-0101', actor: 'reviewer-1' });
+  });
+
+  it('imports the same row once', async () => {
+    const { store, deps, buildId } = await loaded();
+    await importRun(deps, example(buildId));
+    const again = await importRun(deps, example(buildId));
+    expect(again).toEqual({
+      ok: false,
+      duplicate: true,
+      errors: ['SAMPLE-LAB-0101 is already imported. Nothing changed.'],
+    });
+    expect(await store.listRuns()).toHaveLength(1);
+  });
+
+  it('refuses a lab reference the sample approval already holds', async () => {
+    const { deps, buildId } = await loaded();
+    const outcome = await importRun(deps, example(buildId, { source: 'SAMPLE-LAB-0001' }));
+    expect(outcome).toMatchObject({ ok: false, duplicate: true });
+  });
+
+  it('passes format errors through and stores nothing', async () => {
+    const { store, deps } = await loaded();
+    const outcome = await importRun(deps, example('B-unknown'));
+    expect(outcome).toEqual({ ok: false, errors: ['build: B-unknown is not a build Warrant knows.'] });
+    expect(await store.listRuns()).toHaveLength(0);
+  });
+
+  it('accepts runs on builds of earlier revisions, which a later revision still sees', async () => {
+    const { store, deps, buildId } = await loaded();
+    await saveRevision(deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } });
+    expect((await importRun(deps, example(buildId))).ok).toBe(true);
+    const mm40 = await caseState(store, 'stat-mm-40');
+    // The run was on 1.1 s; the revision is 0.9 s, so the failure is history and does not hold the case.
+    expect(mm40.state).toBe('needs-evidence');
+    expect(mm40.considered.map((e) => e.id)).toContain('run-SAMPLE-LAB-0101');
+  });
+});
+
+describe('resolving a failed run', () => {
+  it('releases the hold when an accepted pair remains', async () => {
+    const { store, deps, buildId } = await loaded();
+    await importRun(deps, example(buildId));
+    const outcome = await recordResolution(deps, {
+      runId: 'run-SAMPLE-LAB-0101',
+      kind: 'setup-fault',
+      note: 'Soft target shifted 0.4 m before the run; root cause logged with the Technical Service.',
+    });
+    expect(outcome).toMatchObject({ ok: true, resolution: { id: 'res-SAMPLE-LAB-0101', evidenceId: 'run-SAMPLE-LAB-0101', reviewer: 'reviewer-1' } });
+    // At 1.1 s, EQ-1 still carries the baseline pair.
+    const mm40 = await caseState(store, 'stat-mm-40');
+    expect(mm40.state).toBe('carried-forward-under-assumption');
+    expect(store.auditLog.at(-1)).toMatchObject({ action: 'resolution-recorded', subject: 'run-SAMPLE-LAB-0101' });
+  });
+
+  it('keeps the first resolution; a second one is refused', async () => {
+    const { deps, buildId } = await loaded();
+    await importRun(deps, example(buildId));
+    const request = { runId: 'run-SAMPLE-LAB-0101', kind: 'setup-fault' as const, note: 'Target shifted before the run.' };
+    await recordResolution(deps, request);
+    expect(await recordResolution(deps, { ...request, kind: 'accepted-explanation' })).toEqual({
+      ok: false,
+      error: 'SAMPLE-LAB-0101 already has a resolution. Resolutions cannot be changed.',
+    });
+  });
+
+  it('only resolves an imported run that failed a check', async () => {
+    const { deps, buildId } = await loaded();
+    expect(await recordResolution(deps, { runId: 'run-NOPE', kind: 'setup-fault', note: 'Target shifted before the run.' })).toEqual({
+      ok: false,
+      error: 'run-NOPE is not an imported run.',
+    });
+    const passing = example(buildId, { source: 'SAMPLE-LAB-0102' }).replace(',12,pass', ',0,pass');
+    await importRun(deps, passing);
+    expect(await recordResolution(deps, { runId: 'run-SAMPLE-LAB-0102', kind: 'setup-fault', note: 'Target shifted before the run.' })).toEqual({
+      ok: false,
+      error: 'SAMPLE-LAB-0102 passed every check; only a failed run needs a resolution.',
+    });
+  });
+});

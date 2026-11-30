@@ -38,3 +38,30 @@ export function parseConfirmRequest(payload: unknown): ConfirmRequestResult {
   if (caseIds.length === 0) return { ok: false, error: 'Select at least one case.' };
   return { ok: true, updateId: update.id, revision: body.revision, caseIds };
 }
+
+export type ImportRequestResult = { ok: true; text: string } | { ok: false; error: string };
+
+export function parseImportRequest(payload: unknown): ImportRequestResult {
+  const { text } = (payload ?? {}) as { text?: unknown };
+  if (typeof text !== 'string' || text.trim() === '') return { ok: false, error: 'Paste a result row.' };
+  if (text.length > 4000) return { ok: false, error: 'That is too long for one result row.' };
+  return { ok: true, text };
+}
+
+const RESOLUTION_KINDS = ['setup-fault', 'accepted-explanation'] as const;
+const RUN_ID = /^run-[A-Za-z0-9][A-Za-z0-9._-]{2,59}$/;
+
+export type ResolveRequestResult =
+  | { ok: true; runId: string; kind: (typeof RESOLUTION_KINDS)[number]; note: string }
+  | { ok: false; error: string };
+
+export function parseResolveRequest(payload: unknown): ResolveRequestResult {
+  const body = (payload ?? {}) as { runId?: unknown; kind?: unknown; note?: unknown };
+  if (typeof body.runId !== 'string' || !RUN_ID.test(body.runId)) return { ok: false, error: 'Unknown run.' };
+  const kind = RESOLUTION_KINDS.find((k) => k === body.kind);
+  if (!kind) return { ok: false, error: 'Choose what kind of resolution this is.' };
+  const note = typeof body.note === 'string' ? body.note.trim() : '';
+  if (note.length < 10) return { ok: false, error: 'Describe the root cause in at least 10 characters.' };
+  if (note.length > 1000) return { ok: false, error: 'Keep the note to 1000 characters.' };
+  return { ok: true, runId: body.runId, kind, note };
+}

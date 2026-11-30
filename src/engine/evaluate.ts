@@ -11,6 +11,7 @@ import {
   type Build,
   type CaseResult,
   type CaseState,
+  type CheckId,
   type ComponentDef,
   type Difference,
   type EvidenceSet,
@@ -167,15 +168,34 @@ function insideConditions(run: TestRun, c: TestCase): boolean {
   );
 }
 
-/** A run passes only when every check in the case's check set passes. */
-function runPasses(run: TestRun, c: TestCase): boolean {
-  return c.checks.every((check) => {
+export interface CheckOutcome {
+  check: CheckId;
+  passed: boolean;
+  /** Impact speed only: measured relative impact speed, km/h. */
+  measuredKph?: number;
+  /** Impact speed only: the 5.2.1.4 limit for the measured closing speed; null above the table. */
+  limitKph?: number | null;
+}
+
+/** The result of each check in the case's check set, in the case's order. */
+export function checkResults(run: TestRun, c: TestCase): CheckOutcome[] {
+  return c.checks.map((check): CheckOutcome => {
     if (check === 'impact-speed') {
       const limit = impactSpeedLimit(closingSpeed(run.setup.subjectSpeed, run.setup.targetSpeed), c.load);
-      return limit !== null && run.impactSpeed <= limit + EPS;
+      return {
+        check,
+        passed: limit !== null && run.impactSpeed <= limit + EPS,
+        measuredKph: run.impactSpeed,
+        limitKph: limit,
+      };
     }
-    return run.checks.find((r) => r.check === check)?.passed === true;
+    return { check, passed: run.checks.find((r) => r.check === check)?.passed === true };
   });
+}
+
+/** A run passes only when every check in the case's check set passes. */
+function runPasses(run: TestRun, c: TestCase): boolean {
+  return checkResults(run, c).every((r) => r.passed);
 }
 
 function compatibility(

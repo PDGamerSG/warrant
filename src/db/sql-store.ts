@@ -2,7 +2,7 @@
 // unique key is the compare-and-set for operations and revisions.
 
 import { sql, type UpdateQueryResponse } from '@forge/sql';
-import type { ParamValue } from '../engine/types';
+import type { Build, CheckResult, MeasuredSetup, ParamValue, Resolution, TestRun } from '../engine/types';
 import type {
   AuditEntry,
   OperationRecord,
@@ -31,7 +31,10 @@ const json = <T>(value: unknown): T => (typeof value === 'string' ? JSON.parse(v
 const str = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
 const nullableStr = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
 const dateTime = (ms: number): string => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+const dateOnly = (value: unknown): string =>
+  value instanceof Date ? value.toISOString().slice(0, 10) : str(value).slice(0, 10);
 const parseDateTime = (value: unknown): number => {
+  if (value instanceof Date) return value.getTime();
   const s = str(value);
   return Date.parse(s.includes('T') ? s : `${s.replace(' ', 'T')}Z`);
 };
@@ -226,6 +229,90 @@ export class SqlStore implements Store {
       at,
       at,
     );
+  }
+
+  async listBuilds(): Promise<Build[]> {
+    return (
+      await rows('SELECT id, seq, lineage, rxswin, parameters, components FROM sw_build WHERE approval_id = ?', this.options.approvalId)
+    ).map((r) => ({
+      id: str(r.id),
+      seq: Number(r.seq),
+      lineage: str(r.lineage),
+      rxswin: str(r.rxswin),
+      parameters: json<Record<string, ParamValue>>(r.parameters),
+      components: json<Record<string, string>>(r.components),
+    }));
+  }
+
+  async listRuns(): Promise<TestRun[]> {
+    return (
+      await rows('SELECT * FROM test_run WHERE approval_id = ? ORDER BY evidence_seq', this.options.approvalId)
+    ).map((r) => ({
+      id: str(r.id),
+      caseId: str(r.case_id),
+      buildId: str(r.build_id),
+      vehicleVariant: str(r.vehicle_variant),
+      testPlanRevision: str(r.test_plan_revision),
+      parameterSnapshot: json<Record<string, ParamValue>>(r.parameter_snapshot),
+      componentSnapshot: json<Record<string, string>>(r.component_snapshot),
+      setup: json<MeasuredSetup>(r.setup),
+      impactSpeed: Number(r.impact_speed),
+      checks: json<CheckResult[]>(r.check_results),
+      date: dateOnly(r.run_date),
+      source: { ref: str(r.source_ref), ...(r.source_issue_id ? { issueId: str(r.source_issue_id) } : {}) },
+    }));
+  }
+
+  async insertRun(run: TestRun, evidenceSeq: number, nowMs: number): Promise<boolean> {
+    const inserted = await affected(
+      `INSERT IGNORE INTO test_run (id, approval_id, case_id, build_id, vehicle_variant, test_plan_revision,
+         parameter_snapshot, component_snapshot, setup, impact_speed, check_results, run_date, source_ref,
+         source_issue_id, evidence_seq, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      run.id,
+      this.options.approvalId,
+      run.caseId,
+      run.buildId,
+      run.vehicleVariant,
+      run.testPlanRevision,
+      JSON.stringify(run.parameterSnapshot),
+      JSON.stringify(run.componentSnapshot),
+      JSON.stringify(run.setup),
+      run.impactSpeed,
+      JSON.stringify(run.checks),
+      run.date,
+      run.source.ref,
+      run.source.issueId ?? null,
+      evidenceSeq,
+      dateTime(nowMs),
+    );
+    return inserted === 1;
+  }
+
+  async listResolutions(): Promise<Resolution[]> {
+    return (await rows('SELECT * FROM resolution ORDER BY evidence_seq')).map((r) => ({
+      id: str(r.id),
+      evidenceId: str(r.evidence_id),
+      kind: str(r.kind) as Resolution['kind'],
+      note: str(r.note),
+      reviewer: str(r.reviewer),
+      resolvedAt: new Date(parseDateTime(r.resolved_at)).toISOString(),
+    }));
+  }
+
+  async insertResolution(resolution: Resolution, evidenceSeq: number): Promise<boolean> {
+    const inserted = await affected(
+      `INSERT IGNORE INTO resolution (id, evidence_id, kind, note, reviewer, resolved_at, evidence_seq)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      resolution.id,
+      resolution.evidenceId,
+      resolution.kind,
+      resolution.note,
+      resolution.reviewer,
+      dateTime(Date.parse(resolution.resolvedAt)),
+      evidenceSeq,
+    );
+    return inserted === 1;
   }
 
   async audit(entry: AuditEntry, nowMs: number): Promise<void> {

@@ -2,7 +2,7 @@
 
 import { evaluateUpdate, type EvaluateInput } from '../engine/evaluate';
 import type { ParamValue, UpdateResult } from '../engine/types';
-import { revisionInput } from '../sample/aeb-sample';
+import { revisionInput, type StoredEvidence } from '../sample/aeb-sample';
 import type { Store, StoredRevision, StoredUpdate } from '../store/types';
 
 export interface Review {
@@ -21,6 +21,12 @@ export async function loadReview(
   if (!update) return null;
   const revision = await store.getRevision(updateId, update.currentRevision);
   if (!revision) return null;
-  const input = revisionInput(updateId, revision, draftEdits);
+  const input = revisionInput(updateId, revision, draftEdits, await storedEvidence(store));
   return { update, revision, input, result: evaluateUpdate(input) };
+}
+
+/** Revision builds, imported runs and resolutions from storage. */
+export async function storedEvidence(store: Store): Promise<StoredEvidence> {
+  const [builds, runs, resolutions] = await Promise.all([store.listBuilds(), store.listRuns(), store.listResolutions()]);
+  return { builds, runs, resolutions };
 }

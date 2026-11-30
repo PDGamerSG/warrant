@@ -1,7 +1,7 @@
 // What the update, revision and task logic needs from storage. The Forge SQL
 // implementation is src/db/sql-store.ts; tests use an in-memory one.
 
-import type { ParamValue } from '../engine/types';
+import type { Build, ParamValue, Resolution, TestRun } from '../engine/types';
 
 /** Exactly-once record for an issue Warrant creates in Jira. */
 export type OperationState = 'pending' | 'created' | 'pending-resolution' | 'failed';
@@ -92,6 +92,18 @@ export interface Store {
   listTasks(updateId: string): Promise<TaskRecord[]>;
   /** Inserts or replaces the task for (updateId, caseId). */
   saveTask(task: TaskRecord, nowMs: number): Promise<void>;
+
+  /** Builds of every saved revision, for runs that name them. */
+  listBuilds(): Promise<Build[]>;
+
+  /** Imported runs, oldest first. */
+  listRuns(): Promise<TestRun[]>;
+  /** Stores an imported run. Returns false when a run with that id already exists. */
+  insertRun(run: TestRun, evidenceSeq: number, nowMs: number): Promise<boolean>;
+
+  listResolutions(): Promise<Resolution[]>;
+  /** Stores a resolution. Returns false when one with that id already exists; resolutions never change. */
+  insertResolution(resolution: Resolution, evidenceSeq: number): Promise<boolean>;
 
   audit(entry: AuditEntry, nowMs: number): Promise<void>;
 }

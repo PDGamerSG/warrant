@@ -8,6 +8,7 @@ import {
   Label,
   Link,
   Lozenge,
+  ModalTransition,
   SectionMessage,
   Select,
   Spinner,
@@ -17,18 +18,12 @@ import {
   Textfield,
 } from '@forge/react';
 import { api, failed, type TaskCell, type UpdateReview, type UpdateSummary } from './api';
-import type { CaseState } from '../engine/types';
+import { STATE_APPEARANCE } from './appearance';
+import { EvidenceDrawer } from './EvidenceDrawer';
+import { PasteResult } from './PasteResult';
 import type { TaskOutcome } from '../tasks/confirm';
 import type { UpdateViewRow } from '../view/update-view';
 
-const APPEARANCE: Record<CaseState, 'success' | 'information' | 'warning' | 'danger' | 'neutral'> = {
-  'carried-forward': 'success',
-  'carried-forward-under-assumption': 'information',
-  'needs-evidence': 'warning',
-  'on-hold': 'danger',
-  'evidence-restricted': 'neutral',
-  'unable-to-verify': 'neutral',
-};
 
 const OUTCOME_TEXT: Record<TaskOutcome['outcome'], string> = {
   created: 'created',
@@ -64,7 +59,7 @@ function TaskLink({ task, revision }: { task: TaskCell | undefined; revision: nu
   );
 }
 
-function CaseTable({ review }: { review: UpdateReview }) {
+function CaseTable({ review, onOpen }: { review: UpdateReview; onOpen: (caseId: string) => void }) {
   const head = {
     cells: [
       { key: 'case', content: 'Case' },
@@ -73,19 +68,28 @@ function CaseTable({ review }: { review: UpdateReview }) {
       { key: 'next', content: 'Next' },
       { key: 'evidence', content: 'Evidence' },
       ...(review.stored ? [{ key: 'task', content: 'Re-test task' }] : []),
+      { key: 'open', content: '' },
     ],
   };
   const rows = review.view.rows.map((row) => ({
     key: row.caseId,
     cells: [
       { key: 'case', content: row.caseLabel },
-      { key: 'state', content: <Lozenge appearance={APPEARANCE[row.state]} maxWidth={300}>{row.stateLabel}</Lozenge> },
+      { key: 'state', content: <Lozenge appearance={STATE_APPEARANCE[row.state]} maxWidth={300}>{row.stateLabel}</Lozenge> },
       { key: 'why', content: row.why },
       { key: 'next', content: row.nextAction ?? '—' },
       { key: 'evidence', content: evidenceText(row) },
       ...(review.stored
         ? [{ key: 'task', content: <TaskLink task={review.tasks[row.caseId]} revision={review.revision} /> }]
         : []),
+      {
+        key: 'open',
+        content: (
+          <Button appearance="subtle" onClick={() => onOpen(row.caseId)}>
+            Details
+          </Button>
+        ),
+      },
     ],
   }));
   return <DynamicTable head={head} rows={rows} />;
@@ -187,6 +191,7 @@ export function UpdatePanel({ updates, onChanged }: { updates: UpdateSummary[]; 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [openCase, setOpenCase] = useState<string | null>(null);
 
   const fetchReview = useCallback(async (updateId: string, edits: Record<string, string>) => {
     setLoading(true);
@@ -208,7 +213,10 @@ export function UpdatePanel({ updates, onChanged }: { updates: UpdateSummary[]; 
   const current = updates.find((u) => u.id === selected);
   const storedKey = `${current?.stored}-${current?.currentRevision}`;
 
-  useEffect(() => setNotice(null), [selected]);
+  useEffect(() => {
+    setNotice(null);
+    setOpenCase(null);
+  }, [selected]);
 
   useEffect(() => {
     setDrafts({});
@@ -235,6 +243,8 @@ export function UpdatePanel({ updates, onChanged }: { updates: UpdateSummary[]; 
   };
 
   const options = updates.map((u) => ({ label: `${u.id} · ${u.summary}`, value: u.id }));
+  const openRow = openCase ? review?.view.rows.find((r) => r.caseId === openCase) : undefined;
+  const openDetail = openCase ? review?.details[openCase] : undefined;
   const isDraft = Object.keys(drafts).length > 0;
   const proposed = (key: string, fallback: number) => {
     const value = review?.stored ? review.view.changes.find((c) => c.key === key)?.to : undefined;
@@ -347,12 +357,31 @@ export function UpdatePanel({ updates, onChanged }: { updates: UpdateSummary[]; 
               <Text>A parameter that bounds where AEB activates changed. Warrant does not judge this; a reviewer must.</Text>
             </SectionMessage>
           )}
-          <CaseTable review={review} />
+          <CaseTable review={review} onOpen={setOpenCase} />
           {review.stored && !draftShown && (
             <ConfirmTasks review={review} updateId={selected} onDone={() => fetchReview(selected, {})} />
           )}
+          {review.stored && !draftShown && (
+            <PasteResult
+              example={review.example}
+              caseLabel={(id) => review.view.rows.find((r) => r.caseId === id)?.caseLabel ?? id}
+              onImported={() => fetchReview(selected, {})}
+            />
+          )}
         </Stack>
       )}
+
+      <ModalTransition>
+        {review && openRow && openDetail && (
+          <EvidenceDrawer
+            row={openRow}
+            detail={openDetail}
+            canResolve={review.stored && !draftShown}
+            onClose={() => setOpenCase(null)}
+            onChanged={() => fetchReview(selected, {})}
+          />
+        )}
+      </ModalTransition>
     </Stack>
   );
 }

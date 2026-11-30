@@ -1,16 +1,20 @@
 import Resolver from '@forge/resolver';
 import { evaluateUpdate } from '../engine/evaluate';
 import { SqlStore } from '../db/sql-store';
+import { importRun } from '../evidence/import';
+import { recordResolution } from '../evidence/resolve';
+import { exampleFailedRow } from '../evidence/run-row';
 import { ForgeJira } from '../jira/forge-jira';
 import { runPreflight } from '../jira/preflight';
 import { SAMPLE_APPROVAL, SAMPLE_BUILDS, SAMPLE_UPDATES, sampleInput } from '../sample/aeb-sample';
 import { loadSample } from '../sample/loader';
 import { readSchemaStatus, requestSchemaSetup } from '../setup/schema';
 import { confirmTasks, TASKABLE } from '../tasks/confirm';
-import { loadReview } from '../updates/review';
+import { loadReview, storedEvidence } from '../updates/review';
 import { saveRevision } from '../updates/revisions';
 import { editableParameters, parsePreviewRequest } from '../view/edits';
-import { parseConfirmRequest, parseSaveRequest } from '../view/requests';
+import { toCaseDetails } from '../view/case-detail';
+import { parseConfirmRequest, parseImportRequest, parseResolveRequest, parseSaveRequest } from '../view/requests';
 import { toUpdateView } from '../view/update-view';
 
 const resolver = new Resolver();
@@ -122,10 +126,12 @@ resolver.define(
   guarded(async ({ payload }) => {
     const request = parsePreviewRequest(payload);
     if (!request.ok) return { error: request.error };
-    const review = (await schemaReady()) ? await loadReview(store(), request.updateId, request.edits) : null;
+    const ready = await schemaReady();
+    const review = ready ? await loadReview(store(), request.updateId, request.edits) : null;
     if (!review) {
-      const input = sampleInput(request.updateId, request.edits);
-      return { stored: false, view: toUpdateView(evaluateUpdate(input), input), tasks: {}, taskable: [] };
+      const input = sampleInput(request.updateId, request.edits, ready ? await storedEvidence(store()) : undefined);
+      const result = evaluateUpdate(input);
+      return { stored: false, view: toUpdateView(result, input), details: toCaseDetails(result, input), tasks: {}, taskable: [] };
     }
     const tasks = await store().listTasks(request.updateId);
     const view = toUpdateView(review.result, review.input);
@@ -135,6 +141,13 @@ resolver.define(
       buildId: review.revision.buildId,
       issueKey: review.update.issueKey,
       view,
+      details: toCaseDetails(review.result, review.input),
+      example: exampleFailedRow({
+        buildId: review.revision.buildId,
+        date: new Date().toISOString().slice(0, 10),
+        vehicleVariant: SAMPLE_APPROVAL.vehicleVariant,
+        testPlanRevision: SAMPLE_APPROVAL.testPlanRevision,
+      }),
       tasks: Object.fromEntries(
         tasks.map((t) => [t.caseId, { issueKey: t.issueKey, state: t.state, targetRevision: t.target.revision }]),
       ),
@@ -163,6 +176,28 @@ resolver.define(
     const plan = await issuePlan(context);
     if ('error' in plan) return { ok: false, error: plan.error };
     return confirmTasks(deps(context), plan.plan, request);
+  }),
+);
+
+resolver.define(
+  'importRun',
+  guarded(async ({ payload, context }) => {
+    const request = parseImportRequest(payload);
+    if (!request.ok) return { ok: false, errors: [request.error] };
+    if (!(await schemaReady())) return { ok: false, errors: ['The database is still being set up.'] };
+    const d = deps(context);
+    return importRun({ store: d.store, nowMs: d.nowMs, actor: d.actor }, request.text);
+  }),
+);
+
+resolver.define(
+  'recordResolution',
+  guarded(async ({ payload, context }) => {
+    const request = parseResolveRequest(payload);
+    if (!request.ok) return { ok: false, error: request.error };
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    return recordResolution({ store: d.store, nowMs: d.nowMs, actor: d.actor }, request);
   }),
 );
 

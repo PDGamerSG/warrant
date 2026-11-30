@@ -1,5 +1,6 @@
 // In-memory Store with the same uniqueness rules as the SQL tables.
 
+import type { Build, Resolution, TestRun } from '../../src/engine/types';
 import type {
   AuditEntry,
   OperationRecord,
@@ -17,6 +18,10 @@ export class MemoryStore implements Store {
   revisions = new Map<string, StoredRevision>();
   tasks = new Map<string, TaskRecord>();
   auditLog: AuditEntry[] = [];
+  runs = new Map<string, TestRun>();
+  resolutions = new Map<string, Resolution>();
+
+  constructor(private readonly lineage = 'aeb-main', private readonly rxswin = 'R152-SAMPLE-0001') {}
 
   async nextSeq(name: string): Promise<number> {
     const next = (this.counters.get(name) ?? 0) + 1;
@@ -82,6 +87,41 @@ export class MemoryStore implements Store {
 
   async saveTask(task: TaskRecord): Promise<void> {
     this.tasks.set(`${task.updateId}#${task.caseId}`, structuredClone(task));
+  }
+
+  async listBuilds(): Promise<Build[]> {
+    const byId = new Map<string, Build>();
+    for (const r of this.revisions.values()) {
+      byId.set(r.buildId, {
+        id: r.buildId,
+        seq: r.buildSeq,
+        lineage: this.lineage,
+        rxswin: this.rxswin,
+        parameters: { ...r.parameters },
+        components: { ...r.components },
+      });
+    }
+    return [...byId.values()];
+  }
+
+  async listRuns(): Promise<TestRun[]> {
+    return [...this.runs.values()].map((r) => structuredClone(r));
+  }
+
+  async insertRun(run: TestRun): Promise<boolean> {
+    if (this.runs.has(run.id)) return false;
+    this.runs.set(run.id, structuredClone(run));
+    return true;
+  }
+
+  async listResolutions(): Promise<Resolution[]> {
+    return [...this.resolutions.values()].map((r) => structuredClone(r));
+  }
+
+  async insertResolution(resolution: Resolution): Promise<boolean> {
+    if (this.resolutions.has(resolution.id)) return false;
+    this.resolutions.set(resolution.id, structuredClone(resolution));
+    return true;
   }
 
   async audit(entry: AuditEntry): Promise<void> {

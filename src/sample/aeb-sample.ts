@@ -12,6 +12,7 @@ import type {
   ComponentDef,
   ParameterDef,
   ParamValue,
+  Resolution,
   TestCase,
   TestRun,
 } from '../engine/types';
@@ -164,8 +165,33 @@ export const SAMPLE = {
   updates: SAMPLE_UPDATES,
 };
 
+/** Evidence Warrant stored beside the bundled sample: revision builds, imported runs and resolutions. */
+export interface StoredEvidence {
+  builds: Build[];
+  runs: TestRun[];
+  resolutions: Resolution[];
+}
+
+const NO_STORED_EVIDENCE: StoredEvidence = { builds: [], runs: [], resolutions: [] };
+
+function evidenceFor(target: Build, stored: StoredEvidence): EvaluateInput['evidence'] {
+  const builds = new Map<string, Build>();
+  for (const b of [...SAMPLE_BUILDS, ...stored.builds, target]) builds.set(b.id, b);
+  return {
+    builds: [...builds.values()],
+    runs: [...SAMPLE_RUNS, ...stored.runs],
+    reports: [],
+    assumptions: SAMPLE_ASSUMPTIONS,
+    resolutions: stored.resolutions,
+  };
+}
+
 /** Engine input for a sample update, optionally with edited parameter values. */
-export function sampleInput(updateId: string, parameterEdits: Record<string, ParamValue> = {}): EvaluateInput {
+export function sampleInput(
+  updateId: string,
+  parameterEdits: Record<string, ParamValue> = {},
+  stored: StoredEvidence = NO_STORED_EVIDENCE,
+): EvaluateInput {
   const update = SAMPLE_UPDATES.find((u) => u.id === updateId);
   if (!update) throw new Error(`Unknown sample update ${updateId}`);
   const from = SAMPLE_BUILDS.find((b) => b.id === update.fromBuildId);
@@ -180,7 +206,7 @@ export function sampleInput(updateId: string, parameterEdits: Record<string, Par
     parameters: SAMPLE_PARAMETERS,
     components: SAMPLE_COMPONENTS,
     revision: { updateId, revision: 1, fromBuild: from, toBuild: to },
-    evidence: { builds: [...SAMPLE_BUILDS, to], runs: SAMPLE_RUNS, reports: [], assumptions: SAMPLE_ASSUMPTIONS, resolutions: [] },
+    evidence: evidenceFor(to, stored),
     access: { appCannotRead: new Set(), viewerCannotRead: new Set() },
     asOf: '2026-12-01',
   };
@@ -200,6 +226,7 @@ export function revisionInput(
   updateId: string,
   stored: RevisionBuild,
   draftEdits: Record<string, ParamValue> = {},
+  storedEvidence: StoredEvidence = NO_STORED_EVIDENCE,
 ): EvaluateInput {
   const update = SAMPLE_UPDATES.find((u) => u.id === updateId);
   if (!update) throw new Error(`Unknown sample update ${updateId}`);
@@ -219,7 +246,7 @@ export function revisionInput(
     parameters: SAMPLE_PARAMETERS,
     components: SAMPLE_COMPONENTS,
     revision: { updateId, revision: stored.revision, fromBuild: from, toBuild: to },
-    evidence: { builds: [...SAMPLE_BUILDS, to], runs: SAMPLE_RUNS, reports: [], assumptions: SAMPLE_ASSUMPTIONS, resolutions: [] },
+    evidence: evidenceFor(to, storedEvidence),
     access: { appCannotRead: new Set(), viewerCannotRead: new Set() },
     asOf: '2026-12-01',
   };
