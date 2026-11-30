@@ -1,0 +1,39 @@
+modules:
+  jira:projectPage:
+    - key: warrant-project-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Warrant
+  trigger:
+    - key: warrant-lifecycle
+      function: on-app-lifecycle
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+  consumer:
+    - key: warrant-schema-consumer
+      queue: warrant-schema-queue
+      function: run-schema-migrations
+  sql:
+    - key: main
+      engine: mysql
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: on-app-lifecycle
+      handler: index.onAppLifecycle
+    - key: run-schema-migrations
+      handler: index.runSchemaMigrations
+      timeoutSeconds: 900
+resources:
+  - key: main
+    path: src/frontend/index.tsx
+app:
+  runtime:
+    name: nodejs24.x
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+permissions:
+  scopes:
+    - read:jira-work

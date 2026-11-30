@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { MIGRATIONS, REQUIRED_SCHEMA_VERSION, enqueueAll, schemaStatus } from '../../src/db/migrations';
+
+describe('schema migrations', () => {
+  it('have unique, ordered names', () => {
+    const names = MIGRATIONS.map(([name]) => name);
+    expect(new Set(names).size).toBe(names.length);
+    names.forEach((name, i) => expect(name.startsWith(`v${String(i + 1).padStart(3, '0')}_`)).toBe(true));
+  });
+
+  it('are idempotent DDL, one statement each', () => {
+    for (const [name, ddl] of MIGRATIONS) {
+      expect(ddl, name).toMatch(/^CREATE (TABLE|INDEX) IF NOT EXISTS /);
+      expect(ddl.trim().endsWith(';'), name).toBe(false);
+      expect(ddl.includes(';'), name).toBe(false);
+    }
+  });
+
+  it('never use AUTO_INCREMENT keys', () => {
+    for (const [, ddl] of MIGRATIONS) expect(ddl).not.toMatch(/AUTO_INCREMENT/i);
+  });
+
+  it('require the last migration as the schema version', () => {
+    expect(REQUIRED_SCHEMA_VERSION).toBe(MIGRATIONS[MIGRATIONS.length - 1]?.[0]);
+  });
+
+  it('enqueue every migration in order', () => {
+    const seen: string[] = [];
+    const runner = {
+      enqueue(name: string, _ddl: string) {
+        seen.push(name);
+        return runner;
+      },
+    };
+    enqueueAll(runner);
+    expect(seen).toEqual(MIGRATIONS.map(([name]) => name));
+  });
+});
+
+describe('schema status', () => {
+  const all = MIGRATIONS.map(([name]) => name);
+
+  it('is ready when every migration is applied', () => {
+    expect(schemaStatus(all)).toEqual({ state: 'ready', applied: all.length, required: all.length, missing: [] });
+  });
+
+  it('is pending and names what is missing otherwise', () => {
+    const status = schemaStatus(all.slice(0, 3));
+    expect(status.state).toBe('pending');
+    expect(status.applied).toBe(3);
+    expect(status.missing).toEqual(all.slice(3));
+  });
+
+  it('ignores applied names it does not know', () => {
+    expect(schemaStatus([...all, 'v999_future']).state).toBe('ready');
+  });
+});

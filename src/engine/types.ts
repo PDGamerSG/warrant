@@ -1,0 +1,237 @@
+// Core data model for the evidence engine. Everything here is plain data so the
+// engine can run identically in a Forge function, in tests and in the reference
+// evaluator.
+
+export type Scenario = 'stationary-car' | 'moving-car';
+export type LoadState = 'max-mass' | 'running-order';
+
+/** Function identifier used by parameter and component influence declarations. */
+export const AEB = 'aeb';
+
+export type CheckId =
+  | 'impact-speed'
+  | 'warning-timing'
+  | 'warning-modes'
+  | 'braking-demand'
+  | 'activation';
+
+/** A nominal speed in km/h with its permitted tolerance. */
+export interface SpeedSpec {
+  nominal: number;
+  plus: number;
+  minus: number;
+}
+
+export interface TestCase {
+  id: string;
+  scenario: Scenario;
+  load: LoadState;
+  subjectSpeed: SpeedSpec;
+  /** Null for a stationary target. */
+  targetSpeed: SpeedSpec | null;
+  paragraphs: string[];
+  checks: CheckId[];
+}
+
+export interface Approval {
+  id: string;
+  name: string;
+  regulation: 'UN R152';
+  series: '02';
+  supplement: number;
+  sourceRef: string;
+  vehicleVariant: string;
+  testPlanRevision: string;
+  baselineLineage: string;
+  rxswin: string;
+  cases: TestCase[];
+}
+
+export type ParamValue = number | string;
+
+export interface ParameterDef {
+  key: string;
+  unit: string;
+  /** Functions this parameter influences. Null means undeclared: it influences every function. */
+  influences: string[] | null;
+  /** True when the parameter bounds where the function activates (for example maximum activation speed). */
+  boundsActivation?: boolean;
+}
+
+export interface ComponentDef {
+  key: string;
+  /** Null means undeclared: it influences every function. */
+  influences: string[] | null;
+}
+
+export interface Build {
+  id: string;
+  /** Monotonic sequence number. Orders builds; content hashes never do. */
+  seq: number;
+  lineage: string;
+  rxswin: string;
+  parameters: Record<string, ParamValue>;
+  /** Component key to version. */
+  components: Record<string, string>;
+}
+
+export interface UpdateRevision {
+  updateId: string;
+  revision: number;
+  fromBuild: Build;
+  toBuild: Build;
+}
+
+export interface MeasuredSetup {
+  /** Actual subject vehicle speed, km/h. */
+  subjectSpeed: number;
+  /** Actual target speed, km/h. Null or 0 for a stationary target. */
+  targetSpeed: number | null;
+  load: LoadState;
+  lateralOffsetM: number;
+  straightApproachS: number;
+  ttcAtFunctionalStartS: number;
+  surface: 'dry' | 'wet';
+  slopePercent: number;
+  ambientC: number;
+  lightLux: number;
+  fuelPercent: number;
+}
+
+export interface CheckResult {
+  check: CheckId;
+  /** For boolean checks. Ignored for impact-speed, which is judged from impactSpeed. */
+  passed: boolean;
+}
+
+export interface EvidenceSource {
+  /** Lab report or Technical Service report reference. */
+  ref: string;
+  /** Jira issue ID holding the source, when there is one. */
+  issueId?: string;
+}
+
+export interface TestRun {
+  id: string;
+  caseId: string;
+  buildId: string;
+  vehicleVariant: string;
+  testPlanRevision: string;
+  parameterSnapshot: Record<string, ParamValue>;
+  componentSnapshot: Record<string, string>;
+  setup: MeasuredSetup;
+  /** Maximum relative impact speed measured, km/h. 0 when there was no impact. */
+  impactSpeed: number;
+  checks: CheckResult[];
+  date: string;
+  source: EvidenceSource;
+}
+
+/** An eligible Technical Service report that records a case as passed or failed for a build. */
+export interface TestReport {
+  id: string;
+  caseId: string;
+  buildId: string;
+  vehicleVariant: string;
+  testPlanRevision: string;
+  passed: boolean;
+  date: string;
+  source: EvidenceSource;
+}
+
+export interface Assumption {
+  id: string;
+  parameter: string;
+  lo: number;
+  hi: number;
+  caseIds: string[];
+  /** Values every other influencing parameter must have for the assumption to hold. */
+  baseline: Record<string, ParamValue>;
+  basis: string;
+  reviewer: string;
+  approvedAt: string;
+  expiresAt?: string;
+  withdrawnAt?: string;
+}
+
+export interface Resolution {
+  id: string;
+  /** Run or report the resolution answers. */
+  evidenceId: string;
+  kind: 'setup-fault' | 'accepted-explanation';
+  note: string;
+  reviewer: string;
+  resolvedAt: string;
+}
+
+export interface AccessView {
+  /** Source refs the app cannot read (missing, deleted, revoked). */
+  appCannotRead: ReadonlySet<string>;
+  /** Source refs the current viewer cannot read. */
+  viewerCannotRead: ReadonlySet<string>;
+}
+
+export interface EvidenceSet {
+  builds: Build[];
+  runs: TestRun[];
+  reports: TestReport[];
+  assumptions: Assumption[];
+  resolutions: Resolution[];
+}
+
+export type CaseState =
+  | 'carried-forward'
+  | 'carried-forward-under-assumption'
+  | 'needs-evidence'
+  | 'on-hold'
+  | 'evidence-restricted'
+  | 'unable-to-verify';
+
+export type NeedsEvidenceReason =
+  | 'no-compatible-evidence'
+  | 'second-run-needed'
+  | 'outside-assumption-range'
+  | 'assumption-baseline-mismatch'
+  | 'no-assumption-for-case'
+  | 'multiple-parameters-changed'
+  | 'component-changed';
+
+export type IncompatibleReason =
+  | 'other-case'
+  | 'other-variant'
+  | 'other-test-plan'
+  | 'other-lineage'
+  | 'unknown-build'
+  | 'setup-outside-conditions';
+
+export interface Difference {
+  parameters: string[];
+  components: string[];
+}
+
+export interface CaseResult {
+  caseId: string;
+  state: CaseState;
+  /** Set when state is needs-evidence. */
+  reason?: NeedsEvidenceReason;
+  /** Runs or report that support the state (carried forward) or cause it (on hold). */
+  citedEvidence: string[];
+  assumptionId?: string;
+  /** Compatible evidence considered, with its differences against the target build. */
+  considered: Array<{ id: string; kind: 'run' | 'report'; passed: boolean; diff: Difference; resolved: boolean }>;
+  /** Evidence set aside before the checks, with the reason. */
+  history: Array<{ id: string; kind: 'run' | 'report'; reason: IncompatibleReason }>;
+}
+
+export interface UpdateResult {
+  updateId: string;
+  revision: number;
+  cases: CaseResult[];
+  counts: Record<CaseState, number>;
+  /** True when no parameter or component that influences AEB changed between the builds. */
+  noImpactIdentified: boolean;
+  /** True when a parameter tagged as bounding activation changed. */
+  activationRangeChanged: boolean;
+  changedParameters: string[];
+  changedComponents: string[];
+}
