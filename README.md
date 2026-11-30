@@ -33,6 +33,8 @@ Warrant supports the reviewer's decision; it does not certify or approve anythin
 | Path | What it holds |
 |---|---|
 | `src/engine/` | Pure, deterministic evidence engine and the R152 case matrix |
+| `src/sample/` | Fictional sample approval (every result labelled SAMPLE) |
+| `src/view/` | View model for the project page and request validation |
 | `src/db/migrations.ts` | Forge SQL schema, one idempotent DDL statement per migration |
 | `src/setup/` | Queue-driven schema setup with retry |
 | `src/resolvers/` | Resolver functions for the UI |
@@ -57,4 +59,7 @@ database status and offers a retry if setup has not finished.
 
 ## Status
 
-Day 1 of the build: engine core with release tests, schema, setup flow and the project page.
+- Engine core with release tests, R152 case matrix, Forge SQL schema and setup flow.
+- Project page: setup card, software update review on the sample approval with a what-if editor for the brake
+  threshold, and the modeled case table.
+- Next: updates as Jira issues, stored revisions, re-test tasks, the assessment record and the Rovo agent.

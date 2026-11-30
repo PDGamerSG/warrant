@@ -33,7 +33,7 @@ resources:
 app:
   runtime:
     name: nodejs24.x
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/c8ac5a78-a821-4dc5-b195-cfe1f26e3856
 permissions:
   scopes:
     - read:jira-work
