@@ -231,3 +231,14 @@ describe('what a saved assessment shows', () => {
     );
   });
 });
+
+describe('a saved record in words', () => {
+  it('names changed values and software by their labels and units', async () => {
+    const f = await loaded();
+    await saveAssessment(f.deps, await currentRequest(f));
+    const review = (await loadReview(f.store, 'U-102'))!;
+    const [view] = toRecordViews(await f.store.listRecords('U-102'), review.vector);
+    expect(view!.scope.changes).toContain('Brake threshold: 1.2 s to 1.1 s');
+    expect(view!.scope.changes.join(' ')).not.toContain('aeb.');
+  });
+});

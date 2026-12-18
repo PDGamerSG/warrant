@@ -5,6 +5,7 @@ import { sealed } from './assessment';
 import { digestOf } from './digest';
 import { AUTHORITY_LABEL, type RecordView } from './record-labels';
 import type { AssessmentRecord, InputVector } from './types';
+import { changeText } from '../updates/describe';
 
 function status(record: AssessmentRecord, isLatest: boolean, now: InputVector): Pick<RecordView, 'status' | 'statusText'> {
   if (!isLatest) return { status: 'superseded', statusText: 'A later assessment replaced this one.' };
@@ -66,7 +67,7 @@ export function toRecordViews(records: AssessmentRecord[], now: InputVector): Re
           changesFunctions: r.answers.changesFunctions === 'yes',
           changesApprovalParameter: r.answers.changesApprovalParameter === 'yes',
           changesInformationPackage: r.answers.changesInformationPackage === 'yes',
-          changes: update.changes.map((c) => `${c.key}: ${c.from ?? '—'} to ${c.to ?? '—'}`),
+          changes: update.changes.map((c) => changeText(c.key, c.from, c.to)),
           otherSystems: r.answers.otherSystems,
         },
         notification: {

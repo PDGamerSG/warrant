@@ -60,6 +60,8 @@ export interface TaskIssueInput {
   vehicleVariant: string;
   testPlanRevision: string;
   reason: string;
+  /** What closes the case, in one sentence. */
+  toClose: string;
 }
 
 export function taskIssueBody(plan: IssuePlan, t: TaskIssueInput): CreateIssueBody {
@@ -72,7 +74,7 @@ export function taskIssueBody(plan: IssuePlan, t: TaskIssueInput): CreateIssueBo
         `Case: ${t.caseLabel}. UN R152 paragraphs ${t.paragraphs.join(', ')}.`,
         `Build to test: ${t.buildId}. Vehicle variant: ${t.vehicleVariant}. Test plan: ${t.testPlanRevision}.`,
         `Why: ${t.reason}`,
-        'Two passing runs on this build, each passing every check, close the case (R152 6.10).',
+        t.toClose,
         'Created by Warrant when the reviewer confirmed re-test tasks. Closing this task does not change the case; only accepted evidence does.',
       ],
       'warrant-retest',

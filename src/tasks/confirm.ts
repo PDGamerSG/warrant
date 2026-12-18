@@ -6,7 +6,7 @@
 // Closing a task in Jira changes nothing here; only accepted evidence changes a case.
 
 import { MODELED_CASES } from '../engine/regulation';
-import type { CaseState } from '../engine/types';
+import type { CaseResult, CaseState } from '../engine/types';
 import { createIssueOnce, type CreateOnceDeps } from '../jira/create-once';
 import { taskIssueBody } from '../jira/issues';
 import type { IssuePlan } from '../jira/preflight';
@@ -39,6 +39,14 @@ export type ConfirmResult =
 const AT_ONCE = 4;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function toClose(c: CaseResult): string {
+  if (c.holdReason === 'failed-twice') return 'Agree the next step with the Technical Service before driving this case again.';
+  if (c.state === 'on-hold') return 'Record in Warrant why the run failed. Warrant then shows how many runs the case still needs.';
+  return c.runsNeeded === 1
+    ? 'One more passing run on this build, passing every check, closes the case (R152 6.10).'
+    : 'Two passing runs on this build, each passing every check, close the case (R152 6.10).';
+}
 
 export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: ConfirmRequest): Promise<ConfirmResult> {
   const { store, jira } = deps;
@@ -124,6 +132,7 @@ export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: 
             vehicleVariant: target.vehicleVariant,
             testPlanRevision: target.testPlanRevision,
             reason: row.why,
+            toClose: toClose(result.cases.find((c) => c.caseId === row.caseId)!),
           }),
       });
       if (created.state === 'pending-resolution') {

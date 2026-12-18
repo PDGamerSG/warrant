@@ -39,6 +39,17 @@ describe('re-test tasks on confirmation', () => {
     expect(issue.properties[OPERATION_PROPERTY]).toEqual({ operationId: task.id });
   });
 
+  it('says in the task how many runs close the case', async () => {
+    const { deps, jira, store } = await loaded();
+    await confirmTasks(deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: ['stat-ro-60', 'mov-mm-30'] });
+    const description = async (caseId: string) => {
+      const task = (await store.listTasks('U-102')).find((t) => t.caseId === caseId)!;
+      return JSON.stringify(jira.byKey(task.issueKey).fields.description);
+    };
+    expect(await description('stat-ro-60')).toContain('One more passing run on this build');
+    expect(await description('mov-mm-30')).toContain('Two passing runs on this build');
+  });
+
   it('creates tasks only for the cases the reviewer confirmed', async () => {
     const { deps, store } = await loaded();
     await confirmTasks(deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: ['mov-mm-30', 'mov-ro-30'] });
