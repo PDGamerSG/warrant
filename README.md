@@ -24,7 +24,7 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 
 | Check | Result | Run it |
 |---|---|---|
-| Unit tests | 210 pass | `npm test` |
+| Unit tests | 211 pass | `npm test` |
 | Second implementation of the rule, compared on 10,000 random scenarios (100,000 case decisions) | 0 disagreements | `npx vitest run test/reference` |
 | Mistakes planted in the engine, one at a time | 12 of 12 caught by that comparison | `npm run check:mistakes` |
 | Speeds, tolerances, conditions and impact limits | checked against OJ L 2024/2497 on 19 December 2026 | [`regulation.ts`](src/engine/regulation.ts) |
