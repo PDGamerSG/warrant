@@ -93,6 +93,8 @@ export function UpdatePanel({
     try {
       const result = await api.saveRevision(selected, review.revision, { [map.parameter]: text });
       if (result.ok) {
+        // Show the new revision's cases before saying it is saved.
+        await refresh(selected);
         setNotice(`Saved as revision ${result.revision}.`);
         onChanged();
       } else {
