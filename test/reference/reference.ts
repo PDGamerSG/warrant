@@ -4,11 +4,12 @@
 // support a case. The differential test compares the two.
 
 import type { EvaluateInput } from '../../src/engine/evaluate';
-import type { CaseState, NeedsEvidenceReason, TestCase, TestRun } from '../../src/engine/types';
+import type { CaseState, HoldReason, NeedsEvidenceReason, TestCase, TestRun } from '../../src/engine/types';
 
 export interface Expected {
   state: CaseState;
-  reason: NeedsEvidenceReason | null;
+  reason: NeedsEvidenceReason | HoldReason | null;
+  runsNeeded: number;
 }
 
 const near = (a: unknown, b: unknown) =>
@@ -62,9 +63,11 @@ export function referenceCase(input: EvaluateInput, caseId: string): Expected {
     return !d || d.influences === null || d.influences.indexOf('aeb') >= 0;
   };
 
+  // Steps 1 and 2
   const runs = evidence.runs.filter((r) => {
     const build = evidence.builds.find((b) => b.id === r.buildId);
     return (
+      target.lineage === approval.baselineLineage &&
       r.caseId === caseId &&
       r.vehicleVariant === approval.vehicleVariant &&
       r.testPlanRevision === approval.testPlanRevision &&
@@ -73,10 +76,11 @@ export function referenceCase(input: EvaluateInput, caseId: string): Expected {
       setupFits(r, c)
     );
   });
+  const plain = (state: CaseState): Expected => ({ state, reason: null, runsNeeded: 0 });
+  if (runs.some((r) => access.viewerCannotRead.has(r.source.ref))) return plain('evidence-restricted');
+  if (runs.some((r) => access.appCannotRead.has(r.source.ref))) return plain('unable-to-verify');
 
-  if (runs.some((r) => access.viewerCannotRead.has(r.source.ref))) return { state: 'evidence-restricted', reason: null };
-  if (runs.some((r) => access.appCannotRead.has(r.source.ref))) return { state: 'unable-to-verify', reason: null };
-
+  // Step 3
   const changedParameters = (r: TestRun) =>
     Object.keys({ ...r.parameterSnapshot, ...target.parameters }).filter(
       (k) => touchesAeb(input.parameters, k) && !near(r.parameterSnapshot[k], target.parameters[k]),
@@ -85,50 +89,106 @@ export function referenceCase(input: EvaluateInput, caseId: string): Expected {
     Object.keys({ ...r.componentSnapshot, ...target.components }).filter(
       (k) => touchesAeb(input.components, k) && r.componentSnapshot[k] !== target.components[k],
     );
-  const identical = (r: TestRun) => changedParameters(r).length + changedComponents(r).length === 0;
+  const onNewValues = (r: TestRun) => changedParameters(r).length + changedComponents(r).length === 0;
 
-  const open = runs.filter((r) => !evidence.resolutions.some((x) => x.evidenceId === r.id));
-  if (open.some((r) => identical(r) && !passesEverything(r, c))) return { state: 'on-hold', reason: null };
-  const good = open.filter((r) => passesEverything(r, c));
+  const good = (r: TestRun) => passesEverything(r, c);
+  const place = (r: TestRun) => evidence.runs.indexOf(r);
+  const answerTo = (r: TestRun) => evidence.resolutions.filter((x) => x.evidenceId === r.id).map((x) => x.kind).pop();
 
-  const anyPair = (ok: (r: TestRun) => boolean) =>
-    good.some((a, i) => good.some((b, j) => i < j && ok(a) && ok(b)));
-  if (anyPair(identical)) return { state: 'carried-forward', reason: null };
-
-  const usable = evidence.assumptions.filter(
+  const assumptions = evidence.assumptions.filter(
     (a) =>
       a.caseIds.includes(caseId) &&
+      a.approvedAt <= input.asOf &&
       !(a.withdrawnAt !== undefined && a.withdrawnAt <= input.asOf) &&
       !(a.expiresAt !== undefined && a.expiresAt < input.asOf),
   );
-  const covers = (a: (typeof usable)[number], r: TestRun) => {
-    if (identical(r)) return true;
+  const states = (a: (typeof assumptions)[number]) => {
+    for (const k of Object.keys({ ...target.parameters, ...a.baseline })) {
+      if (k === a.parameter) continue;
+      if (!(k in a.baseline) && !touchesAeb(input.parameters, k)) continue;
+      if (!(k in a.baseline) || !near(a.baseline[k], target.parameters[k])) return false;
+    }
+    for (const k of Object.keys({ ...target.components, ...a.baselineComponents })) {
+      if (!(k in a.baselineComponents) && !touchesAeb(input.components, k)) continue;
+      if (a.baselineComponents[k] !== target.components[k]) return false;
+    }
+    return true;
+  };
+  const between = (a: (typeof assumptions)[number], v: unknown) => typeof v === 'number' && v >= a.lo - 1e-9 && v <= a.hi + 1e-9;
+  const covers = (a: (typeof assumptions)[number], r: TestRun) => {
+    if (onNewValues(r)) return true;
     const p = changedParameters(r);
     if (changedComponents(r).length > 0 || p.length !== 1 || p[0] !== a.parameter) return false;
-    const values = [r.parameterSnapshot[a.parameter], target.parameters[a.parameter]];
-    if (!values.every((v) => typeof v === 'number' && v >= a.lo - 1e-9 && v <= a.hi + 1e-9)) return false;
-    return Object.keys(a.baseline).every((k) => k === a.parameter || near(a.baseline[k], target.parameters[k]));
+    return between(a, r.parameterSnapshot[a.parameter]) && between(a, target.parameters[a.parameter]) && states(a);
   };
-  if (usable.some((a) => anyPair((r) => covers(a, r)))) return { state: 'carried-forward-under-assumption', reason: null };
 
-  // The first reason that applies to any passing run, in the order the rule lists them.
-  const is = (test: (r: TestRun) => boolean) => good.some(test);
-  const single = (r: TestRun) => changedComponents(r).length === 0 && changedParameters(r).length === 1;
-  const naming = (r: TestRun) => usable.filter((a) => a.parameter === changedParameters(r)[0]);
-  const outside = (r: TestRun) =>
-    naming(r).some((a) =>
-      [r.parameterSnapshot[a.parameter], target.parameters[a.parameter]].some(
-        (v) => typeof v !== 'number' || v < a.lo - 1e-9 || v > a.hi + 1e-9,
-      ),
-    );
-  const coveredAlone = (r: TestRun) => identical(r) || (single(r) && naming(r).some((a) => covers(a, r)));
+  type Answer = 'none' | 'setup-fault' | 'accepted-explanation';
+  /** Steps 4 to 8 for a given reading of which failures are resolved. */
+  const judge = (answered: (r: TestRun) => Answer, oneRepeatOnly: boolean): { state: CaseState; reason: Expected['reason'] } => {
+    const troubled = (group: TestRun[]): HoldReason | null => {
+      const failed = group.filter((r) => !good(r));
+      if (failed.some((r) => answered(r) === 'none')) return 'unresolved-failure';
+      return oneRepeatOnly && failed.length > 1 ? 'failed-twice' : null;
+    };
+    const counting = (group: TestRun[]) => {
+      const blockers = group.filter((r) => !good(r) && answered(r) === 'accepted-explanation');
+      return group.filter(
+        (r) =>
+          good(r) &&
+          answerTo(r) === undefined &&
+          !blockers.some((f) => r.date < f.date || (r.date === f.date && place(r) < place(f))),
+      );
+    };
 
-  let reason: NeedsEvidenceReason = 'no-compatible-evidence';
-  if (is(coveredAlone)) reason = 'second-run-needed';
-  else if (is((r) => single(r) && outside(r))) reason = 'outside-assumption-range';
-  else if (is((r) => single(r) && naming(r).length > 0)) reason = 'assumption-baseline-mismatch';
-  else if (is((r) => single(r) && naming(r).length === 0)) reason = 'no-assumption-for-case';
-  else if (is((r) => changedComponents(r).length === 0 && changedParameters(r).length > 1)) reason = 'multiple-parameters-changed';
-  else if (is((r) => changedComponents(r).length > 0)) reason = 'component-changed';
-  return { state: 'needs-evidence', reason };
+    const here = runs.filter(onNewValues);
+    const trouble = troubled(here);
+    if (trouble) return { state: 'on-hold', reason: trouble };
+    if (counting(here).length >= 2) return { state: 'carried-forward', reason: null };
+
+    const failedHere = here.some((r) => !good(r));
+    const groups = assumptions.map((a) => ({ a, group: runs.filter((r) => covers(a, r)) }));
+    if (!failedHere) {
+      const paired = groups.filter(({ group }) => counting(group).length >= 2);
+      if (paired.some(({ group }) => troubled(group) === null)) return { state: 'carried-forward-under-assumption', reason: null };
+      const first = paired.sort((x, y) => (x.a.id < y.a.id ? -1 : 1))[0];
+      if (first) return { state: 'on-hold', reason: troubled(first.group) };
+    }
+
+    const why = (r: TestRun): NeedsEvidenceReason => {
+      if (onNewValues(r)) return counting(here).includes(r) ? 'second-run-needed' : 'passes-before-failure';
+      if (changedComponents(r).length > 0) return 'component-changed';
+      if (changedParameters(r).length > 1) return 'multiple-parameters-changed';
+      const named = groups.filter(({ a }) => a.parameter === changedParameters(r)[0]);
+      if (named.length === 0) return 'no-assumption-for-case';
+      const covering = named.filter(({ a }) => covers(a, r));
+      if (covering.length > 0) {
+        if (failedHere) return 'failed-on-new-values';
+        const alive = covering.filter(({ group }) => counting(group).includes(r));
+        if (alive.some(({ group }) => troubled(group) === null)) return 'second-run-needed';
+        return alive.length > 0 ? 'assumption-has-failures' : 'passes-before-failure';
+      }
+      const outside = named.some(
+        ({ a }) => !between(a, r.parameterSnapshot[a.parameter]) || !between(a, target.parameters[a.parameter]),
+      );
+      return outside ? 'outside-assumption-range' : 'assumption-baseline-mismatch';
+    };
+    const found = new Set(runs.filter((r) => good(r) && answerTo(r) === undefined).map(why));
+    const order: NeedsEvidenceReason[] = [
+      'second-run-needed',
+      'passes-before-failure',
+      'failed-on-new-values',
+      'assumption-has-failures',
+      'outside-assumption-range',
+      'assumption-baseline-mismatch',
+      'no-assumption-for-case',
+      'multiple-parameters-changed',
+      'component-changed',
+    ];
+    return { state: 'needs-evidence', reason: order.find((x) => found.has(x)) ?? 'no-compatible-evidence' };
+  };
+
+  const verdict = judge((r) => answerTo(r) ?? 'none', true);
+  const later = verdict.state === 'on-hold' ? judge((r) => answerTo(r) ?? 'setup-fault', false) : verdict;
+  const runsNeeded = later.state !== 'needs-evidence' ? 0 : later.reason === 'second-run-needed' ? 1 : 2;
+  return { ...verdict, runsNeeded };
 }

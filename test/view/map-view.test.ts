@@ -37,8 +37,8 @@ describe('map view', () => {
 
   it('gives the chart one bar per range, split by state', () => {
     expect(view.chart.filter((d) => d.range === '1.1')).toEqual([
-      { range: '1.1', cases: 5, state: 'Supported' },
-      { range: '1.1', cases: 5, state: 'Needs evidence' },
+      { range: '1.1', cases: 5, state: 'Keeps evidence' },
+      { range: '1.1', cases: 5, state: 'Needs new runs' },
     ]);
   });
 });

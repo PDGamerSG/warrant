@@ -135,7 +135,7 @@ describe('record history shown to the reviewer', () => {
       status: 'out-of-date',
       statusText: 'Evidence was added after this assessment.',
     });
-    await recordResolution(f.deps, { runId: run.run.id, kind: 'setup-fault', note: 'Target drifted 0.4 m off line.' });
+    await recordResolution(f.deps, { runId: run.run.id, kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted 0.4 m off line.' });
     await saveRevision(f.deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } });
     review = (await loadReview(f.store, 'U-102'))!;
     expect(toRecordViews(await f.store.listRecords('U-102'), review.vector)[0]).toMatchObject({

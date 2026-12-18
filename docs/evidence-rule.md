@@ -8,41 +8,56 @@ For one software update revision, the rule decides for each modeled UN R152 case
 - **Run:** one test drive on one build, with the full calibration it was driven with, the measured setup and the result of each check.
 - **Report:** a Technical Service report that records a case as passed for a build. It counts as a pair of runs.
 - **AEB input:** a parameter or component declared to influence emergency braking. An item with no declaration influences everything.
-- **Assumption:** a reviewer's statement that, for named cases, results with one parameter anywhere in a range are interchangeable while every other listed parameter has its baseline value. It has an author, a basis, and can expire or be withdrawn.
-- **Resolution:** a reviewer's documented answer to a failed run.
+- **Assumption:** a reviewer's statement that, for named cases, results with one parameter anywhere in a range are interchangeable. It must state the value of every other AEB input. It has an author, a basis and an approval date, and can expire or be withdrawn.
+- **Resolution:** a reviewer's documented answer to a failed run, with the Technical Service's reference (R152 6.10.2). It says whether the cause was a fault in the test setup or something else.
 
 ## Steps
 
-1. **Compatible evidence.** Keep runs and reports for the case with the approval's vehicle variant and test-plan revision, on a known build in the approval's baseline branch. A run must also have been driven inside the case's test conditions (R152 6.1 to 6.5). Everything else is history and never counts.
+1. **Compatible evidence.** Keep runs and reports for the case with the approval's vehicle variant and test-plan revision, on a known build in the approval's baseline branch. The new build must be in that branch too. A run must also have been driven inside the test conditions Warrant records (listed below). Everything else is history and never counts.
 2. **Readable evidence.** If the viewer cannot open any compatible source, the case is *Evidence restricted* and nothing else about it is shown. If Warrant cannot read one, it is *Unable to verify*. Both are decided over all evidence, so a hidden failure never leaves an older pass on show.
-3. **Differences.** For each run, list the AEB inputs whose value differs from the new build.
-4. **Failures.** If a run with no differences failed any check and has no resolution, the case is *On hold*. A resolution takes that run out; the rest must still hold up on their own.
-5. **Carried forward.** Two passing runs, or one report, with no differences. One run never closes a case (R152 6.10.1).
-6. **Carried under assumption.** Two passing runs, or one report, where each has no differences or differs only in the parameter of one active assumption that names the case. The run's value and the new value both lie in the range, and the new build has every baseline value. Two assumptions never combine.
-7. **Needs evidence.** Otherwise. The reason is the first that applies to any passing run:
+3. **Differences.** For each run, list the AEB inputs whose value differs from the new build. A run with no differences was driven on the new values.
+4. **Failures on the new values.** One unresolved failure puts the case *On hold*. Two failures, resolved or not, also put it on hold, because R152 6.10.1 allows one repeat.
+5. **What a resolved failure leaves.** After a setup fault, earlier passes still count. After any other cause, only passes driven later count.
+6. **Carried forward.** Two passing runs, or one report, with no differences. One run never closes a case (R152 6.10.1).
+7. **Carried under assumption.** Two passing runs, or one report, where each has no differences or differs only in the parameter of one active assumption that names the case. The run's value and the new value both lie in the range, and the new build has every value the assumption states. Two assumptions never combine.
+   - Results that an assumption calls interchangeable include the failures. Steps 4 and 5 apply to all runs the assumption covers: an unresolved failure, or two failures, holds the case.
+   - Once a run on the new values has failed, no assumption carries the case, even after the failure is resolved. It needs two passing runs on the new values.
+8. **Needs evidence.** Otherwise. The reason is the first that applies to any passing run:
    1. one run already matches, and a second is missing
-   2. a value lies outside the assumption's range
-   3. another parameter differs from the assumption's baseline
-   4. no active assumption names this case for the changed parameter
-   5. more than one parameter changed
-   6. a component changed
-   7. there is no compatible passing evidence
+   2. the passes were driven before a failure that was not a setup fault
+   3. a run on the new values failed, so the assumption no longer applies
+   4. the assumption's range also contains failures that hold it
+   5. a value lies outside the assumption's range
+   6. another AEB input differs from what the assumption states, or the assumption does not state it
+   7. no active assumption names this case for the changed parameter
+   8. more than one parameter changed
+   9. a component changed
+   10. there is no compatible passing evidence
 
 A run passes only when every check in the case passes: impact speed within the limit for its measured closing speed (R152 5.2.1.4), warning timing, warning modes, braking demand and activation.
 
 ## New runs needed
 
-Two per case that needs evidence, or one where a passing run already matches. Cases on hold are counted separately, because a resolution may release them without a new run.
+Two per case that needs evidence, or one where a passing run already matches. A case on hold counts the runs it still needs once its failures are resolved, so a failed run never lowers the total.
 
 ## The value map
 
 The rule compares a proposed value only with fixed numbers: the values runs were driven with, the ends of assumption ranges, and assumption baselines. Between two neighbouring numbers no comparison can change, so neither can the answer. Warrant evaluates each of those numbers and one value between each pair. That covers the whole range exactly, without sampling.
 
+## Test conditions
+
+Recorded and checked for each run: subject and target speed with tolerance, load state, lateral offset (0.2 m), straight approach (2 s), time to collision at the start (4 s), dry surface, slope (1%), temperature (0 to 45 °C), light (above 1,000 lux) and fuel (50%).
+
+Not recorded, so the lab has to confirm them: visibility (6.1.3), wind (6.1.4), even light and sun angle (6.1.5), added mass and load distribution (6.2.1), the target type (6.3.1), and that tolerances were held until the system intervened (6.4, 6.5).
+
 ## What it leaves out
 
 - Pedestrian (6.6) and bicycle (6.7) tests, vehicles of category N1, and every other regulation.
+- False reactions (5.1.6 and Annex 3), failure detection, deactivation, and the electronic-systems assessment in Annex 3. A changed brake threshold can affect false reactions. A reviewer must look at them separately.
+- Extra speeds the Technical Service may choose to test (6.4, 6.5, 6.10.2).
 - Tests under deviating conditions that a Technical Service has agreed to (6.1.6). Warrant sets those runs aside.
-- The limit of 10% failed runs per category (6.10.1). The page states the rule; Warrant does not count it.
+- A decision on the 10% limit for failed runs (6.10.1). Warrant shows the share, resolved failures included, and warns above 10%.
+- The cause of a failed run that was set aside. R152 6.10.2 asks for it for any failed run.
 - Whether a declaration of influence is right. Engineers make it, and an undeclared item counts as influencing everything.
 
 Source: UN Regulation No. 152, 02 series of amendments, Supplement 3, as published in [OJ L 2024/2497](https://eur-lex.europa.eu/eli/reg/2024/2497/oj). UN Regulation No. 156 is published in OJ L 82, 9.3.2021, as 2021/388. Only the original UN/ECE texts have legal effect.

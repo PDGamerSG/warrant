@@ -84,25 +84,25 @@ describe('importing a pasted run', () => {
 });
 
 describe('resolving a failed run', () => {
-  it('releases the hold when an accepted pair remains', async () => {
+  it('releases the hold, and the case then needs two runs of its own', async () => {
     const { store, deps, buildId } = await loaded();
     await importRun(deps, example(buildId));
     const outcome = await recordResolution(deps, {
       runId: 'run-SAMPLE-LAB-1003',
-      kind: 'setup-fault',
+      kind: 'setup-fault', technicalServiceRef: 'TS-2026-014',
       note: 'Soft target shifted 0.4 m before the run; root cause logged with the Technical Service.',
     });
     expect(outcome).toMatchObject({ ok: true, resolution: { id: 'res-SAMPLE-LAB-1003', evidenceId: 'run-SAMPLE-LAB-1003', reviewer: 'reviewer-1' } });
-    // At 1.1 s, EQ-1 still carries the baseline pair.
+    // EQ-1 carried the case until a run at 1.1 s itself failed.
     const mm40 = await caseState(store, 'stat-mm-40');
-    expect(mm40.state).toBe('carried-forward-under-assumption');
+    expect(mm40).toMatchObject({ state: 'needs-evidence', reason: 'failed-on-new-values', runsNeeded: 2 });
     expect(store.auditLog.at(-1)).toMatchObject({ action: 'resolution-recorded', subject: 'run-SAMPLE-LAB-1003' });
   });
 
   it('keeps the first resolution; a second one is refused', async () => {
     const { deps, buildId } = await loaded();
     await importRun(deps, example(buildId));
-    const request = { runId: 'run-SAMPLE-LAB-1003', kind: 'setup-fault' as const, note: 'Target shifted before the run.' };
+    const request = { runId: 'run-SAMPLE-LAB-1003', kind: 'setup-fault' as const, technicalServiceRef: 'TS-2026-014', note: 'Target shifted before the run.' };
     await recordResolution(deps, request);
     expect(await recordResolution(deps, { ...request, kind: 'accepted-explanation' })).toEqual({
       ok: false,
@@ -112,13 +112,13 @@ describe('resolving a failed run', () => {
 
   it('only resolves an imported run that failed a check', async () => {
     const { deps, buildId } = await loaded();
-    expect(await recordResolution(deps, { runId: 'run-NOPE', kind: 'setup-fault', note: 'Target shifted before the run.' })).toEqual({
+    expect(await recordResolution(deps, { runId: 'run-NOPE', kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target shifted before the run.' })).toEqual({
       ok: false,
       error: 'run-NOPE is not an imported run.',
     });
     const passing = example(buildId, { source: 'SAMPLE-LAB-0102' }).replace(',12,pass', ',0,pass');
     await importRun(deps, passing);
-    expect(await recordResolution(deps, { runId: 'run-SAMPLE-LAB-0102', kind: 'setup-fault', note: 'Target shifted before the run.' })).toEqual({
+    expect(await recordResolution(deps, { runId: 'run-SAMPLE-LAB-0102', kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target shifted before the run.' })).toEqual({
       ok: false,
       error: 'SAMPLE-LAB-0102 passed every check; only a failed run needs a resolution.',
     });

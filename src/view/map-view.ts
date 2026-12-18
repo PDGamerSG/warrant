@@ -91,8 +91,8 @@ export function toMapView(input: EvaluateInput, parameter: EditableParameter): M
       : null,
     chart: segments.flatMap((s) =>
       [
-        { range: s.label, cases: s.supported, state: 'Supported' },
-        { range: s.label, cases: s.needsEvidence, state: 'Needs evidence' },
+        { range: s.label, cases: s.supported, state: 'Keeps evidence' },
+        { range: s.label, cases: s.needsEvidence, state: 'Needs new runs' },
         { range: s.label, cases: s.onHold, state: 'On hold' },
       ].filter((d) => d.cases > 0),
     ),

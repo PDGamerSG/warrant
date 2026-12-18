@@ -298,6 +298,7 @@ export class SqlStore implements Store {
       id: str(r.id),
       evidenceId: str(r.evidence_id),
       kind: str(r.kind) as Resolution['kind'],
+      technicalServiceRef: str(r.technical_service_ref),
       note: str(r.note),
       reviewer: str(r.reviewer),
       resolvedAt: new Date(parseDateTime(r.resolved_at)).toISOString(),
@@ -306,11 +307,12 @@ export class SqlStore implements Store {
 
   async insertResolution(resolution: Resolution, evidenceSeq: number): Promise<boolean> {
     const inserted = await affected(
-      `INSERT IGNORE INTO resolution (id, evidence_id, kind, note, reviewer, resolved_at, evidence_seq)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT IGNORE INTO resolution (id, evidence_id, kind, technical_service_ref, note, reviewer, resolved_at, evidence_seq)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       resolution.id,
       resolution.evidenceId,
       resolution.kind,
+      resolution.technicalServiceRef,
       resolution.note,
       resolution.reviewer,
       dateTime(Date.parse(resolution.resolvedAt)),

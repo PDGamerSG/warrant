@@ -71,7 +71,7 @@ export function evidenceMap(input: EvaluateInput, parameter: string, range: { lo
   const reasons = new Map<number, string>();
   const segmentAt = (value: number, r: ValueRange): MapSegment => {
     const result = evaluateAt(input, parameter, value);
-    reasons.set(value, result.cases.map((c) => c.reason ?? '').join('|'));
+    reasons.set(value, result.cases.map((c) => `${c.reason ?? c.holdReason ?? ''}:${c.runsNeeded}`).join('|'));
     return {
       ...r,
       sample: value,

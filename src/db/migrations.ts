@@ -253,6 +253,10 @@ export const MIGRATIONS: ReadonlyArray<readonly [name: string, ddl: string]> = [
       UNIQUE KEY uq_operation_subject (subject)
     )`,
   ],
+  [
+    'v018_add_resolution_reference',
+    'ALTER TABLE resolution ADD COLUMN IF NOT EXISTS technical_service_ref VARCHAR(255) NULL',
+  ],
 ];
 
 const last = MIGRATIONS[MIGRATIONS.length - 1];

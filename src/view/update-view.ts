@@ -2,14 +2,15 @@
 // Wording follows the spec: plain counts, never "ship", "compliant" or "approved".
 
 import type { EvaluateInput } from '../engine/evaluate';
+import { runsNeeded } from '../engine/effort';
 import { caseLabel } from '../engine/regulation';
 import type { CaseResult, CaseState, NeedsEvidenceReason, UpdateResult } from '../engine/types';
 import { withUnit } from './format';
 
 export const STATE_LABEL: Record<CaseState, string> = {
-  'carried-forward': 'Carried forward',
-  'carried-forward-under-assumption': 'Carried under assumption',
-  'needs-evidence': 'Needs evidence',
+  'carried-forward': 'Keeps evidence',
+  'carried-forward-under-assumption': 'Keeps, by assumption',
+  'needs-evidence': 'Needs new runs',
   'on-hold': 'On hold',
   'evidence-restricted': 'Evidence restricted',
   'unable-to-verify': 'Unable to verify',
@@ -17,8 +18,11 @@ export const STATE_LABEL: Record<CaseState, string> = {
 
 const REASON_TEXT: Record<NeedsEvidenceReason, string> = {
   'second-run-needed': 'Only one passing run matches the new build; R152 6.10 needs two.',
+  'passes-before-failure': 'The passing runs were driven before a failure that was not a test-setup fault.',
+  'failed-on-new-values': 'A run on the new values failed, so the assumption no longer covers this case.',
+  'assumption-has-failures': "The assumption's range also contains failed runs.",
   'outside-assumption-range': "The new value is outside the assumption's range.",
-  'assumption-baseline-mismatch': "Another AEB parameter differs from the assumption's baseline.",
+  'assumption-baseline-mismatch': "Another AEB input differs from what the assumption states.",
   'no-assumption-for-case': 'An AEB parameter changed and no active assumption names this case.',
   'multiple-parameters-changed': 'More than one AEB parameter changed; assumptions never combine.',
   'component-changed': 'An AEB software component changed.',
@@ -51,6 +55,8 @@ export interface UpdateView {
   summary: string;
   noImpactIdentified: boolean;
   activationRangeChanged: boolean;
+  /** Null while no run has failed, or when part of the evidence is hidden. */
+  failedRuns: { text: string; aboveLimit: boolean } | null;
   changes: Array<{ key: string; from: string; to: string }>;
   componentChanges: Array<{ key: string; from: string; to: string }>;
   rows: UpdateViewRow[];
@@ -67,7 +73,9 @@ function why(c: CaseResult, assumptionParam?: string): string {
     case 'needs-evidence':
       return REASON_TEXT[c.reason ?? 'no-compatible-evidence'];
     case 'on-hold':
-      return 'A run on matching inputs failed and has no documented resolution.';
+      return c.holdReason === 'failed-twice'
+        ? 'Two runs that count for this case failed; R152 6.10.1 allows one repeat.'
+        : 'A run that counts for this case failed and its cause is not documented.';
     case 'evidence-restricted':
       return "You can't open some of the evidence for this case.";
     case 'unable-to-verify':
@@ -77,12 +85,39 @@ function why(c: CaseResult, assumptionParam?: string): string {
 
 function nextAction(c: CaseResult): string | null {
   if (c.state === 'needs-evidence') {
-    return c.reason === 'second-run-needed' ? 'Add a second run on the new build' : 'Run this case on the new build';
+    return c.runsNeeded === 1 ? 'Drive one more run on the new build' : 'Drive two runs on the new build';
   }
-  if (c.state === 'on-hold') return 'Record a resolution or re-run the case';
+  if (c.state === 'on-hold') {
+    return c.holdReason === 'failed-twice' ? 'Change the value, or agree the next step with the Technical Service' : 'Record why it failed';
+  }
   if (c.state === 'unable-to-verify') return 'Restore the source record';
   if (c.state === 'evidence-restricted') return 'Ask for access to the evidence';
   return null;
+}
+
+/** The answer in one sentence. */
+function headline(result: UpdateResult, supported: number): string {
+  const total = result.cases.length;
+  if (supported === total) {
+    return result.noImpactIdentified
+      ? `No impact identified: all ${total} cases keep their evidence`
+      : `All ${total} cases keep their evidence`;
+  }
+  const runs = runsNeeded(result.cases);
+  const held = result.counts['on-hold'];
+  const work = runs > 0 ? `drive ${runs} new ${runs === 1 ? 'run' : 'runs'}, not ${total * 2}` : 'no new runs needed';
+  return `${supported} of ${total} cases keep their evidence: ${work}${held > 0 ? `, ${held} on hold` : ''}`;
+}
+
+/** Failed car-to-car runs against the 10% of R152 6.10.1, once there are any. */
+function failedShare(result: UpdateResult): UpdateView['failedRuns'] {
+  const runs = result.carToCarRuns;
+  if (!runs || runs.failed === 0) return null;
+  const percent = (runs.failed / runs.performed) * 100;
+  return {
+    text: `${runs.failed} of ${runs.performed} car-to-car runs failed (${percent.toFixed(1)}%). R152 6.10.1 allows at most 10%, resolved failures included.`,
+    aboveLimit: percent > 10,
+  };
 }
 
 export function toUpdateView(result: UpdateResult, input: EvaluateInput): UpdateView {
@@ -126,21 +161,18 @@ export function toUpdateView(result: UpdateResult, input: EvaluateInput): Update
 
   const supported = result.counts['carried-forward'] + result.counts['carried-forward-under-assumption'];
   const total = result.cases.length;
-  const parts = [`${supported} of ${total} modeled cases supported`, `${result.counts['needs-evidence']} need evidence`, `${result.counts['on-hold']} on hold`];
+  const parts = [`${supported} of ${total} cases keep their evidence`, `${result.counts['needs-evidence']} need new runs`, `${result.counts['on-hold']} on hold`];
   const hidden = result.counts['evidence-restricted'] + result.counts['unable-to-verify'];
   if (hidden > 0) parts.push(`${hidden} not visible`);
 
   return {
     updateId: result.updateId,
     revision: result.revision,
-    headline: result.noImpactIdentified
-      ? 'No impact identified on the modeled R152 cases'
-      : supported === total
-        ? 'Every modeled case keeps its evidence'
-        : `${total - supported} of ${total} modeled cases need attention`,
+    headline: headline(result, supported),
     summary: parts.join(' · '),
     noImpactIdentified: result.noImpactIdentified,
     activationRangeChanged: result.activationRangeChanged,
+    failedRuns: failedShare(result),
     changes: result.changedParameters.map((key) => ({
       key,
       from: withUnit(fromBuild.parameters[key], units.get(key)),

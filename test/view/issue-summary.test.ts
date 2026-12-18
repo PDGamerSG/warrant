@@ -19,11 +19,11 @@ describe('the Warrant panel on an issue', () => {
       kind: 'update',
       updateId: 'U-102',
       revision: 2,
-      headline: '5 of 10 modeled cases need attention',
+      headline: '5 of 10 cases keep their evidence: drive 9 new runs, not 20',
       supported: 5,
       total: 10,
       newRunsNeeded: 9,
-      open: expect.arrayContaining([{ caseId: 'stat-ro-60', caseLabel: 'Stationary car, 60 km/h, running order', state: 'needs-evidence', stateLabel: 'Needs evidence' }]),
+      open: expect.arrayContaining([{ caseId: 'stat-ro-60', caseLabel: 'Stationary car, 60 km/h, running order', state: 'needs-evidence', stateLabel: 'Needs new runs' }]),
       assessment: 'No assessment saved yet.',
     });
   });
@@ -59,7 +59,7 @@ describe('the Warrant panel on an issue', () => {
       caseId: 'stat-ro-60',
       caseLabel: 'Stationary car, 60 km/h, running order',
       state: 'needs-evidence',
-      stateLabel: 'Needs evidence',
+      stateLabel: 'Needs new runs',
       why: 'Only one passing run matches the new build; R152 6.10 needs two.',
       build: f.task.target.buildId,
       stillNeeded: true,

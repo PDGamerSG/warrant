@@ -11,6 +11,7 @@ export type ResolutionKind = Resolution['kind'];
 export interface ResolveRequest {
   runId: string;
   kind: ResolutionKind;
+  technicalServiceRef: string;
   note: string;
 }
 
@@ -30,6 +31,7 @@ export async function recordResolution(deps: EvidenceDeps, request: ResolveReque
     id: `res-${run.source.ref}`,
     evidenceId: run.id,
     kind: request.kind,
+    technicalServiceRef: request.technicalServiceRef,
     note: request.note,
     reviewer: deps.actor,
     resolvedAt: new Date(deps.nowMs()).toISOString(),

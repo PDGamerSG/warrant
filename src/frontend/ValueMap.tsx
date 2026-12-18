@@ -8,8 +8,8 @@ export function ValueMap({ map }: { map: MapView }) {
   const head = {
     cells: [
       { key: 'range', content: `${map.parameter} (${map.unit})` },
-      { key: 'supported', content: 'Cases supported' },
-      { key: 'needs', content: 'Need evidence' },
+      { key: 'supported', content: 'Keep evidence' },
+      { key: 'needs', content: 'Need new runs' },
       { key: 'hold', content: 'On hold' },
       { key: 'runs', content: 'New runs needed' },
     ],
@@ -59,8 +59,8 @@ export function ValueMap({ map }: { map: MapView }) {
         height={260}
         hideMenu
         colorPalette={[
-          { key: 'Supported', value: '#4BCE97' },
-          { key: 'Needs evidence', value: '#F5CD47' },
+          { key: 'Keeps evidence', value: '#4BCE97' },
+          { key: 'Needs new runs', value: '#F5CD47' },
           { key: 'On hold', value: '#F87168' },
         ]}
       />

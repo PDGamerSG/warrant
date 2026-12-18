@@ -127,7 +127,7 @@ describe('failures and resolutions', () => {
   it('releases the hold after a documented resolution when an accepted pair remains', () => {
     const b0 = build('B0');
     const runs = [run('p1', b0), run('p2', b0), run('f1', b0, { failing: ['braking-demand'] })];
-    const resolutions = [{ id: 'RES-1', evidenceId: 'f1', kind: 'setup-fault' as const, note: 'Target misaligned', reviewer: 'Lead', resolvedAt: '2026-06-03' }];
+    const resolutions = [{ id: 'RES-1', evidenceId: 'f1', kind: 'setup-fault' as const, technicalServiceRef: 'TS-2026-014', note: 'Target misaligned', reviewer: 'Lead', resolvedAt: '2026-06-03' }];
     const c = caseOf(evaluateUpdate(input(b0, b0, evidence({ runs, resolutions }))), 'stat-mm-40');
     expect(c.state).toBe('carried-forward');
     expect(c.citedEvidence).toEqual(['p1', 'p2']);

@@ -15,12 +15,13 @@ import {
   type ComponentDef,
   type Difference,
   type EvidenceSet,
+  type HoldReason,
   type IncompatibleReason,
   type NeedsEvidenceReason,
   type ParameterDef,
   type ParamValue,
+  type Resolution,
   type TestCase,
-  type TestReport,
   type TestRun,
   type UpdateResult,
   type UpdateRevision,
@@ -44,7 +45,11 @@ interface Entry {
   kind: 'run' | 'report';
   passed: boolean;
   diff: Difference;
-  resolved: boolean;
+  /** How the failure was resolved, if it was. */
+  resolution: Resolution['kind'] | null;
+  date: string;
+  /** Position in the evidence, to order runs of the same day. */
+  order: number;
   sourceRef: string;
   /** Parameter values the evidence was produced with. */
   params: Record<string, ParamValue>;
@@ -62,6 +67,9 @@ const STATES: CaseState[] = [
 /** Reasons in the order the first failing reason is chosen. */
 const REASON_ORDER: NeedsEvidenceReason[] = [
   'second-run-needed',
+  'passes-before-failure',
+  'failed-on-new-values',
+  'assumption-has-failures',
   'outside-assumption-range',
   'assumption-baseline-mismatch',
   'no-assumption-for-case',
@@ -86,6 +94,8 @@ export function evaluateUpdate(input: EvaluateInput): UpdateResult {
   const cases = approval.cases.map((c) => evaluateCase(c, input, influences));
   const counts = Object.fromEntries(STATES.map((s) => [s, 0])) as Record<CaseState, number>;
   for (const c of cases) counts[c.state] += 1;
+  const hidden = counts['evidence-restricted'] + counts['unable-to-verify'] > 0;
+  const runs = cases.flatMap((c) => c.considered.filter((e) => e.kind === 'run'));
 
   return {
     updateId: revision.updateId,
@@ -96,6 +106,7 @@ export function evaluateUpdate(input: EvaluateInput): UpdateResult {
     activationRangeChanged,
     changedParameters,
     changedComponents,
+    carToCarRuns: hidden ? null : { performed: runs.length, failed: runs.filter((r) => !r.passed).length },
   };
 }
 
@@ -202,16 +213,18 @@ function compatibility(
   item: { vehicleVariant: string; testPlanRevision: string; buildId: string },
   approval: Approval,
   builds: Map<string, Build>,
+  target: Build,
 ): IncompatibleReason | Build {
   if (item.vehicleVariant !== approval.vehicleVariant) return 'other-variant';
   if (item.testPlanRevision !== approval.testPlanRevision) return 'other-test-plan';
   const b = builds.get(item.buildId);
   if (!b) return 'unknown-build';
-  if (b.lineage !== approval.baselineLineage) return 'other-lineage';
+  if (b.lineage !== approval.baselineLineage || target.lineage !== approval.baselineLineage) return 'other-lineage';
   return b;
 }
 
 function isActive(a: Assumption, asOf: string): boolean {
+  if (a.approvedAt > asOf) return false;
   if (a.withdrawnAt && a.withdrawnAt <= asOf) return false;
   if (a.expiresAt && a.expiresAt < asOf) return false;
   return true;
@@ -221,14 +234,22 @@ function inRange(v: ParamValue | undefined, a: Assumption): boolean {
   return typeof v === 'number' && v >= a.lo - EPS && v <= a.hi + EPS;
 }
 
-function baselineHolds(a: Assumption, target: Build): boolean {
-  return Object.entries(a.baseline)
-    .filter(([k]) => k !== a.parameter)
-    .every(([k, v]) => sameValue(target.parameters[k], v));
+/** True when the target has the stated value for every other AEB input, and none is left unstated. */
+function baselineHolds(a: Assumption, target: Build, influences: Influences): boolean {
+  const parameters = new Set([...Object.keys(a.baseline), ...Object.keys(target.parameters).filter(influences.parameter)]);
+  parameters.delete(a.parameter);
+  const components = new Set([
+    ...Object.keys(a.baselineComponents),
+    ...Object.keys(target.components).filter(influences.component),
+  ]);
+  return (
+    [...parameters].every((k) => k in a.baseline && sameValue(target.parameters[k], a.baseline[k])) &&
+    [...components].every((k) => k in a.baselineComponents && target.components[k] === a.baselineComponents[k])
+  );
 }
 
-/** Whether one passing entry is usable under assumption a for the target build. */
-function usableUnder(e: Entry, a: Assumption, target: Build): boolean {
+/** Whether one entry counts for the target build under assumption a, whether it passed or failed. */
+function usableUnder(e: Entry, a: Assumption, target: Build, influences: Influences): boolean {
   if (isEmpty(e.diff)) return true;
   return (
     e.diff.components.length === 0 &&
@@ -236,36 +257,102 @@ function usableUnder(e: Entry, a: Assumption, target: Build): boolean {
     e.diff.parameters[0] === a.parameter &&
     inRange(e.params[a.parameter], a) &&
     inRange(target.parameters[a.parameter], a) &&
-    baselineHolds(a, target)
+    baselineHolds(a, target, influences)
   );
 }
 
-/** Why a single passing entry cannot carry the case on its own. */
-function entryReason(e: Entry, assumptions: Assumption[], target: Build): NeedsEvidenceReason {
-  if (isEmpty(e.diff)) return 'second-run-needed';
-  if (e.diff.components.length > 0) return 'component-changed';
-  if (e.diff.parameters.length > 1) return 'multiple-parameters-changed';
-  const p = e.diff.parameters[0];
-  const named = assumptions.filter((a) => a.parameter === p);
-  if (named.length === 0) return 'no-assumption-for-case';
-  if (named.some((a) => usableUnder(e, a, target))) return 'second-run-needed';
-  if (named.some((a) => !inRange(e.params[a.parameter], a) || !inRange(target.parameters[a.parameter], a))) {
-    return 'outside-assumption-range';
+/** The failures and the passes that count together: the same inputs, or inputs an assumption makes interchangeable. */
+interface Group {
+  unresolved: Entry[];
+  failures: Entry[];
+  /** Passes that still count after the failures. */
+  passes: Entry[];
+}
+
+function groupOf(entries: Entry[]): Group {
+  const failures = entries.filter((e) => !e.passed);
+  // A failure that was not a setup fault says something about the car, so only later passes answer it.
+  const unanswered = failures.filter((e) => e.resolution === 'accepted-explanation');
+  const later = (p: Entry, f: Entry) => p.date > f.date || (p.date === f.date && p.order > f.order);
+  return {
+    unresolved: failures.filter((e) => !e.resolution),
+    failures,
+    passes: entries.filter((e) => e.passed && !e.resolution && unanswered.every((f) => later(e, f))),
+  };
+}
+
+/** R152 6.10.1 allows one repeat, so a second failure on the same inputs is not outweighed by passes. */
+const REPEAT_LIMIT = 2;
+
+function holdOn(g: Group, waiveRepeatLimit: boolean): { holdReason: HoldReason; citedEvidence: string[] } | null {
+  if (g.unresolved.length > 0) return { holdReason: 'unresolved-failure', citedEvidence: g.unresolved.map((e) => e.id) };
+  if (!waiveRepeatLimit && g.failures.length >= REPEAT_LIMIT) return { holdReason: 'failed-twice', citedEvidence: g.failures.map((e) => e.id) };
+  return null;
+}
+
+type Decision = Pick<CaseResult, 'state' | 'reason' | 'holdReason' | 'citedEvidence' | 'assumptionId'>;
+
+function decide(
+  entries: Entry[],
+  assumptions: Assumption[],
+  target: Build,
+  influences: Influences,
+  waiveRepeatLimit = false,
+): Decision {
+  const exact = groupOf(entries.filter((e) => isEmpty(e.diff)));
+  const exactHold = holdOn(exact, waiveRepeatLimit);
+  if (exactHold) return { state: 'on-hold', ...exactHold };
+  const pair = acceptedPair(exact.passes);
+  if (pair) return { state: 'carried-forward', citedEvidence: pair };
+
+  // Once a run on the new values has failed, an assumption no longer speaks for them.
+  const failedHere = exact.failures.length > 0;
+  const groups = assumptions.map((a) => ({ a, g: groupOf(entries.filter((e) => usableUnder(e, a, target, influences))) }));
+  const pairs = (failedHere ? [] : groups).flatMap(({ a, g }) => {
+    const citedEvidence = acceptedPair(g.passes);
+    return citedEvidence ? [{ a, hold: holdOn(g, waiveRepeatLimit), citedEvidence }] : [];
+  });
+  const clean = pairs.find((p) => !p.hold);
+  if (clean) {
+    return { state: 'carried-forward-under-assumption', citedEvidence: clean.citedEvidence, assumptionId: clean.a.id };
   }
-  return 'assumption-baseline-mismatch';
+  // Results an assumption calls interchangeable include the failures.
+  const held = pairs[0];
+  if (held?.hold) return { state: 'on-hold', ...held.hold, assumptionId: held.a.id };
+
+  const reasonFor = (e: Entry): NeedsEvidenceReason => {
+    if (isEmpty(e.diff)) return exact.passes.includes(e) ? 'second-run-needed' : 'passes-before-failure';
+    if (e.diff.components.length > 0) return 'component-changed';
+    if (e.diff.parameters.length > 1) return 'multiple-parameters-changed';
+    const named = groups.filter(({ a }) => a.parameter === e.diff.parameters[0]);
+    if (named.length === 0) return 'no-assumption-for-case';
+    const usable = named.filter(({ a }) => usableUnder(e, a, target, influences));
+    if (usable.length > 0 && failedHere) return 'failed-on-new-values';
+    if (usable.some(({ g }) => g.passes.includes(e) && !holdOn(g, waiveRepeatLimit))) return 'second-run-needed';
+    if (usable.some(({ g }) => g.passes.includes(e))) return 'assumption-has-failures';
+    if (usable.length > 0) return 'passes-before-failure';
+    if (named.some(({ a }) => !inRange(e.params[a.parameter], a) || !inRange(target.parameters[a.parameter], a))) {
+      return 'outside-assumption-range';
+    }
+    return 'assumption-baseline-mismatch';
+  };
+  const reasons = entries.filter((e) => e.passed && !e.resolution).map(reasonFor);
+  const reason = REASON_ORDER.find((r) => reasons.includes(r)) ?? 'no-compatible-evidence';
+  return { state: 'needs-evidence', reason, citedEvidence: [] };
 }
 
 function evaluateCase(c: TestCase, input: EvaluateInput, influences: Influences): CaseResult {
   const { approval, evidence, access, revision } = input;
   const target = revision.toBuild;
   const builds = new Map(evidence.builds.map((b) => [b.id, b]));
-  const resolved = new Set(evidence.resolutions.map((r) => r.evidenceId));
+  const resolutions = new Map(evidence.resolutions.map((r) => [r.evidenceId, r.kind]));
 
   const history: CaseResult['history'] = [];
   const entries: Entry[] = [];
 
-  for (const r of evidence.runs.filter((x) => x.caseId === c.id)) {
-    const compat = compatibility(r, approval, builds);
+  for (const [order, r] of evidence.runs.entries()) {
+    if (r.caseId !== c.id) continue;
+    const compat = compatibility(r, approval, builds, target);
     if (typeof compat === 'string') {
       history.push({ id: r.id, kind: 'run', reason: compat });
     } else if (!insideConditions(r, c)) {
@@ -276,61 +363,60 @@ function evaluateCase(c: TestCase, input: EvaluateInput, influences: Influences)
         kind: 'run',
         passed: runPasses(r, c),
         diff: difference(r.parameterSnapshot, r.componentSnapshot, target, influences),
-        resolved: resolved.has(r.id),
+        resolution: resolutions.get(r.id) ?? null,
+        date: r.date,
+        order,
         sourceRef: r.source.ref,
         params: r.parameterSnapshot,
       });
     }
   }
 
-  for (const rep of evidence.reports.filter((x) => x.caseId === c.id)) {
-    const compat = compatibility(rep, approval, builds);
+  for (const [order, rep] of evidence.reports.entries()) {
+    if (rep.caseId !== c.id) continue;
+    const compat = compatibility(rep, approval, builds, target);
     if (typeof compat === 'string') {
       history.push({ id: rep.id, kind: 'report', reason: compat });
     } else {
-      entries.push(reportEntry(rep, compat, target, influences, resolved));
+      entries.push({
+        id: rep.id,
+        kind: 'report',
+        passed: rep.passed,
+        diff: difference(compat.parameters, compat.components, target, influences),
+        resolution: resolutions.get(rep.id) ?? null,
+        date: rep.date,
+        order,
+        sourceRef: rep.source.ref,
+        params: compat.parameters,
+      });
     }
   }
 
-  const considered = entries.map(({ id, kind, passed, diff, resolved: res }) => ({ id, kind, passed, diff, resolved: res }));
+  const considered = entries.map(({ id, kind, passed, diff, resolution }) => ({ id, kind, passed, diff, resolved: resolution !== null }));
   const base = { caseId: c.id, considered, history };
 
-  // The viewer gate comes last, over a state computed from all evidence, so a
-  // failure the viewer cannot see still decides the state, and nothing leaks.
+  // The viewer gate comes last, over all evidence, so a failure the viewer cannot
+  // see still decides, and nothing leaks.
   if (entries.some((e) => access.viewerCannotRead.has(e.sourceRef))) {
-    return { caseId: c.id, state: 'evidence-restricted', citedEvidence: [], considered: [], history: [] };
+    return { caseId: c.id, state: 'evidence-restricted', runsNeeded: 0, citedEvidence: [], considered: [], history: [] };
   }
 
   const unreadable = entries.filter((e) => access.appCannotRead.has(e.sourceRef));
   if (unreadable.length > 0) {
-    return { ...base, state: 'unable-to-verify', citedEvidence: unreadable.map((e) => e.id) };
+    return { ...base, state: 'unable-to-verify', runsNeeded: 0, citedEvidence: unreadable.map((e) => e.id) };
   }
 
-  const active = entries.filter((e) => !e.resolved);
-  const failures = active.filter((e) => !e.passed && isEmpty(e.diff));
-  if (failures.length > 0) {
-    return { ...base, state: 'on-hold', citedEvidence: failures.map((e) => e.id) };
-  }
-
-  const passes = active.filter((e) => e.passed);
-  const pair = acceptedPair(passes.filter((e) => isEmpty(e.diff)));
-  if (pair) return { ...base, state: 'carried-forward', citedEvidence: pair };
-
-  const assumptions = input.evidence.assumptions
+  const assumptions = evidence.assumptions
     .filter((a) => isActive(a, input.asOf) && a.caseIds.includes(c.id))
     .sort((a, b) => a.id.localeCompare(b.id));
 
-  for (const a of assumptions) {
-    const usable = passes.filter((e) => usableUnder(e, a, target));
-    const assumedPair = acceptedPair(usable);
-    if (assumedPair) {
-      return { ...base, state: 'carried-forward-under-assumption', citedEvidence: assumedPair, assumptionId: a.id };
-    }
-  }
-
-  const reasons = passes.map((e) => entryReason(e, assumptions, target));
-  const reason = REASON_ORDER.find((r) => reasons.includes(r)) ?? 'no-compatible-evidence';
-  return { ...base, state: 'needs-evidence', reason, citedEvidence: [] };
+  const decision = decide(entries, assumptions, target, influences);
+  // A held case counts the runs it would still need with its failures resolved, so a
+  // failed run never looks like progress.
+  const answered = entries.map((e): Entry => (e.passed || e.resolution ? e : { ...e, resolution: 'setup-fault' }));
+  const open = decision.state === 'on-hold' ? decide(answered, assumptions, target, influences, true) : decision;
+  const runsNeeded = open.state !== 'needs-evidence' ? 0 : open.reason === 'second-run-needed' ? 1 : 2;
+  return { ...base, ...decision, runsNeeded };
 }
 
 /** An accepted pair: one passing eligible report, or two passing runs. */
@@ -340,22 +426,4 @@ function acceptedPair(passes: Entry[]): string[] | null {
   const runs = passes.filter((e) => e.kind === 'run');
   const [first, second] = runs;
   return first && second ? [first.id, second.id] : null;
-}
-
-function reportEntry(
-  rep: TestReport,
-  b: Build,
-  target: Build,
-  influences: Influences,
-  resolved: Set<string>,
-): Entry {
-  return {
-    id: rep.id,
-    kind: 'report',
-    passed: rep.passed,
-    diff: difference(b.parameters, b.components, target, influences),
-    resolved: resolved.has(rep.id),
-    sourceRef: rep.source.ref,
-    params: b.parameters,
-  };
 }

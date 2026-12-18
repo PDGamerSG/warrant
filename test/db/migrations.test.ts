@@ -10,7 +10,7 @@ describe('schema migrations', () => {
 
   it('are idempotent DDL, one statement each', () => {
     for (const [name, ddl] of MIGRATIONS) {
-      expect(ddl, name).toMatch(/^CREATE (TABLE|INDEX) IF NOT EXISTS /);
+      expect(ddl, name).toMatch(/^(CREATE (TABLE|INDEX)|ALTER TABLE \w+ ADD COLUMN) IF NOT EXISTS /);
       expect(ddl.trim().endsWith(';'), name).toBe(false);
       expect(ddl.includes(';'), name).toBe(false);
     }

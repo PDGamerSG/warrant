@@ -76,14 +76,14 @@ describe('import request', () => {
 });
 
 describe('resolve request', () => {
-  const good = { updateId: 'U-102', runId: 'run-SAMPLE-LAB-0101', kind: 'setup-fault', note: '  Soft target shifted before the run.  ' };
+  const good = { updateId: 'U-102', runId: 'run-SAMPLE-LAB-0101', kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: '  Soft target shifted before the run.  ' };
 
   it('accepts a known kind and trims the note', () => {
     expect(parseResolveRequest(good)).toEqual({
       ok: true,
       updateId: 'U-102',
       runId: 'run-SAMPLE-LAB-0101',
-      kind: 'setup-fault',
+      kind: 'setup-fault', technicalServiceRef: 'TS-2026-014',
       note: 'Soft target shifted before the run.',
     });
   });
@@ -106,7 +106,7 @@ describe('requests that change evidence', () => {
   it('name the update being reviewed, so the server can check who may change it', () => {
     const error = 'The update being reviewed is missing. Reload the page.';
     expect(parseImportRequest({ text: 'case,build' })).toEqual({ ok: false, error });
-    expect(parseResolveRequest({ updateId: 'U-999', runId: 'run-LAB-1', kind: 'setup-fault', note: 'Target drifted.' })).toEqual({ ok: false, error });
+    expect(parseResolveRequest({ updateId: 'U-999', runId: 'run-LAB-1', kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted.' })).toEqual({ ok: false, error });
   });
 });
 

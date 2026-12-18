@@ -13,15 +13,19 @@ const source = readFileSync(join(root, ENGINE), 'utf8');
 
 const MISTAKES = [
   ['one run closes a case', 'return first && second ? [first.id, second.id] : null;', 'return first ? [first.id] : null;'],
-  ['a failed run does not hold the case', 'if (failures.length > 0) {', 'if (failures.length > 99) {'],
-  ['resolutions are ignored', 'const active = entries.filter((e) => !e.resolved);', 'const active = entries;'],
-  ["an assumption's baseline is ignored", '    baselineHolds(a, target)\n', '    true\n'],
+  ['a failed run does not hold the case', 'if (g.unresolved.length > 0) return', 'if (g.unresolved.length > 99) return'],
+  ['any number of failures can be resolved away', 'const REPEAT_LIMIT = 2;', 'const REPEAT_LIMIT = 99;'],
+  ['a failure inside an assumption is ignored', 'const clean = pairs.find((p) => !p.hold);', 'const clean = pairs[0];'],
+  ['an assumption outlives a failure on the new values', 'const failedHere = exact.failures.length > 0;', 'const failedHere = false;'],
+  ['older passes answer a failure of the car', 'unanswered.every((f) => later(e, f))', 'true'],
+  ['an assumption may leave an input unstated', '[...parameters].every((k) => k in a.baseline && ', '[...parameters].every((k) => !(k in a.baseline) || '],
   ['an assumption covers cases it does not name', 'isActive(a, input.asOf) && a.caseIds.includes(c.id)', 'isActive(a, input.asOf)'],
   ['an expired assumption counts', 'if (a.expiresAt && a.expiresAt < asOf) return false;', ''],
+  ['an assumption counts before it is approved', 'if (a.approvedAt > asOf) return false;', ''],
   ["the run's own value is not checked against the range", '    inRange(e.params[a.parameter], a) &&\n', ''],
   ['a component change passes under an assumption', '    e.diff.components.length === 0 &&\n    e.diff.parameters.length === 1 &&', '    e.diff.parameters.length === 1 &&'],
   ['an undeclared parameter counts as harmless', 'list == null || list.includes(AEB)', 'list != null && list.includes(AEB)'],
-  ['a build from another branch counts', "if (b.lineage !== approval.baselineLineage) return 'other-lineage';", ''],
+  ['a build from another branch counts', 'if (b.lineage !== approval.baselineLineage || ', 'if ('],
   ['evidence the viewer cannot open is ignored', 'if (entries.some((e) => access.viewerCannotRead.has(e.sourceRef))) {', 'if (false) {'],
   ['a run on a wet surface counts', "    s.surface === 'dry' &&\n", ''],
 ];

@@ -70,7 +70,7 @@ export function scenario(seed: number): EvaluateInput {
       },
       impactSpeed: r.pick([0, 0, 0, 0, 10, 12, 35, 36]),
       checks: CHECKS.filter(() => r.chance(0.98)).map((check) => ({ check, passed: r.chance(0.95) })),
-      date: '2026-06-01',
+      date: r.pick(['2026-06-01', '2026-06-02', '2026-06-03']),
       source: { ref: `LAB-${n}` },
     };
   };
@@ -106,10 +106,15 @@ export function scenario(seed: number): EvaluateInput {
       lo: onThreshold ? lo : 2.0,
       hi: onThreshold ? hi : 2.2,
       caseIds: r.chance(0.8) ? cases.map((c) => c.id) : [r.pick(MODELED_CASES).id],
-      baseline: onThreshold ? { 'aeb.warn_lead_s': r.chance(0.9) ? 2.0 : 2.2 } : { 'aeb.ttc_brake_s': r.pick(THRESHOLDS) },
+      baseline: {
+        ...(onThreshold ? { 'aeb.warn_lead_s': r.chance(0.9) ? 2.0 : 2.2 } : { 'aeb.ttc_brake_s': r.pick(THRESHOLDS) }),
+        ...(r.chance(0.95) ? { 'aeb.max_speed_kph': 60 } : {}),
+        ...(r.chance(0.97) ? { 'misc.untagged': 1 } : {}),
+      },
+      baselineComponents: r.chance(0.95) ? { 'aeb-ctrl': r.chance(0.95) ? '4.1.0' : '4.2.0' } : {},
       basis: 'random',
       reviewer: 'random',
-      approvedAt: '2026-01-01',
+      approvedAt: r.chance(0.95) ? '2026-01-01' : '2027-01-01',
       ...(r.chance(0.1) ? { expiresAt: r.pick(['2026-11-30', '2026-12-01', '2027-01-01']) } : {}),
       ...(r.chance(0.1) ? { withdrawnAt: r.pick(['2026-11-30', '2026-12-01', '2027-01-01']) } : {}),
     };
@@ -127,11 +132,12 @@ export function scenario(seed: number): EvaluateInput {
       reports: [],
       assumptions: Array.from({ length: r.int(0, 3) }, (_, i) => assumption(i + 1)),
       resolutions: runs
-        .filter(() => r.chance(0.08))
+        .filter((t) => r.chance(t.impactSpeed > 0 || t.checks.some((x) => !x.passed) ? 0.5 : 0.03))
         .map((t) => ({
           id: `res-${t.id}`,
           evidenceId: t.id,
-          kind: 'setup-fault' as const,
+          kind: r.chance(0.6) ? ('setup-fault' as const) : ('accepted-explanation' as const),
+          technicalServiceRef: 'TS-1',
           note: 'random',
           reviewer: 'random',
           resolvedAt: '2026-06-02T00:00:00.000Z',

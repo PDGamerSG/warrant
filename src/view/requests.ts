@@ -57,20 +57,22 @@ const RESOLUTION_KINDS = ['setup-fault', 'accepted-explanation'] as const;
 const RUN_ID = /^run-[A-Za-z0-9][A-Za-z0-9._-]{2,59}$/;
 
 export type ResolveRequestResult =
-  | { ok: true; updateId: string; runId: string; kind: (typeof RESOLUTION_KINDS)[number]; note: string }
+  | { ok: true; updateId: string; runId: string; kind: (typeof RESOLUTION_KINDS)[number]; technicalServiceRef: string; note: string }
   | { ok: false; error: string };
 
 export function parseResolveRequest(payload: unknown): ResolveRequestResult {
-  const body = (payload ?? {}) as { updateId?: unknown; runId?: unknown; kind?: unknown; note?: unknown };
+  const body = (payload ?? {}) as Record<'updateId' | 'runId' | 'kind' | 'technicalServiceRef' | 'note', unknown>;
   const updateId = knownUpdate(body.updateId);
   if (!updateId) return { ok: false, error: 'The update being reviewed is missing. Reload the page.' };
   if (typeof body.runId !== 'string' || !RUN_ID.test(body.runId)) return { ok: false, error: 'Unknown run.' };
   const kind = RESOLUTION_KINDS.find((k) => k === body.kind);
   if (!kind) return { ok: false, error: 'Choose what kind of resolution this is.' };
+  const technicalServiceRef = typeof body.technicalServiceRef === 'string' ? body.technicalServiceRef.trim().slice(0, 200) : '';
+  if (technicalServiceRef.length < 3) return { ok: false, error: "Give the Technical Service's reference for the cause." };
   const note = typeof body.note === 'string' ? body.note.trim() : '';
   if (note.length < 10) return { ok: false, error: 'Describe the root cause in at least 10 characters.' };
   if (note.length > 1000) return { ok: false, error: 'Keep the note to 1000 characters.' };
-  return { ok: true, updateId, runId: body.runId, kind, note };
+  return { ok: true, updateId, runId: body.runId, kind, technicalServiceRef, note };
 }
 
 export type AssessmentRequestResult =

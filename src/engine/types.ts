@@ -145,8 +145,10 @@ export interface Assumption {
   lo: number;
   hi: number;
   caseIds: string[];
-  /** Values every other influencing parameter must have for the assumption to hold. */
+  /** Values of every other influencing parameter. One left out makes the assumption unusable. */
   baseline: Record<string, ParamValue>;
+  /** Versions of every influencing component. One left out makes the assumption unusable. */
+  baselineComponents: Record<string, string>;
   basis: string;
   reviewer: string;
   approvedAt: string;
@@ -158,7 +160,13 @@ export interface Resolution {
   id: string;
   /** Run or report the resolution answers. */
   evidenceId: string;
+  /**
+   * setup-fault: the cause was a deviation in the test setup.
+   * accepted-explanation: any other cause. Runs driven before the failure do not answer it.
+   */
   kind: 'setup-fault' | 'accepted-explanation';
+  /** The Technical Service's reference; R152 6.10.2 has the cause analysed together with it. */
+  technicalServiceRef: string;
   note: string;
   reviewer: string;
   resolvedAt: string;
@@ -190,11 +198,17 @@ export type CaseState =
 export type NeedsEvidenceReason =
   | 'no-compatible-evidence'
   | 'second-run-needed'
+  | 'passes-before-failure'
+  | 'failed-on-new-values'
+  | 'assumption-has-failures'
   | 'outside-assumption-range'
   | 'assumption-baseline-mismatch'
   | 'no-assumption-for-case'
   | 'multiple-parameters-changed'
   | 'component-changed';
+
+/** Why a case is on hold. Only an unresolved failure can be released by a resolution. */
+export type HoldReason = 'unresolved-failure' | 'failed-twice';
 
 export type IncompatibleReason =
   | 'other-case'
@@ -214,6 +228,10 @@ export interface CaseResult {
   state: CaseState;
   /** Set when state is needs-evidence. */
   reason?: NeedsEvidenceReason;
+  /** Set when state is on-hold. */
+  holdReason?: HoldReason;
+  /** New passing runs the case needs. For a case on hold: the runs it still needs once its failures are resolved. */
+  runsNeeded: number;
   /** Runs or report that support the state (carried forward) or cause it (on hold). */
   citedEvidence: string[];
   assumptionId?: string;
@@ -234,4 +252,9 @@ export interface UpdateResult {
   activationRangeChanged: boolean;
   changedParameters: string[];
   changedComponents: string[];
+  /**
+   * Compatible car-to-car runs performed and failed, resolved failures included
+   * (R152 6.10.1 allows at most 10% failed). Null when part of the evidence is hidden.
+   */
+  carToCarRuns: { performed: number; failed: number } | null;
 }

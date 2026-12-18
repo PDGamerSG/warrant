@@ -17,10 +17,11 @@ describe('the engine against a second implementation of the rule', () => {
       for (const actual of evaluateUpdate(input).cases) {
         const expected = referenceCase(input, actual.caseId);
         decisions += 1;
-        const label = `${actual.state}${actual.reason ? `:${actual.reason}` : ''}`;
+        const reason = actual.reason ?? actual.holdReason ?? null;
+        const label = `${actual.state}${reason ? `:${reason}` : ''}`;
         seen.set(label, (seen.get(label) ?? 0) + 1);
-        if (actual.state !== expected.state || (actual.reason ?? null) !== expected.reason) {
-          disagreements.push(`seed ${seed} ${actual.caseId}: engine ${label}, reference ${expected.state}:${expected.reason}`);
+        if (actual.state !== expected.state || reason !== expected.reason || actual.runsNeeded !== expected.runsNeeded) {
+          disagreements.push(`seed ${seed} ${actual.caseId}: engine ${label}, ${actual.runsNeeded} runs, reference ${expected.state}:${expected.reason} ${expected.runsNeeded} runs`);
           if (actual.state.startsWith('carried') && !expected.state.startsWith('carried')) falseCarryForwards += 1;
         }
       }
@@ -35,13 +36,17 @@ describe('the engine against a second implementation of the rule', () => {
       'carried-forward-under-assumption',
       'evidence-restricted',
       'needs-evidence:assumption-baseline-mismatch',
+      'needs-evidence:assumption-has-failures',
       'needs-evidence:component-changed',
+      'needs-evidence:failed-on-new-values',
       'needs-evidence:multiple-parameters-changed',
       'needs-evidence:no-assumption-for-case',
       'needs-evidence:no-compatible-evidence',
       'needs-evidence:outside-assumption-range',
+      'needs-evidence:passes-before-failure',
       'needs-evidence:second-run-needed',
-      'on-hold',
+      'on-hold:failed-twice',
+      'on-hold:unresolved-failure',
       'unable-to-verify',
     ]);
   }, 60_000);

@@ -61,7 +61,7 @@ export interface CaseDetail {
     approvedAt: string;
     caseIds: string[];
   };
-  resolutions: Array<{ id: string; ref: string; kindLabel: string; note: string; reviewer: string; resolvedAt: string }>;
+  resolutions: Array<{ id: string; ref: string; kindLabel: string; technicalServiceRef: string; note: string; reviewer: string; resolvedAt: string }>;
   /** Shown when a run on the new build's AEB inputs failed, resolved or not. */
   thirdAttempt: { rule: string; sameInputFailed: number; sameInputPassed: number } | null;
   /** Failed runs holding the case that a reviewer can resolve. */
@@ -87,7 +87,7 @@ const SET_ASIDE: Record<IncompatibleReason, string> = {
 
 const KIND_LABEL: Record<Resolution['kind'], string> = {
   'setup-fault': 'Test-setup fault',
-  'accepted-explanation': 'Accepted explanation',
+  'accepted-explanation': 'Another cause',
 };
 
 export const THIRD_ATTEMPT_RULE =
@@ -185,7 +185,7 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
       role: 'set-aside',
       passed: d.checks.length > 0 ? d.checks.every((x) => x.passed) : (reports.get(h.id)?.passed ?? false),
       resolved: false,
-      note: `${SET_ASIDE[h.reason]}; kept as history, never counted.`,
+      note: `${SET_ASIDE[h.reason]}; kept as history, never counted.${h.reason === 'setup-outside-conditions' && d.checks.some((x) => !x.passed) ? ' It failed: R152 6.10.2 still asks for its cause in the test report.' : ''}`,
       differences: [],
       checks: d.checks,
       ...(d.setup && { setup: d.setup }),
@@ -210,13 +210,14 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
       id: r.id,
       ref: runs.get(r.evidenceId)?.source.ref ?? reports.get(r.evidenceId)?.source.ref ?? r.evidenceId,
       kindLabel: KIND_LABEL[r.kind],
+      technicalServiceRef: r.technicalServiceRef,
       note: r.note,
       reviewer: r.reviewer,
       resolvedAt: utc(r.resolvedAt),
     }));
 
   const resolvable =
-    c.state === 'on-hold'
+    c.state === 'on-hold' && c.holdReason === 'unresolved-failure'
       ? c.citedEvidence.flatMap((id) => {
           const run = runs.get(id);
           return run ? [{ runId: id, ref: run.source.ref }] : [];

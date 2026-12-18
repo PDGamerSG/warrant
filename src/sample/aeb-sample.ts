@@ -125,6 +125,7 @@ export const SAMPLE_ASSUMPTIONS: Assumption[] = [
     // The sensitivity study did not cover stationary 60 km/h in running order.
     caseIds: ['stat-mm-20', 'stat-mm-40', 'stat-mm-60', 'stat-ro-20', 'stat-ro-42'],
     baseline: { 'aeb.warn_lead_s': 2.0, 'aeb.max_speed_kph': 60 },
+    baselineComponents: { 'aeb-ctrl': '4.1.0' },
     basis: 'Calibration sensitivity study CS-14 (sample): stationary-target results unchanged across 1.0–1.2 s.',
     reviewer: 'Validation lead (sample)',
     approvedAt: '2026-08-20',
@@ -177,6 +178,9 @@ export interface StoredEvidence {
 
 const NO_STORED_EVIDENCE: StoredEvidence = { builds: [], runs: [], resolutions: [] };
 
+/** Assumptions expire and can be withdrawn, so an evaluation uses the current date. */
+const today = () => new Date().toISOString().slice(0, 10);
+
 function evidenceFor(target: Build, stored: StoredEvidence): EvaluateInput['evidence'] {
   const builds = new Map<string, Build>();
   for (const b of [...SAMPLE_BUILDS, ...stored.builds, target]) builds.set(b.id, b);
@@ -211,7 +215,7 @@ export function sampleInput(
     revision: { updateId, revision: 1, fromBuild: from, toBuild: to },
     evidence: evidenceFor(to, stored),
     access: { appCannotRead: new Set(), viewerCannotRead: new Set() },
-    asOf: '2026-12-01',
+    asOf: today(),
   };
 }
 
@@ -251,6 +255,6 @@ export function revisionInput(
     revision: { updateId, revision: stored.revision, fromBuild: from, toBuild: to },
     evidence: evidenceFor(to, storedEvidence),
     access: { appCannotRead: new Set(), viewerCannotRead: new Set() },
-    asOf: '2026-12-01',
+    asOf: today(),
   };
 }

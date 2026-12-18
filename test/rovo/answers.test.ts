@@ -47,7 +47,7 @@ describe('update evidence', () => {
     expect(answer.changes).toEqual(['aeb.ttc_brake_s: 1.2 s to 1.1 s']);
     expect(answer.cases).toHaveLength(10);
     expect(answer.cases.find((c) => c.caseId === 'stat-mm-60')).toMatchObject({
-      state: 'Carried forward',
+      state: 'Keeps evidence',
       sources: ['SAMPLE-LAB-0021', 'SAMPLE-LAB-0022'],
     });
     expect(answer.cases.find((c) => c.caseId === 'stat-mm-40')).toMatchObject({ assumption: 'EQ-1 (aeb.ttc_brake_s 1–1.2 s)' });
@@ -88,7 +88,7 @@ describe('explain one case', () => {
     const f = await loaded();
     const answer = await explainCase(f.deps, { update: 'U-102', case: 'stationary car at 60 km/h in running order' });
     if ('error' in answer) throw new Error(answer.error);
-    expect(answer).toMatchObject({ caseId: 'stat-ro-60', state: 'Needs evidence', revision: 2 });
+    expect(answer).toMatchObject({ caseId: 'stat-ro-60', state: 'Needs new runs', revision: 2 });
     expect(answer.why).toBe('Only one passing run matches the new build; R152 6.10 needs two.');
     expect(answer.evidence.find((e) => e.source === 'SAMPLE-LAB-0023')).toMatchObject({ passed: true, differences: [] });
     expect(answer.evidence.find((e) => e.source === 'SAMPLE-LAB-0011')).toMatchObject({
