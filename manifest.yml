@@ -6,6 +6,7 @@ modules:
         function: resolver
       render: native
       title: Warrant
+      icon: resource:icons;warrant.svg
   jira:issueContext:
     - key: warrant-issue-context
       resource: issue
@@ -22,6 +23,7 @@ modules:
   rovo:agent:
     - key: warrant-agent
       name: Warrant
+      icon: resource:icons;warrant.svg
       description: >-
         Answers which UN R152 braking tests still count after a vehicle software change, which cases need new runs,
         and what another calibration value would change. Read-only.
@@ -186,6 +188,8 @@ resources:
     path: src/frontend/issue.tsx
   - key: agent
     path: src/rovo
+  - key: icons
+    path: icons
 app:
   runtime:
     name: nodejs24.x
