@@ -1,4 +1,6 @@
 name: CI
+permissions:
+  contents: read
 on:
   push:
     branches: [main]
@@ -12,8 +14,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      # npm ci rejects the lock file over an optional dependency of the Forge CLI
-      # (@colors/colors), even when the lock file is freshly generated.
-      - run: npm install --no-audit --no-fund
+      # The checks need no install scripts, so a new dependency cannot run code here.
+      # @colors/colors is a direct dev dependency only because npm otherwise leaves this
+      # optional dependency of the Forge CLI out of the lock file, and npm ci then fails.
+      - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm run check:mistakes
