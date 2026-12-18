@@ -2,6 +2,8 @@ import { invoke } from '@forge/bridge';
 import type { ImportOutcome } from '../evidence/import';
 import type { ResolutionKind, ResolveOutcome } from '../evidence/resolve';
 import type { PreflightResult } from '../jira/preflight';
+import type { RecordView } from '../records/record-labels';
+import type { AssessmentAnswers } from '../records/types';
 import type { LoadOutcome } from '../sample/loader';
 import type { SchemaReport } from '../setup/schema';
 import type { TaskState } from '../store/types';
@@ -9,6 +11,8 @@ import type { ConfirmResult } from '../tasks/confirm';
 import type { SaveOutcome } from '../updates/revisions';
 import type { EditableParameter } from '../view/edits';
 import type { CaseDetail } from '../view/case-detail';
+import type { IssueSummary } from '../view/issue-summary';
+import type { MapView } from '../view/map-view';
 import type { UpdateView } from '../view/update-view';
 
 // invoke() only wraps the body when metadata is requested, which these calls never do.
@@ -31,15 +35,24 @@ export interface TaskCell {
   issueKey: string;
   state: TaskState;
   targetRevision: number;
+  /** The task's status in Jira. */
+  status: string;
 }
 
 export interface UpdateReview {
   stored: boolean;
+  /** Whether the viewer can edit the update's issue, and so act as its reviewer. */
+  canEdit: boolean;
   revision?: number;
+  /** Version of the evidence the review was computed from. */
+  evidence?: number;
   buildId?: string;
   issueKey?: string;
   view: UpdateView;
   details: Record<string, CaseDetail>;
+  map: MapView | null;
+  newRunsNeeded: number;
+  records: RecordView[];
   /** A failed stationary 40 km/h run on the current build, ready to paste. */
   example?: string;
   tasks: Record<string, TaskCell>;
@@ -58,9 +71,14 @@ export const api = {
     call<SaveOutcome>('saveRevision', { updateId, baseRevision, edits }),
   confirmTasks: (updateId: string, revision: number, caseIds: string[]) =>
     call<ConfirmResult>('confirmTasks', { updateId, revision, caseIds }),
-  importRun: (text: string) => call<ImportOutcome>('importRun', { text }),
-  recordResolution: (runId: string, kind: ResolutionKind, note: string) =>
-    call<ResolveOutcome>('recordResolution', { runId, kind, note }),
+  importRun: (updateId: string, text: string) => call<ImportOutcome>('importRun', { updateId, text }),
+  recordResolution: (updateId: string, runId: string, kind: ResolutionKind, note: string) =>
+    call<ResolveOutcome>('recordResolution', { updateId, runId, kind, note }),
+  saveAssessment: (updateId: string, revision: number, evidence: number, answers: AssessmentAnswers) =>
+    call<{ ok: true; id: string } | { ok: false; error: string }>('saveAssessment', { updateId, revision, evidence, answers }),
+  getIssueSummary: () => call<{ summary: IssueSummary | null } | Failure>('getIssueSummary'),
 };
 
 export const failed = <T extends object>(r: T | Failure): r is Failure => 'error' in r && typeof r.error === 'string';
+
+export const message = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.');

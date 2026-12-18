@@ -2,101 +2,96 @@
 
 **Which braking tests still count after this software change?**
 
-Warrant is a Forge app for Jira and Rovo. When a vehicle software update changes a calibration or a component, it
-decides, case by case, which UN R152 emergency-braking approval tests still support the new build and which cases need
-new evidence. The result feeds the manufacturer's UN R156 update assessment.
+A carmaker changes one number in the emergency-braking software: brake 1.1 s before impact instead of 1.2 s. The car was approved on twenty test-track runs driven with the old number. UN R156 makes the manufacturer assess, for every update, whether [test results no longer cover the vehicle](docs/evidence-rule.md) (paragraph 7.1.1.9 b). Today that answer lives in spreadsheets.
 
-Built for Codegeist 2026, Apps for Specialized Industries.
+Warrant gives it in Jira, case by case, with the runs behind each answer. Then it creates the re-tests that are actually needed.
 
-## How it decides
+Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Judges: start with [JUDGES.md](JUDGES.md).
 
-For each modeled R152 case (M1, car-to-car, 02 series Supplement 3, OJ L 2024/2497), the engine:
+## What it does
 
-1. Keeps only **compatible evidence**: the approval's vehicle variant and test-plan revision, a build in the approval
-   baseline lineage, and a measured setup inside the case's test conditions.
-2. Puts the case **on hold** if a run with the same influencing inputs failed any check and has no documented
-   resolution.
-3. **Carries the case forward** on an accepted pair (two passing runs, or one eligible Technical Service report) with
-   no differences in anything that influences AEB.
-4. Otherwise **carries it forward under an assumption** only when exactly one parameter differs and one active,
-   scoped equivalence assumption covers both values. Assumptions never combine.
-5. Otherwise the case **needs evidence**, with the first failing reason.
+- **Decides ten UN R152 cases** for a software update: carried forward, carried forward under a named assumption, needs evidence, or on hold. Each row names the lab reports and the reason.
+- **Moves the value live.** Drag the brake threshold and watch which cases keep their evidence and how many new runs each value costs. The value map covers the whole range exactly, not by sampling.
+- **Creates re-test tasks in Jira** when the reviewer confirms them. A later revision reuses the open task instead of making a second one.
+- **Takes new results.** Paste a lab row. A failed run puts its case on hold, even when older passes exist, until a reviewer documents the cause.
+- **Saves the R156 assessment:** scope, evidence, notification and authority status, frozen with a SHA-256 digest. It shows as out of date as soon as the update or the evidence changes.
+- **Answers in Rovo and over MCP.** "What happens to U-102 if the brake threshold is 0.9 s?" The engine computes the answer; the agent only phrases it.
+- **Shows up on the Jira issue** of the update and of each re-test task.
 
-Evidence a viewer cannot read gates the whole case, so a hidden failure never leaves an older pass on display.
-Parameters and components with no declared influence count as influencing everything.
+Warrant supports the reviewer's decision. It does not certify or approve anything.
 
-The ten modeled cases and the impact-speed table live in [`src/engine/regulation.ts`](src/engine/regulation.ts).
-Warrant supports the reviewer's decision; it does not certify or approve anything.
+## How far you can trust the answer
 
-## Layout
+| Check | Result | Run it |
+|---|---|---|
+| Unit tests | 210 pass | `npm test` |
+| Second implementation of the rule, compared on 10,000 random scenarios (100,000 case decisions) | 0 disagreements | `npx vitest run test/reference` |
+| Mistakes planted in the engine, one at a time | 12 of 12 caught by that comparison | `npm run check:mistakes` |
+| Speeds, tolerances, conditions and impact limits | checked against OJ L 2024/2497 on 19 December 2026 | [`regulation.ts`](src/engine/regulation.ts) |
+
+About 88% of the random decisions are cases without usable evidence; the other 11,800 or so cover every state and every reason. Both implementations come from the same author and the same [written rule](docs/evidence-rule.md), so this shows that the code follows the rule. It does not show that the rule is right. No homologation engineer has reviewed it yet.
+
+The sample approval, lab reports and runs are fictional and labelled SAMPLE.
+
+## How it is built
+
+```mermaid
+flowchart LR
+  subgraph Jira
+    Page[Project page]
+    Context[Issue context panel]
+    Issues[(Update issues and re-test tasks)]
+  end
+  subgraph Rovo
+    Agent[Agent and skill]
+    MCP[MCP tools]
+  end
+  Page --> Resolvers
+  Context --> Resolvers
+  Agent --> Answers[Read-only answers]
+  MCP --> Answers
+  Resolvers --> Engine[Evidence engine, pure TypeScript]
+  Answers --> Engine
+  Resolvers --> SQL[(Forge SQL)]
+  Answers --> SQL
+  Resolvers -- as the user --> Issues
+  Answers -- as the user --> Issues
+```
 
 | Path | What it holds |
 |---|---|
-| `src/engine/` | Pure, deterministic evidence engine and the R152 case matrix |
-| `src/sample/` | Fictional sample approval (every result labelled SAMPLE) and the sample loader |
-| `src/evidence/` | Paste-a-result import and failed-run resolutions |
-| `src/updates/` | Stored update revisions: review and compare-and-set save |
-| `src/tasks/` | Re-test tasks on reviewer confirmation |
-| `src/jira/` | Preflight, exactly-once issue creation, issue bodies, Forge Jira client |
-| `src/store/` | Storage interface used by the logic above |
-| `src/view/` | View models for the project page and evidence drawer, and request validation |
-| `src/db/` | Forge SQL schema (one idempotent DDL statement per migration) and the SQL store |
-| `src/setup/` | Queue-driven schema setup with retry |
-| `src/resolvers/` | Resolver functions for the UI |
-| `src/frontend/` | UI Kit project page |
-| `test/` | Release tests for the engine, schema checks |
+| `src/engine/` | The evidence rule, the R152 cases, run counting and the value map. No Forge imports |
+| `src/records/` | The R156 assessment: snapshot, digest, supersession |
+| `src/rovo/` | Answers for the agent, the skill and MCP, and the agent prompt |
+| `src/updates/`, `src/evidence/`, `src/tasks/` | Revisions, pasted results and resolutions, re-test tasks |
+| `src/jira/` | Preflight, exactly-once issue creation, the Jira client |
+| `src/db/`, `src/setup/` | Forge SQL schema and store, setup with retry |
+| `src/view/`, `src/frontend/` | View models and UI Kit pages |
+| `skills/assess-update-evidence/` | The Rovo skill |
+| `test/reference/` | The second implementation and the scenario generator |
 
-## Jira issues and tasks
+Decisions worth knowing:
 
-- **Preflight:** before creating anything, Warrant shows the project and issue type it will use and the required
-  fields it found, and stops if Jira requires a field it cannot fill.
-- **Exactly once:** every issue Warrant creates has an operation record written before the Jira call and a creation
-  marker (issue property `warrant-op`) set in the same request. After a lost response, Warrant searches the marker
-  first; while the search cannot yet rule out an earlier create, the item shows *Pending resolution* and nothing is
-  created twice.
-- **Revisions:** saving an edit creates the next revision. The unique (update, revision) key is the compare-and-set,
-  so a save or a task confirmation based on an older revision is rejected.
-- **Re-test tasks:** created only for the cases the reviewer confirms. A later revision reuses the open task and
-  comments the new target; a task the revision no longer needs is marked and commented, never deleted. Closing a task
-  changes nothing; only accepted evidence changes a case.
-- Jira calls run as the signed-in user, so Jira's own permissions apply.
+- **Jira's permissions are Warrant's permissions.** Whoever can open the update's issue sees the review. Whoever can edit it is the reviewer. Every Jira call runs as the signed-in user, and an agent answer for a hidden update reads the same as for one that does not exist.
+- **No duplicate issues.** Each issue Warrant creates has an operation record written first and a marker set in the same request. If Jira's response is lost, Warrant looks for the marker before it tries again.
+- **No stale decisions.** A revision, a task confirmation and an assessment each name the version they were based on. The database rejects them if something newer exists.
+- **No data leaves Atlassian.** There are no external calls and no model calls in the app's own code. Scopes: `read:jira-work` and `write:jira-work`.
 
-## Evidence drawer and pasted results
+## Limits
 
-- **Evidence drawer:** every case row has a *Details* button. The drawer lists the runs and reports behind the state
-  (the ones that hold or support the case first), the result of each check with the measured impact speed against its
-  limit, the AEB values each run differs in from the new build, the assumption used, and the resolution history.
-  Evidence set aside before the checks is listed with its reason. A case the viewer cannot fully read shows nothing.
-- **Paste a result:** one row with its header, as CSV or tab-separated values. Warrant checks the format and ranges
-  and takes the parameter snapshot from the named build; the engine then decides whether the run counts. The run id
-  comes from the lab reference, so pasting the same row twice changes nothing.
-- **Failed runs and resolutions:** a failed run on the new build's AEB inputs puts the case *On hold*, even when older
-  passes exist. The drawer shows the R152 6.10 third-attempt rule and a form to record a resolution (test-setup fault
-  or accepted explanation, with the root cause). Resolutions are append-only; once one is recorded the case is decided
-  on the remaining runs, which must still include an accepted pair.
+- The app works on a bundled sample approval. Loading your own approval, cases and runs is not built; you can edit the value, add results and record decisions.
+- Ten M1 car-to-car cases are modeled. Pedestrian and bicycle tests, category N1 and other regulations are not.
+- The slider covers the one numeric parameter the sample update changes.
+- MCP access from outside Atlassian needs a site admin to turn it on.
 
 ## Development
 
-Requires Node.js 22.23+ or 24.22+ (see `.nvmrc`) and the Forge CLI (installed as a dev dependency).
+Node.js 22.23+ or 24.22+ (see `.nvmrc`).
 
 ```bash
 npm install
-npm run check        # typecheck and tests
+npm run check
 npx forge login      # once, with an Atlassian API token
-npx forge register   # once, creates the app in your developer console
 npx forge deploy
-npx forge install    # pick your Jira site
+npx forge install
 ```
-
-After install, open any Jira project and choose **Warrant** in the project navigation. The setup card shows the
-database status and offers a retry if setup has not finished.
-
-## Status
-
-- Engine core with release tests, R152 case matrix, Forge SQL schema and setup flow.
-- Project page: setup card with preflight and sample loader, software update review with draft preview and saved
-  revisions, re-test task confirmation, evidence drawer, pasted results, and the modeled case table.
-- Sample updates U-101 and U-102 load as Jira issues; the approval, cases and baseline runs come from the bundled
-  sample. Pasted runs and resolutions are stored in Forge SQL.
-- Evidence drawer per case, paste-a-result import and failed-run resolutions.
-- Next: the assessment record, the issue panel, the reviewer role and the Rovo agent.

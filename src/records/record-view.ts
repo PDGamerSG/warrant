@@ -2,33 +2,8 @@
 // an older one no longer is, and whether the stored snapshot still matches its digest.
 
 import { digestOf } from './assessment';
-import type { AssessmentRecord, AuthorityStatus, InputVector } from './types';
-
-export const AUTHORITY_LABEL: Record<AuthorityStatus, string> = {
-  'not-notified': 'Not notified',
-  'notified-pending': 'Notified, answer pending',
-  'conformity-accepted': 'Continuing conformity accepted',
-  'extension-granted': 'Extension granted',
-  refused: 'Refused',
-};
-
-export interface RecordView {
-  id: string;
-  revision: number;
-  status: 'current' | 'out-of-date' | 'superseded';
-  statusText: string;
-  summary: string;
-  digest: string;
-  digestVerified: boolean;
-  /** Something the saved answers leave open under R156, or null. */
-  attention: string | null;
-  scope: { approval: string; rxswin: string; changes: string[]; otherSystems: string };
-  notification: { affectsType: boolean; approvalSought: boolean; rationale: string };
-  authority: { label: string; reference: string };
-  reviewer: string;
-  savedAt: string;
-  supersedesId: string | null;
-}
+import { AUTHORITY_LABEL, type RecordView } from './record-labels';
+import type { AssessmentRecord, InputVector } from './types';
 
 function status(record: AssessmentRecord, isLatest: boolean, now: InputVector): Pick<RecordView, 'status' | 'statusText'> {
   if (!isLatest) return { status: 'superseded', statusText: 'A later assessment replaced this one.' };

@@ -74,7 +74,17 @@ function EvidenceItem({ item }: { item: DrawerEvidence }) {
   );
 }
 
-function ResolutionForm({ runId, refName, onRecorded }: { runId: string; refName: string; onRecorded: () => Promise<void> }) {
+function ResolutionForm({
+  updateId,
+  runId,
+  refName,
+  onRecorded,
+}: {
+  updateId: string;
+  runId: string;
+  refName: string;
+  onRecorded: () => Promise<void>;
+}) {
   const [kind, setKind] = useState<ResolutionKind | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -88,7 +98,7 @@ function ResolutionForm({ runId, refName, onRecorded }: { runId: string; refName
     setBusy(true);
     setError(null);
     try {
-      const result = await api.recordResolution(runId, kind, note);
+      const result = await api.recordResolution(updateId, runId, kind, note);
       if (result.ok) await onRecorded();
       else setError(result.error);
     } catch (e) {
@@ -138,12 +148,14 @@ function ResolutionForm({ runId, refName, onRecorded }: { runId: string; refName
 }
 
 export function EvidenceDrawer({
+  updateId,
   row,
   detail,
   canResolve,
   onClose,
   onChanged,
 }: {
+  updateId: string;
   row: UpdateViewRow;
   detail: CaseDetail;
   canResolve: boolean;
@@ -199,6 +211,7 @@ export function EvidenceDrawer({
             detail.resolvable.map((r) => (
               <ResolutionForm
                 key={r.runId}
+                updateId={updateId}
                 runId={r.runId}
                 refName={r.ref}
                 onRecorded={async () => {

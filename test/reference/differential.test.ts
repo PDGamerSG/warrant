@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { evaluateUpdate } from '../../src/engine/evaluate';
+import { referenceCase } from './reference';
+import { scenario } from './scenarios';
+
+const SCENARIOS = 10_000;
+
+describe('the engine against a second implementation of the rule', () => {
+  it(`agrees on every case of ${SCENARIOS} random scenarios`, () => {
+    const disagreements: string[] = [];
+    const seen = new Map<string, number>();
+    let decisions = 0;
+    let falseCarryForwards = 0;
+
+    for (let seed = 1; seed <= SCENARIOS; seed++) {
+      const input = scenario(seed);
+      for (const actual of evaluateUpdate(input).cases) {
+        const expected = referenceCase(input, actual.caseId);
+        decisions += 1;
+        const label = `${actual.state}${actual.reason ? `:${actual.reason}` : ''}`;
+        seen.set(label, (seen.get(label) ?? 0) + 1);
+        if (actual.state !== expected.state || (actual.reason ?? null) !== expected.reason) {
+          disagreements.push(`seed ${seed} ${actual.caseId}: engine ${label}, reference ${expected.state}:${expected.reason}`);
+          if (actual.state.startsWith('carried') && !expected.state.startsWith('carried')) falseCarryForwards += 1;
+        }
+      }
+    }
+
+    console.log(`differential: ${decisions} decisions, ${disagreements.length} disagreements`, Object.fromEntries([...seen].sort()));
+    expect(disagreements.slice(0, 10)).toEqual([]);
+    expect(falseCarryForwards).toBe(0);
+    // Every state and every reason must actually come up, or the agreement says little.
+    expect([...seen.keys()].sort()).toEqual([
+      'carried-forward',
+      'carried-forward-under-assumption',
+      'evidence-restricted',
+      'needs-evidence:assumption-baseline-mismatch',
+      'needs-evidence:component-changed',
+      'needs-evidence:multiple-parameters-changed',
+      'needs-evidence:no-assumption-for-case',
+      'needs-evidence:no-compatible-evidence',
+      'needs-evidence:outside-assumption-range',
+      'needs-evidence:second-run-needed',
+      'on-hold',
+      'unable-to-verify',
+    ]);
+  }, 60_000);
+});

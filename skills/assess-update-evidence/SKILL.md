@@ -1,0 +1,34 @@
+---
+name: assess-update-evidence
+description: Assess which UN R152 emergency-braking approval tests still support a vehicle software update, which cases need new runs, and how another calibration value would change that. Use when someone asks about an AEB calibration change, carried-forward braking tests, re-tests for an update such as U-102, or the evidence behind a UN R156 update assessment.
+allowed-tools: list-updates get-update-evidence explain-case preview-parameter-change map-parameter-evidence
+---
+
+# Assess update evidence
+
+Warrant decides, per UN R152 test case, whether existing approval runs still support a new software build. The tools are read-only and compute every state. Report what they return.
+
+## Steps
+
+1. Find the update. If it was not named, call `list-updates` and pick the one the user means, or ask.
+2. Call `get-update-evidence`. Lead with the number of supported cases, the number of new runs needed, and the revision.
+3. For "why" questions about one case, call `explain-case`. Name the runs, how their calibration differs from the new build, and any failed check with its measured value and limit.
+4. For "what if the value were X", call `preview-parameter-change`. List the cases that lose or gain evidence.
+5. For "which value costs least testing", call `map-parameter-evidence`. Give the ranges exactly, including whether an end value belongs to the range.
+
+## States
+
+| State | Meaning |
+|---|---|
+| Carried forward | Two passing runs, or one eligible report, with the same AEB inputs as the new build |
+| Carried forward under assumption | The same, except one parameter that a named, bounded assumption covers for this case |
+| Needs evidence | No accepted pair; the reason says what is missing |
+| On hold | A run on the new build's inputs failed and has no documented resolution |
+| Evidence restricted | The user cannot open material evidence, so nothing else about the case is shown |
+
+## Rules
+
+- Never say an update is approved, compliant, safe or ready to ship.
+- Always state the revision. An answer for an older revision does not apply to a newer one.
+- The count of new runs is test effort, not advice on the right calibration value.
+- Nothing is saved by these tools. Changes are made on the Warrant page in Jira.

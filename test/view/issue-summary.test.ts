@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { saveAssessment } from '../../src/records/assessment';
+import { loadSample } from '../../src/sample/loader';
+import { confirmTasks } from '../../src/tasks/confirm';
+import { issueSummary } from '../../src/view/issue-summary';
+import { PLAN, fakeDeps } from '../fakes/deps';
+
+async function loaded() {
+  const f = fakeDeps();
+  await loadSample(f.deps, PLAN);
+  await confirmTasks(f.deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: ['stat-ro-60'] });
+  return { ...f, update: (await f.store.getUpdate('U-102'))!, task: (await f.store.listTasks('U-102'))[0]! };
+}
+
+describe('the Warrant panel on an issue', () => {
+  it('summarizes the update on its own issue', async () => {
+    const f = await loaded();
+    expect(await issueSummary(f.store, f.update.issueId)).toEqual({
+      kind: 'update',
+      updateId: 'U-102',
+      revision: 2,
+      headline: '5 of 10 modeled cases need attention',
+      supported: 5,
+      total: 10,
+      newRunsNeeded: 9,
+      open: expect.arrayContaining([{ caseId: 'stat-ro-60', caseLabel: 'Stationary car, 60 km/h, running order', state: 'needs-evidence', stateLabel: 'Needs evidence' }]),
+      assessment: 'No assessment saved yet.',
+    });
+  });
+
+  it('reports the latest assessment', async () => {
+    const f = await loaded();
+    await saveAssessment(f.deps, {
+      updateId: 'U-102',
+      revision: 2,
+      evidence: 0,
+      answers: {
+        otherSystems: 'None beyond AEB.',
+        affectsType: 'no',
+        approvalSought: 'no',
+        rationale: 'Inside the approved range.',
+        authorityStatus: 'not-notified',
+        authorityReference: '',
+      },
+    });
+    expect(await issueSummary(f.store, f.update.issueId)).toMatchObject({
+      assessment: 'U-102-A1: Matches the current revision and evidence.',
+    });
+  });
+
+  it('shows what a re-test task is for and the state of its case', async () => {
+    const f = await loaded();
+    expect(await issueSummary(f.store, f.task.issueId)).toEqual({
+      kind: 'task',
+      updateId: 'U-102',
+      updateIssueKey: 'KAN-2',
+      revision: 2,
+      targetRevision: 2,
+      caseId: 'stat-ro-60',
+      caseLabel: 'Stationary car, 60 km/h, running order',
+      state: 'needs-evidence',
+      stateLabel: 'Needs evidence',
+      why: 'Only one passing run matches the new build; R152 6.10 needs two.',
+      build: f.task.target.buildId,
+      stillNeeded: true,
+    });
+  });
+
+  it('has nothing to say about other issues', async () => {
+    const f = await loaded();
+    expect(await issueSummary(f.store, '999')).toBeNull();
+  });
+});

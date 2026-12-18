@@ -18,6 +18,8 @@ export interface ValueRange {
 }
 
 export interface MapSegment extends ValueRange {
+  /** One value inside the range; every other value in it gives the same result. */
+  sample: number;
   states: Record<string, CaseState>;
   supported: number;
   needsEvidence: number;
@@ -66,10 +68,13 @@ export function evidenceMap(input: EvaluateInput, parameter: string, range: { lo
   if (!isNumber(proposed)) throw new Error(`${parameter} has no numeric value`);
   const current = input.revision.fromBuild.parameters[parameter];
 
+  const reasons = new Map<number, string>();
   const segmentAt = (value: number, r: ValueRange): MapSegment => {
     const result = evaluateAt(input, parameter, value);
+    reasons.set(value, result.cases.map((c) => c.reason ?? '').join('|'));
     return {
       ...r,
+      sample: value,
       states: Object.fromEntries(result.cases.map((c) => [c.caseId, c.state])),
       supported: result.counts['carried-forward'] + result.counts['carried-forward-under-assumption'],
       needsEvidence: result.counts['needs-evidence'],
@@ -87,7 +92,7 @@ export function evidenceMap(input: EvaluateInput, parameter: string, range: { lo
   });
 
   const same = (a: MapSegment, b: MapSegment) =>
-    a.runsNeeded === b.runsNeeded && Object.keys(a.states).every((k) => a.states[k] === b.states[k]);
+    reasons.get(a.sample) === reasons.get(b.sample) && Object.keys(a.states).every((k) => a.states[k] === b.states[k]);
   const segments = pieces.reduce<MapSegment[]>((out, piece) => {
     const last = out[out.length - 1];
     if (last && same(last, piece)) {

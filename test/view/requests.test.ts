@@ -61,22 +61,27 @@ describe('confirm request', () => {
 
 describe('import request', () => {
   it('accepts pasted text', () => {
-    expect(parseImportRequest({ text: 'case,build\nx,y' })).toEqual({ ok: true, text: 'case,build\nx,y' });
+    expect(parseImportRequest({ updateId: 'U-102', text: 'case,build\nx,y' })).toEqual({
+      ok: true,
+      updateId: 'U-102',
+      text: 'case,build\nx,y',
+    });
   });
 
   it('asks for text and bounds its size', () => {
-    expect(parseImportRequest({ text: '   ' })).toEqual({ ok: false, error: 'Paste a result row.' });
-    expect(parseImportRequest({})).toEqual({ ok: false, error: 'Paste a result row.' });
-    expect(parseImportRequest({ text: 'x'.repeat(4001) })).toEqual({ ok: false, error: 'That is too long for one result row.' });
+    expect(parseImportRequest({ updateId: 'U-102', text: '   ' })).toEqual({ ok: false, error: 'Paste a result row.' });
+    expect(parseImportRequest({ updateId: 'U-102' })).toEqual({ ok: false, error: 'Paste a result row.' });
+    expect(parseImportRequest({ updateId: 'U-102', text: 'x'.repeat(4001) })).toEqual({ ok: false, error: 'That is too long for one result row.' });
   });
 });
 
 describe('resolve request', () => {
-  const good = { runId: 'run-SAMPLE-LAB-0101', kind: 'setup-fault', note: '  Soft target shifted before the run.  ' };
+  const good = { updateId: 'U-102', runId: 'run-SAMPLE-LAB-0101', kind: 'setup-fault', note: '  Soft target shifted before the run.  ' };
 
   it('accepts a known kind and trims the note', () => {
     expect(parseResolveRequest(good)).toEqual({
       ok: true,
+      updateId: 'U-102',
       runId: 'run-SAMPLE-LAB-0101',
       kind: 'setup-fault',
       note: 'Soft target shifted before the run.',
@@ -94,6 +99,14 @@ describe('resolve request', () => {
       ok: false,
       error: 'Keep the note to 1000 characters.',
     });
+  });
+});
+
+describe('requests that change evidence', () => {
+  it('name the update being reviewed, so the server can check who may change it', () => {
+    const error = 'The update being reviewed is missing. Reload the page.';
+    expect(parseImportRequest({ text: 'case,build' })).toEqual({ ok: false, error });
+    expect(parseResolveRequest({ updateId: 'U-999', runId: 'run-LAB-1', kind: 'setup-fault', note: 'Target drifted.' })).toEqual({ ok: false, error });
   });
 });
 

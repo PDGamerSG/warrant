@@ -53,16 +53,7 @@ export function SetupCard({ updates, onLoaded }: { updates: UpdateSummary[]; onL
     );
   }
 
-  if (schema.state === 'ready') {
-    return (
-      <Stack space="space.150">
-        <SectionMessage appearance="success" title="Database ready">
-          <Text>All {schema.required} setup steps are applied.</Text>
-        </SectionMessage>
-        <SampleLoader updates={updates} onLoaded={onLoaded} />
-      </Stack>
-    );
-  }
+  if (schema.state === 'ready') return <SampleLoader updates={updates} onLoaded={onLoaded} />;
 
   return (
     <SectionMessage appearance="information" title="Setting up the database">

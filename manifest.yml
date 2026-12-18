@@ -6,6 +6,142 @@ modules:
         function: resolver
       render: native
       title: Warrant
+  jira:issueContext:
+    - key: warrant-issue-context
+      resource: issue
+      resolver:
+        function: resolver
+      render: native
+      title: Braking-test evidence
+      label: Warrant
+      displayConditions:
+        or:
+          - entityPropertyExists:
+              entity: issue
+              propertyKey: warrant-update
+          - entityPropertyExists:
+              entity: issue
+              propertyKey: warrant-task
+  rovo:agent:
+    - key: warrant-agent
+      name: Warrant
+      description: >-
+        Answers which UN R152 braking tests still count after a vehicle software change, which cases need new runs,
+        and what another calibration value would change. Read-only.
+      prompt: resource:agent;prompt.txt
+      conversationStarters:
+        - Which braking cases still need evidence for U-102?
+        - What happens to U-102 if the brake threshold is 0.9 s?
+        - Which brake threshold needs the fewest new test runs?
+      skills:
+        - assess-update-evidence
+      actions:
+        - list-updates
+        - get-update-evidence
+        - explain-case
+        - preview-parameter-change
+        - map-parameter-evidence
+  rovo:skill:
+    - key: assess-update-evidence
+      source:
+        dir: skills/assess-update-evidence
+      dependencies:
+        tools:
+          - list-updates
+          - get-update-evidence
+          - explain-case
+          - preview-parameter-change
+          - map-parameter-evidence
+  rovo:mcp:
+    - key: warrant-mcp
+      name: Warrant
+      tools:
+        - list-updates
+        - get-update-evidence
+        - explain-case
+        - preview-parameter-change
+        - map-parameter-evidence
+  action:
+    - key: list-updates
+      name: List software updates
+      function: fn-list-updates
+      actionVerb: GET
+      description: >-
+        Lists the vehicle software updates the user can open, with the Jira issue, revision, changed values, UN R152
+        cases that keep their evidence and new test runs needed. Use it first when no update is named.
+      inputs: {}
+    - key: get-update-evidence
+      name: Get the evidence state of an update
+      function: fn-update-evidence
+      actionVerb: GET
+      description: >-
+        Returns the state of the ten UN R152 braking cases for an update's current revision: carried forward, needs
+        evidence or on hold, with the reason, lab reports, assumption and re-test task.
+      inputs:
+        update:
+          title: Update
+          type: string
+          required: false
+          description: The update id, such as U-102, or its Jira issue key. Leave empty to use the issue the user has open.
+    - key: explain-case
+      name: Explain one case
+      function: fn-explain-case
+      actionVerb: GET
+      description: >-
+        Explains one UN R152 case for an update: every run considered, how its calibration differs from the new build,
+        failed checks with measured values, the assumption and any resolutions.
+      inputs:
+        update:
+          title: Update
+          type: string
+          required: false
+          description: The update id, such as U-102, or its Jira issue key.
+        case:
+          title: Case
+          type: string
+          required: true
+          description: The case id, such as stat-ro-60, or plain words such as "stationary car, 60 km/h, running order".
+    - key: preview-parameter-change
+      name: Preview another value
+      function: fn-preview-change
+      actionVerb: GET
+      description: >-
+        Tries another value of the update's changed AEB parameter and compares it with the saved revision: cases that
+        lose or gain evidence and new runs needed. Saves nothing.
+      inputs:
+        update:
+          title: Update
+          type: string
+          required: false
+          description: The update id, such as U-102, or its Jira issue key.
+        value:
+          title: Value
+          type: string
+          required: true
+          description: The value to try, with or without its unit, such as "0.9 s".
+        parameter:
+          title: Parameter
+          type: string
+          required: false
+          description: The parameter key, such as aeb.ttc_brake_s. Leave empty to use the one the update changes.
+    - key: map-parameter-evidence
+      name: Map evidence over a parameter
+      function: fn-map-parameter
+      actionVerb: GET
+      description: >-
+        Returns the exact value ranges of the update's changed AEB parameter, with the cases supported and new runs
+        needed in each, and the changed values that need the fewest new runs.
+      inputs:
+        update:
+          title: Update
+          type: string
+          required: false
+          description: The update id, such as U-102, or its Jira issue key.
+        parameter:
+          title: Parameter
+          type: string
+          required: false
+          description: The parameter key, such as aeb.ttc_brake_s. Leave empty to use the one the update changes.
   trigger:
     - key: warrant-lifecycle
       function: on-app-lifecycle
@@ -36,13 +172,29 @@ modules:
     - key: run-schema-migrations
       handler: index.runSchemaMigrations
       timeoutSeconds: 900
+    - key: fn-list-updates
+      handler: index.listUpdatesAction
+    - key: fn-update-evidence
+      handler: index.updateEvidenceAction
+    - key: fn-explain-case
+      handler: index.explainCaseAction
+    - key: fn-preview-change
+      handler: index.previewChangeAction
+    - key: fn-map-parameter
+      handler: index.mapParameterAction
 resources:
   - key: main
     path: src/frontend/index.tsx
+  - key: issue
+    path: src/frontend/issue.tsx
+  - key: agent
+    path: src/rovo
 app:
   runtime:
     name: nodejs24.x
   id: ari:cloud:ecosystem::app/c8ac5a78-a821-4dc5-b195-cfe1f26e3856
+  # Deployments after 5 January 2027 also need app.rovo metadata (tag, description,
+  # keywords). Forge CLI 16.2.0 still rejects that property, so it is not set yet.
 permissions:
   scopes:
     - read:jira-work

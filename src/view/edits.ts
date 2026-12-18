@@ -2,10 +2,10 @@
 
 import { SAMPLE_UPDATES } from '../sample/aeb-sample';
 
-const NUMERIC_BOUNDS: Record<string, { lo: number; hi: number; unit: string }> = {
-  'aeb.ttc_brake_s': { lo: 0.3, hi: 3, unit: 's' },
-  'aeb.warn_lead_s': { lo: 0.5, hi: 5, unit: 's' },
-  'aeb.max_speed_kph': { lo: 10, hi: 200, unit: 'km/h' },
+const NUMERIC_BOUNDS: Record<string, { lo: number; hi: number; step: number; unit: string }> = {
+  'aeb.ttc_brake_s': { lo: 0.3, hi: 3, step: 0.05, unit: 's' },
+  'aeb.warn_lead_s': { lo: 0.5, hi: 5, step: 0.1, unit: 's' },
+  'aeb.max_speed_kph': { lo: 10, hi: 200, step: 1, unit: 'km/h' },
 };
 
 export type PreviewRequest =
@@ -38,6 +38,8 @@ export interface EditableParameter {
   unit: string;
   lo: number;
   hi: number;
+  /** Slider step. */
+  step: number;
   proposed: number;
 }
 

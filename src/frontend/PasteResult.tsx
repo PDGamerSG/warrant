@@ -13,10 +13,12 @@ const CHECK_TEXT: Record<string, string> = {
 };
 
 export function PasteResult({
+  updateId,
   example,
   caseLabel,
   onImported,
 }: {
+  updateId: string;
   example: string | undefined;
   caseLabel: (caseId: string) => string;
   onImported: () => Promise<void>;
@@ -29,7 +31,7 @@ export function PasteResult({
     setBusy(true);
     setOutcome(null);
     try {
-      const result = await api.importRun(text);
+      const result = await api.importRun(updateId, text);
       setOutcome(result);
       if (result.ok) {
         setText('');

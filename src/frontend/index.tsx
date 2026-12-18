@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import ForgeReconciler, { Box, SectionMessage, Stack, Text, xcss } from '@forge/react';
+import ForgeReconciler, { Box, Heading, SectionMessage, Stack, Text, useProductContext, xcss } from '@forge/react';
+import { updateFromLocation } from '../view/location';
 import { api, failed, type UpdateSummary } from './api';
-import { ModeledCases } from './ModeledCases';
 import { SetupCard } from './SetupCard';
 import { UpdatePanel } from './UpdatePanel';
 
@@ -10,6 +10,8 @@ const pageStyle = xcss({ maxWidth: '1200px', padding: 'space.200' });
 function App() {
   const [updates, setUpdates] = useState<UpdateSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const context = useProductContext();
+  const location = (context?.extension as { location?: string } | undefined)?.location;
 
   const refresh = useCallback(async () => {
     try {
@@ -31,15 +33,16 @@ function App() {
   return (
     <Box xcss={pageStyle}>
       <Stack space="space.300">
-        <Text>Which braking tests still count after this software change?</Text>
+        <Heading size="large">Which braking tests still count after this software change?</Heading>
         <SetupCard updates={updates} onLoaded={() => void refresh()} />
         {error && (
           <SectionMessage appearance="error" title="Updates could not be read">
             <Text>{error}</Text>
           </SectionMessage>
         )}
-        {updates.length > 0 && <UpdatePanel updates={updates} onChanged={() => void refresh()} />}
-        <ModeledCases />
+        {updates.length > 0 && context && (
+          <UpdatePanel updates={updates} initialUpdate={updateFromLocation(location)} onChanged={() => void refresh()} />
+        )}
       </Stack>
     </Box>
   );

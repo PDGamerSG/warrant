@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Inline, Link, SectionMessage, Spinner, Stack, Text } from '@forge/react';
+import { Button, Inline, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { PreflightResult } from '../jira/preflight';
 import type { LoadOutcome } from '../sample/loader';
-import { api, failed, type UpdateSummary } from './api';
-
-const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
+import { api, failed, message, type UpdateSummary } from './api';
 
 export function SampleLoader({ updates, onLoaded }: { updates: UpdateSummary[]; onLoaded: () => void }) {
   const [preflight, setPreflight] = useState<PreflightResult | null>(null);
@@ -34,22 +32,8 @@ export function SampleLoader({ updates, onLoaded }: { updates: UpdateSummary[]; 
     }
   }, [onLoaded]);
 
-  const stored = updates.filter((u) => u.stored && u.issueKey);
-  const allLoaded = updates.length > 0 && stored.length === updates.length;
-
-  if (allLoaded) {
-    return (
-      <SectionMessage appearance="success" title="Sample loaded">
-        <Inline space="space.100" shouldWrap>
-          {stored.map((u) => (
-            <Text key={u.id}>
-              {u.id} is <Link href={`/browse/${u.issueKey}`}>{u.issueKey ?? ''}</Link>.
-            </Text>
-          ))}
-        </Inline>
-      </SectionMessage>
-    );
-  }
+  const stored = updates.filter((u) => u.stored);
+  if (updates.length > 0 && stored.length === updates.length) return null;
 
   if (error && !preflight) {
     return (

@@ -1,6 +1,7 @@
 // UN Regulation No. 152, 02 series, Supplement 3, as published in OJ L 2024/2497.
 // Only the M1 car-to-car procedures are modeled (paragraphs 6.4 and 6.5).
-// Every value here must be re-checked against the official text before release.
+// Speeds, tolerances, test conditions, the impact-speed table and the two-run rule were
+// checked against that text on 19 December 2026. Later supplements are not modeled.
 
 import type { CheckId, LoadState, SpeedSpec, TestCase } from './types';
 

@@ -1,57 +1,48 @@
 import Resolver from '@forge/resolver';
+import { appDeps, schemaReady, store } from '../app/deps';
+import { runsNeeded } from '../engine/effort';
 import { evaluateUpdate } from '../engine/evaluate';
-import { SqlStore } from '../db/sql-store';
 import { importRun } from '../evidence/import';
 import { recordResolution } from '../evidence/resolve';
 import { exampleFailedRow } from '../evidence/run-row';
 import { ForgeJira } from '../jira/forge-jira';
 import { runPreflight } from '../jira/preflight';
-import { SAMPLE_APPROVAL, SAMPLE_BUILDS, SAMPLE_UPDATES, sampleInput } from '../sample/aeb-sample';
+import { saveAssessment } from '../records/assessment';
+import { toRecordViews } from '../records/record-view';
+import { SAMPLE_APPROVAL, SAMPLE_UPDATES, sampleInput } from '../sample/aeb-sample';
 import { loadSample } from '../sample/loader';
 import { readSchemaStatus, requestSchemaSetup } from '../setup/schema';
 import { confirmTasks, TASKABLE } from '../tasks/confirm';
+import { openUpdate, reviewerFor } from '../updates/access';
 import { loadReview, storedEvidence } from '../updates/review';
 import { saveRevision } from '../updates/revisions';
 import { editableParameters, parsePreviewRequest } from '../view/edits';
 import { toCaseDetails } from '../view/case-detail';
-import { parseConfirmRequest, parseImportRequest, parseResolveRequest, parseSaveRequest } from '../view/requests';
+import { issueSummary } from '../view/issue-summary';
+import { toMapView } from '../view/map-view';
+import {
+  parseAssessmentRequest,
+  parseConfirmRequest,
+  parseImportRequest,
+  parseResolveRequest,
+  parseSaveRequest,
+} from '../view/requests';
 import { toUpdateView } from '../view/update-view';
 
 const resolver = new Resolver();
 
 interface ViewerContext {
   accountId?: string;
-  extension?: { project?: { id?: string | number } };
+  extension?: { project?: { id?: string | number }; issue?: { id?: string | number } };
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-function store() {
-  return new SqlStore({
-    approvalId: SAMPLE_APPROVAL.id,
-    baselineBuildId: SAMPLE_BUILDS[0]!.id,
-    lineage: SAMPLE_APPROVAL.baselineLineage,
-    rxswin: SAMPLE_APPROVAL.rxswin,
-  });
-}
-
-function deps(context: ViewerContext) {
-  return {
-    store: store(),
-    jira: new ForgeJira(),
-    nowMs: () => Date.now(),
-    newId: () => crypto.randomUUID(),
-    actor: context.accountId ?? 'unknown',
-  };
-}
+const deps = (context: ViewerContext) => appDeps(context.accountId);
 
 function projectId(context: ViewerContext): string | null {
   const id = context.extension?.project?.id;
   return id === undefined || id === null ? null : String(id);
-}
-
-async function schemaReady(): Promise<boolean> {
-  return (await readSchemaStatus()).state === 'ready';
 }
 
 /** Runs the preflight for the viewer's project; returns the issue plan or a user-facing error. */
@@ -102,8 +93,10 @@ resolver.define(
 
 resolver.define(
   'listUpdates',
-  guarded(async () => {
-    const stored = (await schemaReady()) ? await store().listUpdates() : [];
+  guarded(async ({ context }) => {
+    const d = deps(context);
+    const stored = (await schemaReady()) ? await d.store.listUpdates() : [];
+    const visible = stored.length > 0 ? await d.jira.readIssues(stored.map((u) => u.issueId)) : new Map();
     return {
       loaded: stored.length > 0,
       updates: SAMPLE_UPDATES.map((u) => {
@@ -113,7 +106,7 @@ resolver.define(
           summary: u.summary,
           editable: editableParameters(u.id),
           stored: Boolean(s),
-          issueKey: s?.issueKey ?? null,
+          issueKey: s && visible.has(s.issueId) ? s.issueKey : null,
           currentRevision: s?.currentRevision ?? null,
         };
       }),
@@ -123,25 +116,48 @@ resolver.define(
 
 resolver.define(
   'getUpdateReview',
-  guarded(async ({ payload }) => {
+  guarded(async ({ payload, context }) => {
     const request = parsePreviewRequest(payload);
     if (!request.ok) return { error: request.error };
     const ready = await schemaReady();
-    const review = ready ? await loadReview(store(), request.updateId, request.edits) : null;
+    const [parameter] = editableParameters(request.updateId);
+    const d = deps(context);
+
+    const access = ready ? await openUpdate(d, request.updateId) : { ok: true as const, canEdit: false };
+    if (!access.ok) return { error: access.error };
+
+    const review = ready ? await loadReview(d.store, request.updateId, request.edits) : null;
     if (!review) {
-      const input = sampleInput(request.updateId, request.edits, ready ? await storedEvidence(store()) : undefined);
+      const input = sampleInput(request.updateId, request.edits, ready ? await storedEvidence(d.store) : undefined);
       const result = evaluateUpdate(input);
-      return { stored: false, view: toUpdateView(result, input), details: toCaseDetails(result, input), tasks: {}, taskable: [] };
+      return {
+        stored: false,
+        canEdit: false,
+        view: toUpdateView(result, input),
+        details: toCaseDetails(result, input),
+        map: parameter ? toMapView(input, parameter) : null,
+        newRunsNeeded: runsNeeded(result.cases),
+        records: [],
+        tasks: {},
+        taskable: [],
+      };
     }
-    const tasks = await store().listTasks(request.updateId);
+
+    const [tasks, records] = await Promise.all([d.store.listTasks(request.updateId), d.store.listRecords(request.updateId)]);
+    const issues = tasks.length > 0 ? await d.jira.readIssues(tasks.map((t) => t.issueId)) : new Map();
     const view = toUpdateView(review.result, review.input);
     return {
       stored: true,
+      canEdit: access.canEdit,
       revision: review.revision.revision,
+      evidence: review.vector.evidence,
       buildId: review.revision.buildId,
       issueKey: review.update.issueKey,
       view,
       details: toCaseDetails(review.result, review.input),
+      map: parameter ? toMapView(review.input, parameter) : null,
+      newRunsNeeded: runsNeeded(review.result.cases),
+      records: toRecordViews(records, review.vector),
       example: exampleFailedRow({
         buildId: review.revision.buildId,
         date: new Date().toISOString().slice(0, 10),
@@ -149,7 +165,12 @@ resolver.define(
         testPlanRevision: SAMPLE_APPROVAL.testPlanRevision,
       }),
       tasks: Object.fromEntries(
-        tasks.map((t) => [t.caseId, { issueKey: t.issueKey, state: t.state, targetRevision: t.target.revision }]),
+        tasks
+          .filter((t) => issues.has(t.issueId))
+          .map((t) => [
+            t.caseId,
+            { issueKey: t.issueKey, state: t.state, targetRevision: t.target.revision, status: issues.get(t.issueId)?.status ?? '' },
+          ]),
       ),
       taskable: view.rows.filter((r) => TASKABLE.has(r.state)).map((r) => r.caseId),
     };
@@ -163,6 +184,8 @@ resolver.define(
     if (!request.ok) return { ok: false, error: request.error };
     if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
     const d = deps(context);
+    const reviewer = await reviewerFor(d, request.updateId);
+    if (!reviewer.ok) return reviewer;
     return saveRevision({ store: d.store, nowMs: d.nowMs, actor: d.actor }, request);
   }),
 );
@@ -173,9 +196,12 @@ resolver.define(
     const request = parseConfirmRequest(payload);
     if (!request.ok) return { ok: false, error: request.error };
     if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    const reviewer = await reviewerFor(d, request.updateId);
+    if (!reviewer.ok) return reviewer;
     const plan = await issuePlan(context);
     if ('error' in plan) return { ok: false, error: plan.error };
-    return confirmTasks(deps(context), plan.plan, request);
+    return confirmTasks(d, plan.plan, request);
   }),
 );
 
@@ -186,6 +212,8 @@ resolver.define(
     if (!request.ok) return { ok: false, errors: [request.error] };
     if (!(await schemaReady())) return { ok: false, errors: ['The database is still being set up.'] };
     const d = deps(context);
+    const reviewer = await reviewerFor(d, request.updateId);
+    if (!reviewer.ok) return { ok: false, errors: [reviewer.error] };
     return importRun({ store: d.store, nowMs: d.nowMs, actor: d.actor }, request.text);
   }),
 );
@@ -197,7 +225,32 @@ resolver.define(
     if (!request.ok) return { ok: false, error: request.error };
     if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
     const d = deps(context);
+    const reviewer = await reviewerFor(d, request.updateId);
+    if (!reviewer.ok) return reviewer;
     return recordResolution({ store: d.store, nowMs: d.nowMs, actor: d.actor }, request);
+  }),
+);
+
+resolver.define(
+  'saveAssessment',
+  guarded(async ({ payload, context }) => {
+    const request = parseAssessmentRequest(payload);
+    if (!request.ok) return { ok: false, error: request.error };
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    const reviewer = await reviewerFor(d, request.updateId);
+    if (!reviewer.ok) return reviewer;
+    const saved = await saveAssessment({ store: d.store, nowMs: d.nowMs, actor: d.actor }, request);
+    return saved.ok ? { ok: true, id: saved.record.id } : saved;
+  }),
+);
+
+resolver.define(
+  'getIssueSummary',
+  guarded(async ({ context }) => {
+    const id = context.extension?.issue?.id;
+    if (id === undefined || !(await schemaReady())) return { summary: null };
+    return { summary: await issueSummary(store(), String(id)) };
   }),
 );
 
