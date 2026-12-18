@@ -183,6 +183,7 @@ export function UpdatePanel({
 
           {map && (
             <ValueEditor
+              updateId={selected}
               map={map}
               text={text}
               at={at}

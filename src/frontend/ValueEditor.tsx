@@ -1,11 +1,13 @@
 import React from 'react';
 import { Button, Inline, Label, Range, Stack, Strong, Text, Textfield } from '@forge/react';
 import type { MapRange, MapView } from '../view/map-view';
+import { AskRovo } from './AskRovo';
 
 const isSupported = (state: string) => state.startsWith('carried-forward');
 
 /** Moves the proposed value; the case table follows without a server call. */
 export function ValueEditor({
+  updateId,
   map,
   text,
   at,
@@ -17,6 +19,7 @@ export function ValueEditor({
   onSave,
   onReset,
 }: {
+  updateId: string;
   map: MapView;
   /** What the number field holds. */
   text: string;
@@ -70,6 +73,15 @@ export function ValueEditor({
         <Button onClick={onReset} isDisabled={busy || text === String(map.proposed)}>
           Back to {map.proposed} {map.unit}
         </Button>
+        <AskRovo
+          prompt={
+            isDraft
+              ? `What happens to ${updateId} if ${map.parameter} is ${text} ${map.unit}?`
+              : `Which braking cases still need evidence for ${updateId}, and why?`
+          }
+        >
+          Ask the Warrant agent
+        </AskRovo>
       </Inline>
       {!at && (
         <Text>
