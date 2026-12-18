@@ -4,7 +4,16 @@ import { api, type UpdateSummary } from './api';
 import { SampleLoader } from './SampleLoader';
 import type { SchemaReport } from '../setup/schema';
 
-export function SetupCard({ updates, onLoaded }: { updates: UpdateSummary[]; onLoaded: () => void }) {
+export function SetupCard({
+  updates,
+  onReady,
+  onLoaded,
+}: {
+  updates: UpdateSummary[];
+  /** Called once, when the database can be used. */
+  onReady: () => void;
+  onLoaded: () => void;
+}) {
   const [schema, setSchema] = useState<SchemaReport | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,6 +55,9 @@ export function SetupCard({ updates, onLoaded }: { updates: UpdateSummary[]; onL
     }, 3000);
     return () => clearInterval(timer);
   }, [refresh, pending]);
+  useEffect(() => {
+    if (!pending) onReady();
+  }, [pending, onReady]);
 
   if (failed) {
     return (

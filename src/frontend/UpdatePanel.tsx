@@ -39,10 +39,13 @@ const grow = xcss({ flexGrow: 1, minWidth: '320px' });
 export function UpdatePanel({
   updates,
   initialUpdate,
+  ready,
   onChanged,
 }: {
   updates: UpdateSummary[];
   initialUpdate: string;
+  /** Whether the database can be used. */
+  ready: boolean;
   onChanged: () => void;
 }) {
   const [selected, setSelected] = useState(initialUpdate);
@@ -198,7 +201,10 @@ export function UpdatePanel({
                   {review.canEdit ? '' : ' · you can read this update but not change it'}
                 </Text>
               ) : (
-                <Text>This is a preview. Load the sample above to save values and create tasks.</Text>
+                <Text>
+                  This is a preview you can already try.{' '}
+                  {ready ? 'Load the sample above to save values and create tasks.' : 'Saving works once Warrant is ready.'}
+                </Text>
               )}
             </Stack>
             <Stats

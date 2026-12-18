@@ -26,6 +26,12 @@ function App() {
     }
   }, []);
 
+  const [ready, setReady] = useState(false);
+  const onReady = useCallback(() => {
+    setReady(true);
+    void refresh();
+  }, [refresh]);
+
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -34,14 +40,14 @@ function App() {
     <Box xcss={pageStyle}>
       <Stack space="space.300">
         <Heading size="large">Which braking tests still count after this software change?</Heading>
-        <SetupCard updates={updates} onLoaded={() => void refresh()} />
+        <SetupCard updates={updates} onReady={onReady} onLoaded={() => void refresh()} />
         {error && (
           <SectionMessage appearance="error" title="Updates could not be read">
             <Text>{error}</Text>
           </SectionMessage>
         )}
         {updates.length > 0 && context && (
-          <UpdatePanel updates={updates} initialUpdate={updateFromLocation(location)} onChanged={() => void refresh()} />
+          <UpdatePanel updates={updates} initialUpdate={updateFromLocation(location)} ready={ready} onChanged={() => void refresh()} />
         )}
       </Stack>
     </Box>
