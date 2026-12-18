@@ -36,6 +36,10 @@ describe('the Warrant panel on an issue', () => {
       evidence: 0,
       answers: {
         otherSystems: 'None beyond AEB.',
+        changesFunctions: 'no',
+        changesApprovalParameter: 'no',
+        changesInformationPackage: 'no',
+        rxswinAfter: 'R152-SAMPLE-0001',
         affectsType: 'no',
         approvalSought: 'no',
         rationale: 'Inside the approved range.',

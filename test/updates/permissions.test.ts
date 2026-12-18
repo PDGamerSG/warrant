@@ -18,7 +18,7 @@ describe('who can see and change an update', () => {
   it('hides an update whose issue the viewer cannot open', async () => {
     const f = await loaded();
     f.jira.hidden.add(f.issueId);
-    expect(await openUpdate(f.deps, 'U-102')).toEqual({ ok: false, error: 'You cannot open the Jira issue behind U-102.' });
+    expect(await openUpdate(f.deps, 'U-102')).toEqual({ ok: false, error: 'You cannot open the Jira issue behind U-102. Ask for access to its space.' });
   });
 
   it('lets a viewer without edit permission read but not decide', async () => {

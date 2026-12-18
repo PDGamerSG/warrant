@@ -257,6 +257,7 @@ export const MIGRATIONS: ReadonlyArray<readonly [name: string, ddl: string]> = [
     'v018_add_resolution_reference',
     'ALTER TABLE resolution ADD COLUMN IF NOT EXISTS technical_service_ref VARCHAR(255) NULL',
   ],
+  ['v019_add_update_summary', 'ALTER TABLE software_update ADD COLUMN IF NOT EXISTS summary VARCHAR(255) NULL'],
 ];
 
 const last = MIGRATIONS[MIGRATIONS.length - 1];

@@ -36,6 +36,8 @@ export type ConfirmResult =
   | { ok: true; revision: number; outcomes: TaskOutcome[] }
   | { ok: false; error: string; stale?: boolean };
 
+const AT_ONCE = 4;
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: ConfirmRequest): Promise<ConfirmResult> {
@@ -61,11 +63,14 @@ export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: 
     }
   }
 
-  const tasks = new Map((await store.listTasks(update.id)).map((t) => [t.caseId, t]));
-  const outcomes: TaskOutcome[] = [];
+  const stored = await store.listTasks(update.id);
+  const alive = stored.length > 0 ? await jira.existing(stored.map((t) => t.issueId)) : new Set<string>();
+  const tasks = new Map(stored.map((t) => [t.caseId, t]));
 
-  for (const row of view.rows) {
-    const existing = tasks.get(row.caseId);
+  const handle = async (row: (typeof view.rows)[number]): Promise<TaskOutcome | null> => {
+    const known = tasks.get(row.caseId);
+    // A task deleted in Jira is gone for good; the case gets a new one when it is confirmed.
+    const existing = known && alive.has(known.issueId) ? known : undefined;
     const target: TaskTarget = {
       revision: revision.revision,
       buildId: revision.buildId,
@@ -84,16 +89,15 @@ export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: 
             `Warrant: no longer needed for ${update.id} revision ${revision.revision}. The case is now "${STATE_LABEL[row.state]}". This task stays for the record.`,
           );
           await save({ ...existing, state: 'no-longer-needed', target });
-          outcomes.push({ caseId: row.caseId, outcome: 'no-longer-needed', issueKey: existing.issueKey });
+          return { caseId: row.caseId, outcome: 'no-longer-needed', issueKey: existing.issueKey };
         }
-        continue;
+        return null;
       }
 
       if (existing) {
         const sameTarget = existing.target.revision === target.revision && existing.target.buildId === target.buildId;
         if (existing.state === 'open' && sameTarget) {
-          outcomes.push({ caseId: row.caseId, outcome: 'unchanged', issueKey: existing.issueKey });
-          continue;
+          return { caseId: row.caseId, outcome: 'unchanged', issueKey: existing.issueKey };
         }
         const reopened = existing.state === 'no-longer-needed';
         await jira.addComment(
@@ -101,13 +105,12 @@ export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: 
           `Warrant: ${reopened ? 'needed again for' : 'target updated to'} ${update.id} revision ${revision.revision}, build ${revision.buildId}. Why: ${row.why}`,
         );
         await save({ ...existing, state: 'open', target });
-        outcomes.push({ caseId: row.caseId, outcome: reopened ? 'reopened' : 'retargeted', issueKey: existing.issueKey });
-        continue;
+        return { caseId: row.caseId, outcome: reopened ? 'reopened' : 'retargeted', issueKey: existing.issueKey };
       }
 
       const testCase = MODELED_CASES.find((c) => c.id === row.caseId);
       const created = await createIssueOnce(deps, {
-        subject: `task:${update.id}:${row.caseId}`,
+        subject: `task:${update.id}:${row.caseId}${known ? `:after-${known.issueId}` : ''}`,
         projectId: plan.projectId,
         body: () =>
           taskIssueBody(plan, {
@@ -124,8 +127,7 @@ export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: 
           }),
       });
       if (created.state === 'pending-resolution') {
-        outcomes.push({ caseId: row.caseId, outcome: 'pending-resolution' });
-        continue;
+        return { caseId: row.caseId, outcome: 'pending-resolution' };
       }
       await save({
         id: created.operationId,
@@ -136,10 +138,17 @@ export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: 
         issueKey: created.issue.key,
         target,
       });
-      outcomes.push({ caseId: row.caseId, outcome: 'created', issueKey: created.issue.key });
+      return { caseId: row.caseId, outcome: 'created', issueKey: created.issue.key };
     } catch (error) {
-      outcomes.push({ caseId: row.caseId, outcome: 'failed', error: message(error) });
+      return { caseId: row.caseId, outcome: 'failed', error: message(error) };
     }
+  };
+
+  // A few at a time: ten tasks one after another can outlast the function's time limit.
+  const outcomes: TaskOutcome[] = [];
+  for (let i = 0; i < view.rows.length; i += AT_ONCE) {
+    const batch = await Promise.all(view.rows.slice(i, i + AT_ONCE).map(handle));
+    outcomes.push(...batch.filter((o): o is TaskOutcome => o !== null));
   }
 
   await store.audit(

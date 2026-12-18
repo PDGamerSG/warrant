@@ -1,7 +1,8 @@
 // The assessment history as the reviewer sees it: which record is current, why
 // an older one no longer is, and whether the stored snapshot still matches its digest.
 
-import { digestOf } from './assessment';
+import { sealed } from './assessment';
+import { digestOf } from './digest';
 import { AUTHORITY_LABEL, type RecordView } from './record-labels';
 import type { AssessmentRecord, InputVector } from './types';
 
@@ -20,26 +21,51 @@ function status(record: AssessmentRecord, isLatest: boolean, now: InputVector): 
   return { status: 'current', statusText: 'Matches the current revision and evidence.' };
 }
 
+/** What the saved answers leave open, or where they contradict each other. */
+function attention({ snapshot, answers }: AssessmentRecord): string[] {
+  const open = snapshot.cases.filter((c) => !c.state.startsWith('carried-forward'));
+  const runs = open.reduce((n, c) => n + c.runsNeeded, 0);
+  const answered = answers.authorityStatus === 'conformity-accepted' || answers.authorityStatus === 'extension-granted';
+  const share = snapshot.failedRuns ? snapshot.failedRuns.failed / Math.max(1, snapshot.failedRuns.performed) : 0;
+  const notes: Array<[boolean, string]> = [
+    [open.length > 0, `${open.length} ${open.length === 1 ? 'case still needs' : 'cases still need'} ${runs} new ${runs === 1 ? 'run' : 'runs'}.`],
+    [share > 0.1, 'More than 10% of the car-to-car runs failed (R152 6.10.1).'],
+    [
+      answers.affectsType === 'yes' && answers.authorityStatus === 'not-notified',
+      'The change affects the approved type, but no notification is recorded (R152 7.1).',
+    ],
+    [
+      answers.changesApprovalParameter === 'yes' && answers.affectsType === 'no',
+      'An approval parameter changes, but the approved type is said to be unaffected.',
+    ],
+    [answers.changesApprovalParameter === 'yes' && answers.approvalSought === 'no', 'An approval parameter changes, but approval was not sought.'],
+    [answers.authorityStatus === 'extension-granted' && answers.approvalSought === 'no', 'An extension is recorded, but approval was not sought.'],
+    [answered && open.length > 0, 'The authority has answered while cases are still open.'],
+  ];
+  return notes.filter(([applies]) => applies).map(([, text]) => text);
+}
+
 /** Newest first. */
 export function toRecordViews(records: AssessmentRecord[], now: InputVector): RecordView[] {
   return records
     .map((r, i): RecordView => {
       const { approval, update, cases } = r.snapshot;
       const supported = cases.filter((c) => c.state.startsWith('carried-forward')).length;
-      const open = r.answers.affectsType === 'yes' && r.answers.authorityStatus === 'not-notified';
       return {
         id: r.id,
         revision: r.revision,
         ...status(r, i === records.length - 1, now),
-        summary: `${supported} of ${cases.length} modeled cases supported`,
+        summary: `${supported} of ${cases.length} cases keep their evidence`,
         digest: r.digest,
-        digestVerified: digestOf(r.snapshot) === r.digest,
-        attention: open
-          ? 'The reviewer found an effect on the approved type and recorded no notification (R156 8.1).'
-          : null,
+        digestVerified: digestOf(sealed(r)) === r.digest,
+        attention: attention(r),
         scope: {
           approval: `${approval.regulation}, ${approval.series} series, Supplement ${approval.supplement} (${approval.sourceRef})`,
           rxswin: approval.rxswin,
+          rxswinAfter: r.answers.rxswinAfter,
+          changesFunctions: r.answers.changesFunctions === 'yes',
+          changesApprovalParameter: r.answers.changesApprovalParameter === 'yes',
+          changesInformationPackage: r.answers.changesInformationPackage === 'yes',
           changes: update.changes.map((c) => `${c.key}: ${c.from ?? '—'} to ${c.to ?? '—'}`),
           otherSystems: r.answers.otherSystems,
         },

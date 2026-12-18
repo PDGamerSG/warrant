@@ -2,8 +2,9 @@
 
 import { MODELED_CASES } from '../engine/regulation';
 import { AUTHORITY_STATUSES, type AssessmentAnswers } from '../records/types';
-import { SAMPLE_UPDATES } from '../sample/aeb-sample';
-import { parsePreviewRequest } from './edits';
+import { BASELINE } from '../sample/aeb-sample';
+import type { NewUpdate } from '../updates/create';
+import { isUpdateId, parseEdits, parsePreviewRequest } from './edits';
 
 const isPositiveInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
 
@@ -26,8 +27,7 @@ export type ConfirmRequestResult =
 
 export function parseConfirmRequest(payload: unknown): ConfirmRequestResult {
   const body = (payload ?? {}) as { updateId?: unknown; revision?: unknown; caseIds?: unknown };
-  const update = SAMPLE_UPDATES.find((u) => u.id === body.updateId);
-  if (!update) return { ok: false, error: `Unknown update ${typeof body.updateId === 'string' ? body.updateId : '(none)'}.` };
+  if (!isUpdateId(body.updateId)) return { ok: false, error: 'Unknown update. Reload the page.' };
   if (!isPositiveInt(body.revision)) return { ok: false, error: 'The revision being confirmed is missing. Reload the page.' };
   const raw = Array.isArray(body.caseIds) ? body.caseIds : [];
   const known = new Set(MODELED_CASES.map((c) => c.id));
@@ -37,10 +37,10 @@ export function parseConfirmRequest(payload: unknown): ConfirmRequestResult {
     if (!caseIds.includes(id)) caseIds.push(id);
   }
   if (caseIds.length === 0) return { ok: false, error: 'Select at least one case.' };
-  return { ok: true, updateId: update.id, revision: body.revision, caseIds };
+  return { ok: true, updateId: body.updateId, revision: body.revision, caseIds };
 }
 
-const knownUpdate = (v: unknown) => SAMPLE_UPDATES.find((u) => u.id === v)?.id;
+const knownUpdate = (v: unknown) => (isUpdateId(v) ? v : undefined);
 
 export type ImportRequestResult = { ok: true; updateId: string; text: string } | { ok: false; error: string };
 
@@ -83,8 +83,7 @@ const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slic
 
 export function parseAssessmentRequest(payload: unknown): AssessmentRequestResult {
   const body = (payload ?? {}) as { updateId?: unknown; revision?: unknown; evidence?: unknown; answers?: unknown };
-  const update = SAMPLE_UPDATES.find((u) => u.id === body.updateId);
-  if (!update) return { ok: false, error: `Unknown update ${typeof body.updateId === 'string' ? body.updateId : '(none)'}.` };
+  if (!isUpdateId(body.updateId)) return { ok: false, error: 'Unknown update. Reload the page.' };
   const evidence = body.evidence;
   if (!isPositiveInt(body.revision) || typeof evidence !== 'number' || !Number.isInteger(evidence) || evidence < 0) {
     return { ok: false, error: 'The version being assessed is missing. Reload the page.' };
@@ -93,6 +92,12 @@ export function parseAssessmentRequest(payload: unknown): AssessmentRequestResul
   const a = (body.answers ?? {}) as Record<keyof AssessmentAnswers, unknown>;
   const otherSystems = text(a.otherSystems, 2000);
   if (otherSystems.length < 10) return { ok: false, error: 'Say what else you considered outside the modeled cases.' };
+  const yesNo = (v: unknown): v is 'yes' | 'no' => v === 'yes' || v === 'no';
+  if (!yesNo(a.changesFunctions)) return { ok: false, error: 'Say whether the update adds or alters a function.' };
+  if (!yesNo(a.changesApprovalParameter)) return { ok: false, error: 'Say whether an approval parameter changes.' };
+  if (!yesNo(a.changesInformationPackage)) return { ok: false, error: 'Say whether the information package has to change.' };
+  const rxswinAfter = text(a.rxswinAfter, 128);
+  if (!rxswinAfter) return { ok: false, error: 'Give the RXSWIN of the updated software. Repeat the current one if it stays.' };
   if (a.affectsType !== 'yes' && a.affectsType !== 'no') {
     return { ok: false, error: 'Say whether the change affects the approved type.' };
   }
@@ -107,11 +112,15 @@ export function parseAssessmentRequest(payload: unknown): AssessmentRequestResul
 
   return {
     ok: true,
-    updateId: update.id,
+    updateId: body.updateId,
     revision: body.revision,
     evidence,
     answers: {
       otherSystems,
+      changesFunctions: a.changesFunctions,
+      changesApprovalParameter: a.changesApprovalParameter,
+      changesInformationPackage: a.changesInformationPackage,
+      rxswinAfter,
       affectsType: a.affectsType,
       approvalSought: a.approvalSought,
       rationale,
@@ -119,4 +128,25 @@ export function parseAssessmentRequest(payload: unknown): AssessmentRequestResul
       authorityReference,
     },
   };
+}
+
+export type NewUpdateResult = ({ ok: true } & NewUpdate) | { ok: false; error: string };
+
+const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
+
+export function parseNewUpdateRequest(payload: unknown): NewUpdateResult {
+  const body = (payload ?? {}) as Record<'title' | 'edits' | 'controllerVersion' | 'retryOf', unknown>;
+  const title = text(body.title, 200);
+  if (title.length < 5 || title.length > 120) return { ok: false, error: 'Give the update a title of 5 to 120 characters.' };
+  const parsed = parseEdits(body.edits);
+  if (!parsed.ok) return parsed;
+  const version = text(body.controllerVersion, 20);
+  if (version && !VERSION.test(version)) return { ok: false, error: 'Write the controller version like 4.2.0.' };
+
+  const edits = Object.fromEntries(Object.entries(parsed.edits).filter(([k, v]) => BASELINE.parameters[k] !== v));
+  const controllerVersion = version && version !== BASELINE.components['aeb-ctrl'] ? version : null;
+  if (Object.keys(edits).length === 0 && !controllerVersion) {
+    return { ok: false, error: 'Change at least one value from the approved software.' };
+  }
+  return { ok: true, title, edits, controllerVersion, retryOf: isUpdateId(body.retryOf) ? body.retryOf : null };
 }

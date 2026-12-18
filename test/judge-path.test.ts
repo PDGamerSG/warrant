@@ -40,7 +40,7 @@ describe('the judge path', () => {
     expect((await review('U-101')).result.counts['carried-forward']).toBe(10);
 
     // 3. Move the value
-    const map = toMapView(first.input, editableParameters('U-102')[0]!);
+    const map = toMapView(first.input, editableParameters(first.input.revision.fromBuild, first.input.revision.toBuild)[0]!);
     expect(segmentFor(map, 0.9)).toMatchObject({ supported: 0, runsNeeded: 20 });
     expect(map.fewestText).toContain('exactly 1.1 s');
 
@@ -55,6 +55,10 @@ describe('the judge path', () => {
 
     const answers = {
       otherSystems: 'Lane keeping reviewed separately.',
+      changesFunctions: 'no' as const,
+      changesApprovalParameter: 'no' as const,
+      changesInformationPackage: 'no' as const,
+      rxswinAfter: 'R152-SAMPLE-0001',
       affectsType: 'yes' as const,
       approvalSought: 'yes' as const,
       rationale: 'The brake threshold is an approval-relevant value.',

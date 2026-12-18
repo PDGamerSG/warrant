@@ -30,16 +30,16 @@ export const APPROVAL: Approval = {
 };
 
 export const PARAMETERS: ParameterDef[] = [
-  { key: 'aeb.ttc_brake_s', unit: 's', influences: ['aeb'] },
-  { key: 'aeb.warn_lead_s', unit: 's', influences: ['aeb'] },
-  { key: 'aeb.max_speed_kph', unit: 'km/h', influences: ['aeb'], boundsActivation: true },
-  { key: 'ivi.theme', unit: '', influences: ['infotainment'] },
-  { key: 'misc.untagged', unit: '', influences: null },
+  { key: 'aeb.ttc_brake_s', label: 'aeb.ttc_brake_s', unit: 's', influences: ['aeb'] },
+  { key: 'aeb.warn_lead_s', label: 'aeb.warn_lead_s', unit: 's', influences: ['aeb'] },
+  { key: 'aeb.max_speed_kph', label: 'aeb.max_speed_kph', unit: 'km/h', influences: ['aeb'], boundsActivation: true },
+  { key: 'ivi.theme', label: 'ivi.theme', unit: '', influences: ['infotainment'] },
+  { key: 'misc.untagged', label: 'misc.untagged', unit: '', influences: null },
 ];
 
 export const COMPONENTS: ComponentDef[] = [
-  { key: 'aeb-ctrl', influences: ['aeb'] },
-  { key: 'ivi-app', influences: ['infotainment'] },
+  { key: 'aeb-ctrl', label: 'aeb-ctrl', influences: ['aeb'] },
+  { key: 'ivi-app', label: 'ivi-app', influences: ['infotainment'] },
 ];
 
 export const BASE_PARAMS: Record<string, ParamValue> = {

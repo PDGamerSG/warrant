@@ -1,7 +1,7 @@
-import { SAMPLE_UPDATES } from '../sample/aeb-sample';
+import { isUpdateId } from './edits';
 
 /** The update named in the page address (`?update=U-101`), or the AEB update. */
 export function updateFromLocation(location: string | undefined): string {
   const named = /[?&]update=([^&#]+)/.exec(location ?? '')?.[1];
-  return SAMPLE_UPDATES.find((u) => u.id === named)?.id ?? 'U-102';
+  return isUpdateId(named) ? named : 'U-102';
 }

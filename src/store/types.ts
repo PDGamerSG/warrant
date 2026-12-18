@@ -19,6 +19,8 @@ export interface OperationRecord {
 
 export interface StoredUpdate {
   id: string;
+  /** What the update is for, in a few words. */
+  summary: string;
   issueId: string;
   issueKey: string;
   /** Highest saved revision. */
@@ -114,6 +116,9 @@ export interface Store {
    * when the record id is taken.
    */
   insertRecord(record: AssessmentRecord): Promise<boolean>;
+
+  /** Removes every update, revision, task, run, resolution and assessment. Counters and the audit log stay. */
+  clear(): Promise<void>;
 
   audit(entry: AuditEntry, nowMs: number): Promise<void>;
 }

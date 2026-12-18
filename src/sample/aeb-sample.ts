@@ -32,18 +32,19 @@ export const SAMPLE_APPROVAL: Approval = {
 };
 
 export const SAMPLE_PARAMETERS: ParameterDef[] = [
-  { key: 'aeb.ttc_brake_s', unit: 's', influences: ['aeb'] },
-  { key: 'aeb.warn_lead_s', unit: 's', influences: ['aeb'] },
-  { key: 'aeb.max_speed_kph', unit: 'km/h', influences: ['aeb'], boundsActivation: true },
-  { key: 'ivi.theme', unit: '', influences: ['infotainment'] },
+  { key: 'aeb.ttc_brake_s', label: 'Brake threshold', unit: 's', influences: ['aeb'] },
+  { key: 'aeb.warn_lead_s', label: 'Warning lead time', unit: 's', influences: ['aeb'] },
+  { key: 'aeb.max_speed_kph', label: 'Highest active speed', unit: 'km/h', influences: ['aeb'], boundsActivation: true },
+  { key: 'ivi.theme', label: 'Display theme', unit: '', influences: ['infotainment'] },
 ];
 
 export const SAMPLE_COMPONENTS: ComponentDef[] = [
-  { key: 'aeb-ctrl', influences: ['aeb'] },
-  { key: 'ivi-app', influences: ['infotainment'] },
+  { key: 'aeb-ctrl', label: 'Braking controller', influences: ['aeb'] },
+  { key: 'ivi-app', label: 'Media app', influences: ['infotainment'] },
 ];
 
-const B0: Build = {
+/** The approved software. Every update starts from it. */
+export const BASELINE: Build = {
   id: 'sample-b0',
   seq: 1,
   lineage: 'aeb-main',
@@ -53,9 +54,9 @@ const B0: Build = {
 };
 
 /** Calibration study build: brake threshold 1.1 s, otherwise identical to the baseline. */
-const B_STUDY: Build = applyChange(B0, { parameters: { 'aeb.ttc_brake_s': 1.1 }, components: {} }, 'sample-b-cal-110', 2);
+const B_STUDY: Build = applyChange(BASELINE, { parameters: { 'aeb.ttc_brake_s': 1.1 }, components: {} }, 'sample-b-cal-110', 2);
 
-export const SAMPLE_BUILDS: Build[] = [B0, B_STUDY];
+export const SAMPLE_BUILDS: Build[] = [BASELINE, B_STUDY];
 
 const ALL: CheckId[] = ['impact-speed', 'warning-timing', 'warning-modes', 'braking-demand', 'activation'];
 const caseById = (id: string): TestCase => {
@@ -105,7 +106,7 @@ const impact = (c: TestCase) => (c.scenario === 'stationary-car' && c.subjectSpe
 
 export const SAMPLE_RUNS: TestRun[] = [
   // Approval baseline: an accepted pair for every case.
-  ...MODELED_CASES.flatMap((c) => [sampleRun(c.id, B0, offset(c), impact(c)), sampleRun(c.id, B0, offset(c) / 2, impact(c))]),
+  ...MODELED_CASES.flatMap((c) => [sampleRun(c.id, BASELINE, offset(c), impact(c)), sampleRun(c.id, BASELINE, offset(c) / 2, impact(c))]),
   // Calibration study at 1.1 s: a full pair for stationary 60 km/h at maximum mass,
   // and a single run for stationary 60 km/h in running order.
   sampleRun('stat-mm-60', B_STUDY, -0.5, 7, '2026-09-02'),
@@ -114,7 +115,7 @@ export const SAMPLE_RUNS: TestRun[] = [
 ];
 
 /** Raise this when the bundled assumptions change; saved assessments then show as out of date. */
-export const SAMPLE_ASSUMPTIONS_VERSION = 'sample-1';
+export const SAMPLE_ASSUMPTIONS_VERSION = 'sample-2';
 
 export const SAMPLE_ASSUMPTIONS: Assumption[] = [
   {
@@ -129,6 +130,18 @@ export const SAMPLE_ASSUMPTIONS: Assumption[] = [
     basis: 'Calibration sensitivity study CS-14 (sample): stationary-target results unchanged across 1.0–1.2 s.',
     reviewer: 'Validation lead (sample)',
     approvedAt: '2026-08-20',
+  },
+  {
+    id: 'EQ-2',
+    parameter: 'aeb.warn_lead_s',
+    lo: 1.8,
+    hi: 2.4,
+    caseIds: MODELED_CASES.map((c) => c.id),
+    baseline: { 'aeb.ttc_brake_s': 1.2, 'aeb.max_speed_kph': 60 },
+    baselineComponents: { 'aeb-ctrl': '4.1.0' },
+    basis: 'Warning timing study CS-17 (sample): the warning still came at least 0.8 s before braking, which did not move, across 1.8–2.4 s.',
+    reviewer: 'Validation lead (sample)',
+    approvedAt: '2026-09-11',
   },
 ];
 
@@ -146,13 +159,13 @@ export const SAMPLE_UPDATES: SampleUpdate[] = [
   {
     id: 'U-101',
     summary: 'Infotainment theme and media app update',
-    fromBuildId: B0.id,
+    fromBuildId: BASELINE.id,
     change: { parameters: { 'ivi.theme': 'light' }, components: { 'ivi-app': '9.1.0' } },
   },
   {
     id: 'U-102',
     summary: 'AEB brake threshold change',
-    fromBuildId: B0.id,
+    fromBuildId: BASELINE.id,
     change: { parameters: { 'aeb.ttc_brake_s': 1.1 }, components: {} },
     // Revision 1 proposed 1.15 s; the calibration study moved it to 1.1 s.
     history: [{ parameters: { 'aeb.ttc_brake_s': 1.15 }, components: {} }],
@@ -228,17 +241,14 @@ export interface RevisionBuild {
   components: Record<string, string>;
 }
 
-/** Engine input for a stored revision of a sample update, optionally with draft edits on top. */
+/** Engine input for a stored revision of an update, optionally with draft edits on top. */
 export function revisionInput(
   updateId: string,
   stored: RevisionBuild,
   draftEdits: Record<string, ParamValue> = {},
   storedEvidence: StoredEvidence = NO_STORED_EVIDENCE,
 ): EvaluateInput {
-  const update = SAMPLE_UPDATES.find((u) => u.id === updateId);
-  if (!update) throw new Error(`Unknown sample update ${updateId}`);
-  const from = SAMPLE_BUILDS.find((b) => b.id === update.fromBuildId);
-  if (!from) throw new Error(`Unknown build ${update.fromBuildId}`);
+  const from = BASELINE;
   const isDraft = Object.keys(draftEdits).length > 0;
   const to: Build = {
     id: isDraft ? `${stored.buildId}-draft` : stored.buildId,

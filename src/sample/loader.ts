@@ -5,7 +5,8 @@ import { applyChange } from '../engine/revision';
 import { createIssueOnce, type CreateOnceDeps } from '../jira/create-once';
 import { updateIssueBody } from '../jira/issues';
 import type { IssuePlan } from '../jira/preflight';
-import { SAMPLE_APPROVAL, SAMPLE_BUILDS, SAMPLE_PARAMETERS, SAMPLE_UPDATES } from './aeb-sample';
+import { changeLines } from '../updates/describe';
+import { SAMPLE_APPROVAL, SAMPLE_BUILDS, SAMPLE_UPDATES } from './aeb-sample';
 
 export interface LoaderDeps extends CreateOnceDeps {
   actor: string;
@@ -14,20 +15,6 @@ export interface LoaderDeps extends CreateOnceDeps {
 export type LoadOutcome =
   | { updateId: string; state: 'loaded' | 'already-loaded'; issueKey: string }
   | { updateId: string; state: 'pending-resolution' };
-
-function changeLines(updateId: string): string[] {
-  const update = SAMPLE_UPDATES.find((u) => u.id === updateId);
-  const from = SAMPLE_BUILDS.find((b) => b.id === update?.fromBuildId);
-  if (!update || !from) return [];
-  const unit = (key: string) => SAMPLE_PARAMETERS.find((p) => p.key === key)?.unit ?? '';
-  const withUnit = (v: unknown, u: string) => (u ? `${String(v)} ${u}` : String(v));
-  return [
-    ...Object.entries(update.change.parameters).map(
-      ([k, v]) => `${k} ${withUnit(from.parameters[k], unit(k))} to ${withUnit(v, unit(k))}`,
-    ),
-    ...Object.entries(update.change.components).map(([k, v]) => `${k} ${from.components[k] ?? 'new'} to ${v}`),
-  ];
-}
 
 export async function loadSample(deps: LoaderDeps, plan: IssuePlan): Promise<LoadOutcome[]> {
   const outcomes: LoadOutcome[] = [];
@@ -46,7 +33,7 @@ export async function loadSample(deps: LoaderDeps, plan: IssuePlan): Promise<Loa
           updateId: update.id,
           summary: update.summary,
           approvalName: SAMPLE_APPROVAL.name,
-          changes: changeLines(update.id),
+          changes: changeLines(update.change),
         }),
     });
     if (created.state === 'pending-resolution') {
@@ -74,7 +61,7 @@ export async function loadSample(deps: LoaderDeps, plan: IssuePlan): Promise<Loa
       });
     }
     await deps.store.insertUpdate(
-      { id: update.id, issueId: created.issue.id, issueKey: created.issue.key, currentRevision: changes.length },
+      { id: update.id, summary: update.summary, issueId: created.issue.id, issueKey: created.issue.key, currentRevision: changes.length },
       deps.nowMs(),
     );
     await deps.store.audit(

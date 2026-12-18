@@ -1,7 +1,8 @@
-// JiraPort on Forge. Every call runs as the signed-in user, so Jira applies
-// that user's permissions to each read and write.
+// JiraPort on Forge. Calls run as the signed-in user, so Jira applies that user's
+// permissions to each read and write. The one exception is existing(), which asks as
+// the app whether an issue is still there, to tell "deleted" from "no access".
 
-import api, { route } from '@forge/api';
+import api, { NeedsAuthenticationError, route } from '@forge/api';
 import { adf } from './issues';
 import {
   JiraError,
@@ -31,15 +32,17 @@ function describeError(status: number, text: string): string {
   return `Jira ${status}: ${text.slice(0, 200) || 'no details'}`;
 }
 
-async function call<T>(method: 'GET' | 'POST', path: Route, body?: unknown): Promise<T> {
+async function call<T>(method: 'GET' | 'POST', path: Route, body?: unknown, as: 'user' | 'app' = 'user'): Promise<T> {
   let response;
   try {
-    response = await api.asUser().requestJira(path, {
+    response = await (as === 'user' ? api.asUser() : api.asApp()).requestJira(path, {
       method,
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   } catch (error) {
+    // Forge turns this one into its "allow access" prompt, but only if it stays uncaught.
+    if (error instanceof NeedsAuthenticationError) throw error;
     throw new JiraError(`Jira did not answer: ${error instanceof Error ? error.message : String(error)}`, null, true);
   }
   if (!response.ok) {
@@ -81,9 +84,9 @@ export class ForgeJira implements JiraPort {
     return { id: created.id, key: created.key };
   }
 
-  async findByOperation(projectId: string, operationId: string): Promise<IssueRef[]> {
-    if (!SAFE_ID.test(projectId) || !SAFE_ID.test(operationId)) throw new Error('Invalid project or operation ID.');
-    const jql = `project = ${projectId} AND issue.property['${OPERATION_PROPERTY}'].operationId = "${operationId}"`;
+  async findByOperation(operationId: string): Promise<IssueRef[]> {
+    if (!SAFE_ID.test(operationId)) throw new Error('Invalid operation ID.');
+    const jql = `issue.property['${OPERATION_PROPERTY}'].operationId = "${operationId}"`;
     const page = await call<{ issues?: Array<{ id: string; key: string }> }>('POST', route`/rest/api/3/search/jql`, {
       jql,
       fields: ['summary'],
@@ -101,10 +104,10 @@ export class ForgeJira implements JiraPort {
     // The bulk endpoint takes at most 100 issues and leaves out those the user cannot see.
     for (let i = 0; i < ids.length; i += 100) {
       const page = await call<{
-        issues?: Array<{ id: string; key: string; fields?: { summary?: string; status?: { name?: string } } }>;
+        issues?: Array<{ id: string; key: string; fields?: { summary?: string; status?: { name?: string }; project?: { id?: string } } }>;
       }>('POST', route`/rest/api/3/issue/bulkfetch`, {
         issueIdsOrKeys: ids.slice(i, i + 100),
-        fields: ['summary', 'status'],
+        fields: ['summary', 'status', 'project'],
       });
       for (const issue of page.issues ?? []) {
         found.set(issue.id, {
@@ -112,10 +115,22 @@ export class ForgeJira implements JiraPort {
           key: issue.key,
           summary: issue.fields?.summary ?? '',
           status: issue.fields?.status?.name ?? '',
+          projectId: issue.fields?.project?.id ?? '',
         });
       }
     }
     return found;
+  }
+
+  async existing(ids: string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const page = await call<{ issues?: Array<{ id: string }> }>(
+      'POST',
+      route`/rest/api/3/issue/bulkfetch`,
+      { issueIdsOrKeys: ids.slice(0, 100), fields: ['id'] },
+      'app',
+    );
+    return new Set((page.issues ?? []).map((i) => i.id));
   }
 
   async canEdit(issueId: string): Promise<boolean> {

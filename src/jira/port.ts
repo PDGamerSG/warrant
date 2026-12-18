@@ -10,6 +10,7 @@ export interface IssueRef {
 export interface IssueView extends IssueRef {
   summary: string;
   status: string;
+  projectId: string;
 }
 
 export interface ProjectInfo {
@@ -57,11 +58,13 @@ export interface JiraPort {
   listIssueTypes(projectId: string): Promise<IssueTypeInfo[]>;
   listCreateFields(projectId: string, issueTypeId: string): Promise<CreateField[]>;
   createIssue(body: CreateIssueBody): Promise<IssueRef>;
-  /** Issues in the project whose creation marker names this operation. */
-  findByOperation(projectId: string, operationId: string): Promise<IssueRef[]>;
+  /** Issues whose creation marker names this operation, in any space: a retry may come from another one. */
+  findByOperation(operationId: string): Promise<IssueRef[]>;
   addComment(issueId: string, text: string): Promise<void>;
   /** The issues among these ids that the signed-in user can open. Others are left out. */
   readIssues(ids: string[]): Promise<Map<string, IssueView>>;
+  /** Which of these issues still exist, whoever may see them. Reveals nothing else about them. */
+  existing(ids: string[]): Promise<Set<string>>;
   /** Whether the signed-in user may edit the issue. */
   canEdit(issueId: string): Promise<boolean>;
 }

@@ -51,6 +51,8 @@ export type ParamValue = number | string;
 
 export interface ParameterDef {
   key: string;
+  /** Plain name, such as "Brake threshold". */
+  label: string;
   unit: string;
   /** Functions this parameter influences. Null means undeclared: it influences every function. */
   influences: string[] | null;
@@ -60,6 +62,8 @@ export interface ParameterDef {
 
 export interface ComponentDef {
   key: string;
+  /** Plain name, such as "Braking controller". */
+  label: string;
   /** Null means undeclared: it influences every function. */
   influences: string[] | null;
 }

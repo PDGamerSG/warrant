@@ -138,6 +138,10 @@ export class MemoryStore implements Store {
     return true;
   }
 
+  async clear(): Promise<void> {
+    for (const m of [this.operations, this.updates, this.revisions, this.tasks, this.runs, this.resolutions, this.records]) m.clear();
+  }
+
   async audit(entry: AuditEntry): Promise<void> {
     this.auditLog.push(entry);
   }

@@ -1,54 +1,64 @@
-// Validates what-if requests from the UI before they reach the engine.
+// The values a reviewer can try, and the checks on what the page sends.
 
-import { SAMPLE_UPDATES } from '../sample/aeb-sample';
+import type { Build } from '../engine/types';
+import { SAMPLE_PARAMETERS } from '../sample/aeb-sample';
 
-const NUMERIC_BOUNDS: Record<string, { lo: number; hi: number; step: number; unit: string }> = {
-  'aeb.ttc_brake_s': { lo: 0.6, hi: 1.8, step: 0.05, unit: 's' },
-  'aeb.warn_lead_s': { lo: 0.5, hi: 5, step: 0.1, unit: 's' },
-  'aeb.max_speed_kph': { lo: 10, hi: 200, step: 1, unit: 'km/h' },
-};
-
-export type PreviewRequest =
-  | { ok: true; updateId: string; edits: Record<string, number> }
-  | { ok: false; error: string };
-
-export function parsePreviewRequest(payload: unknown): PreviewRequest {
-  const body = (payload ?? {}) as { updateId?: unknown; edits?: unknown };
-  const updateId = typeof body.updateId === 'string' ? body.updateId : '';
-  const update = SAMPLE_UPDATES.find((u) => u.id === updateId);
-  if (!update) return { ok: false, error: `Unknown update ${updateId || '(none)'}.` };
-
-  const edits: Record<string, number> = {};
-  const raw = body.edits && typeof body.edits === 'object' ? (body.edits as Record<string, unknown>) : {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (!(key in update.change.parameters)) return { ok: false, error: `${key} cannot be edited on ${update.id}.` };
-    const bounds = NUMERIC_BOUNDS[key];
-    if (!bounds) return { ok: false, error: `${key} cannot be edited on ${update.id}.` };
-    const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
-    if (!Number.isFinite(n) || n < bounds.lo || n > bounds.hi) {
-      return { ok: false, error: `${key} must be a number between ${bounds.lo} and ${bounds.hi} ${bounds.unit}.` };
-    }
-    edits[key] = n;
-  }
-  return { ok: true, updateId: update.id, edits };
-}
-
-export interface EditableParameter {
-  key: string;
-  unit: string;
+interface Tryable {
   lo: number;
   hi: number;
   /** Slider step. */
   step: number;
+  meaning: string;
+}
+
+const TRYABLE: Record<string, Tryable> = {
+  'aeb.ttc_brake_s': { lo: 0.6, hi: 1.8, step: 0.05, meaning: 'seconds before impact at which emergency braking starts' },
+  'aeb.warn_lead_s': { lo: 1, hi: 3, step: 0.1, meaning: 'seconds before impact at which the driver is warned' },
+  'aeb.max_speed_kph': { lo: 40, hi: 130, step: 5, meaning: 'speed up to which emergency braking is active' },
+};
+
+const UPDATE_ID = /^U-\d{3,5}$/;
+export const isUpdateId = (v: unknown): v is string => typeof v === 'string' && UPDATE_ID.test(v);
+
+export type EditsResult = { ok: true; edits: Record<string, number> } | { ok: false; error: string };
+
+/** Numbers for known parameters, inside their bounds. */
+export function parseEdits(raw: unknown): EditsResult {
+  const edits: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+    const bounds = TRYABLE[key];
+    const def = SAMPLE_PARAMETERS.find((p) => p.key === key);
+    if (!bounds || !def) return { ok: false, error: `${key} cannot be edited.` };
+    const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+    if (!Number.isFinite(n) || n < bounds.lo || n > bounds.hi) {
+      return { ok: false, error: `${def.label} must be a number between ${bounds.lo} and ${bounds.hi} ${def.unit}.` };
+    }
+    edits[key] = n;
+  }
+  return { ok: true, edits };
+}
+
+export type PreviewRequest = { ok: true; updateId: string; edits: Record<string, number> } | { ok: false; error: string };
+
+export function parsePreviewRequest(payload: unknown): PreviewRequest {
+  const body = (payload ?? {}) as { updateId?: unknown; edits?: unknown };
+  if (!isUpdateId(body.updateId)) return { ok: false, error: 'Unknown update. Reload the page.' };
+  const parsed = parseEdits(body.edits);
+  return parsed.ok ? { ok: true, updateId: body.updateId, edits: parsed.edits } : parsed;
+}
+
+export interface EditableParameter extends Tryable {
+  key: string;
+  label: string;
+  unit: string;
   proposed: number;
 }
 
-/** Parameters the what-if editor offers for an update: the numeric ones it changes. */
-export function editableParameters(updateId: string): EditableParameter[] {
-  const update = SAMPLE_UPDATES.find((u) => u.id === updateId);
-  if (!update) return [];
-  return Object.entries(update.change.parameters).flatMap(([key, value]) => {
-    const bounds = NUMERIC_BOUNDS[key];
-    return bounds && typeof value === 'number' ? [{ key, ...bounds, proposed: value }] : [];
-  });
+/** Every AEB number a reviewer can try on an update, the ones it changes first. */
+export function editableParameters(from: Build, to: Build): EditableParameter[] {
+  return SAMPLE_PARAMETERS.flatMap((p) => {
+    const bounds = TRYABLE[p.key];
+    const proposed = to.parameters[p.key];
+    return bounds && typeof proposed === 'number' ? [{ key: p.key, label: p.label, unit: p.unit, ...bounds, proposed }] : [];
+  }).sort((a, b) => Number(to.parameters[b.key] !== from.parameters[b.key]) - Number(to.parameters[a.key] !== from.parameters[a.key]));
 }

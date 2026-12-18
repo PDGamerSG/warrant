@@ -28,7 +28,7 @@ describe('save request', () => {
   it('applies the same value checks as the preview', () => {
     expect(parseSaveRequest({ updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 9 } })).toMatchObject({
       ok: false,
-      error: 'aeb.ttc_brake_s must be a number between 0.6 and 1.8 s.',
+      error: 'Brake threshold must be a number between 0.6 and 1.8 s.',
     });
   });
 });
@@ -55,7 +55,7 @@ describe('confirm request', () => {
   });
 
   it('rejects an unknown update', () => {
-    expect(parseConfirmRequest({ updateId: 'U-999', revision: 2, caseIds: ['mov-mm-30'] })).toMatchObject({ ok: false });
+    expect(parseConfirmRequest({ updateId: 'update 9', revision: 2, caseIds: ['mov-mm-30'] })).toMatchObject({ ok: false });
   });
 });
 
@@ -106,13 +106,17 @@ describe('requests that change evidence', () => {
   it('name the update being reviewed, so the server can check who may change it', () => {
     const error = 'The update being reviewed is missing. Reload the page.';
     expect(parseImportRequest({ text: 'case,build' })).toEqual({ ok: false, error });
-    expect(parseResolveRequest({ updateId: 'U-999', runId: 'run-LAB-1', kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted.' })).toEqual({ ok: false, error });
+    expect(parseResolveRequest({ updateId: 'update 9', runId: 'run-LAB-1', kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted.' })).toEqual({ ok: false, error });
   });
 });
 
 describe('assessment requests', () => {
   const answers = {
     otherSystems: 'Infotainment assessed separately.',
+    changesFunctions: 'no',
+    changesApprovalParameter: 'no',
+    changesInformationPackage: 'no',
+    rxswinAfter: 'R152-SAMPLE-0001',
     affectsType: 'no',
     approvalSought: 'no',
     rationale: 'No approval-relevant value changed.',

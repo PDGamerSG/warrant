@@ -42,7 +42,7 @@ export async function createIssueOnce(deps: CreateOnceDeps, request: CreateOnceR
   }
 
   if (!fresh && record.state !== 'failed') {
-    const found = await jira.findByOperation(request.projectId, operationId);
+    const found = await jira.findByOperation(operationId);
     const issue = found.sort((a, b) => Number(a.id) - Number(b.id))[0];
     if (issue) {
       await store.updateOperation(operationId, { state: 'created', issueId: issue.id, issueKey: issue.key }, deps.nowMs());

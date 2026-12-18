@@ -7,6 +7,7 @@ export const AUTHORITY_LABEL: Record<AuthorityStatus, string> = {
   'not-notified': 'Not notified',
   'notified-pending': 'Notified, answer pending',
   'conformity-accepted': 'Continuing conformity accepted',
+  'further-tests-required': 'Further tests required',
   'extension-granted': 'Extension granted',
   refused: 'Refused',
 };
@@ -19,9 +20,9 @@ export interface RecordView {
   summary: string;
   digest: string;
   digestVerified: boolean;
-  /** Something the saved answers leave open under R156, or null. */
-  attention: string | null;
-  scope: { approval: string; rxswin: string; changes: string[]; otherSystems: string };
+  /** What the saved answers leave open, or where they contradict each other. */
+  attention: string[];
+  scope: { approval: string; rxswin: string; rxswinAfter: string; changes: string[]; otherSystems: string; changesFunctions: boolean; changesApprovalParameter: boolean; changesInformationPackage: boolean };
   notification: { affectsType: boolean; approvalSought: boolean; rationale: string };
   authority: { label: string; reference: string };
   reviewer: string;

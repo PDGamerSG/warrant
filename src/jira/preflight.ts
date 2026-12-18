@@ -3,8 +3,8 @@
 
 import type { JiraPort } from './port';
 
-/** Fields Warrant sets on every issue it creates. */
-const FILLED = new Set(['project', 'issuetype', 'summary', 'description', 'labels']);
+/** Fields Warrant sets on every issue it creates, and the reporter, which Jira sets to the signed-in user. */
+const FILLED = new Set(['project', 'issuetype', 'summary', 'description', 'labels', 'reporter']);
 
 export interface IssuePlan {
   projectId: string;

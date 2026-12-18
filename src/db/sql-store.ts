@@ -40,6 +40,11 @@ const parseDateTime = (value: unknown): number => {
   return Date.parse(s.includes('T') ? s : `${s.replace(' ', 'T')}Z`);
 };
 
+type ScopeAnswers = Pick<
+  AssessmentAnswers,
+  'otherSystems' | 'changesFunctions' | 'changesApprovalParameter' | 'changesInformationPackage' | 'rxswinAfter'
+>;
+
 /** The n in `U-102-A<n>`. */
 const recordNumber = (id: string): number => Number(id.slice(id.lastIndexOf('A') + 1));
 
@@ -112,13 +117,14 @@ export class SqlStore implements Store {
   private toUpdate(row: Row): StoredUpdate {
     return {
       id: str(row.id),
+      summary: str(row.summary),
       issueId: str(row.issue_id),
       issueKey: str(row.issue_key),
       currentRevision: Number(row.current_revision ?? 0),
     };
   }
 
-  private static readonly UPDATE_SELECT = `SELECT u.id, u.issue_id, u.issue_key,
+  private static readonly UPDATE_SELECT = `SELECT u.id, u.summary, u.issue_id, u.issue_key,
       COALESCE((SELECT MAX(r.revision) FROM update_revision r WHERE r.update_id = u.id), 0) AS current_revision
     FROM software_update u`;
 
@@ -135,10 +141,11 @@ export class SqlStore implements Store {
 
   async insertUpdate(update: StoredUpdate, nowMs: number): Promise<void> {
     await affected(
-      `INSERT IGNORE INTO software_update (id, approval_id, issue_id, issue_key, current_revision, created_by_app, created_at)
-       VALUES (?, ?, ?, ?, ?, TRUE, ?)`,
+      `INSERT IGNORE INTO software_update (id, approval_id, summary, issue_id, issue_key, current_revision, created_by_app, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, TRUE, ?)`,
       update.id,
       this.options.approvalId,
+      update.summary,
       update.issueId,
       update.issueKey,
       update.currentRevision,
@@ -324,8 +331,8 @@ export class SqlStore implements Store {
   async listRecords(updateId: string): Promise<AssessmentRecord[]> {
     return (await rows('SELECT * FROM assessment_record WHERE update_id = ? ORDER BY saved_at, id', updateId))
       .map((r): AssessmentRecord => {
-        const scope = json<{ otherSystems: string }>(r.scope);
-        const notification = json<Omit<AssessmentAnswers, 'otherSystems' | 'authorityStatus'>>(r.notification);
+        const scope = json<ScopeAnswers>(r.scope);
+        const notification = json<Omit<AssessmentAnswers, keyof ScopeAnswers | 'authorityStatus'>>(r.notification);
         return {
           id: str(r.id),
           updateId: str(r.update_id),
@@ -343,7 +350,16 @@ export class SqlStore implements Store {
   }
 
   async insertRecord(record: AssessmentRecord): Promise<boolean> {
-    const { otherSystems, authorityStatus, ...notification } = record.answers;
+    const {
+      otherSystems,
+      changesFunctions,
+      changesApprovalParameter,
+      changesInformationPackage,
+      rxswinAfter,
+      authorityStatus,
+      ...notification
+    } = record.answers;
+    const scope: ScopeAnswers = { otherSystems, changesFunctions, changesApprovalParameter, changesInformationPackage, rxswinAfter };
     const inserted = await affected(
       `INSERT IGNORE INTO assessment_record (id, update_id, revision, input_vector, digest, scope, evidence, notification,
          authority_status, reviewer, saved_at, supersedes_id)
@@ -355,7 +371,7 @@ export class SqlStore implements Store {
       record.revision,
       JSON.stringify(record.vector),
       record.digest,
-      JSON.stringify({ otherSystems }),
+      JSON.stringify(scope),
       JSON.stringify(record.snapshot),
       JSON.stringify(notification),
       authorityStatus,
@@ -368,6 +384,22 @@ export class SqlStore implements Store {
       record.vector.evidence,
     );
     return inserted === 1;
+  }
+
+  async clear(): Promise<void> {
+    // Updates go last: until then the page still shows them, and starting over can be repeated.
+    for (const query of [
+      'DELETE FROM assessment_record',
+      'DELETE FROM resolution',
+      'DELETE FROM test_run',
+      'DELETE FROM task_operation',
+      'DELETE FROM update_revision',
+      'DELETE FROM sw_build',
+      'DELETE FROM issue_operation',
+      'DELETE FROM software_update',
+    ]) {
+      await affected(query);
+    }
   }
 
   async audit(entry: AuditEntry, nowMs: number): Promise<void> {

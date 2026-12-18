@@ -127,7 +127,7 @@ describe('preview a change', () => {
     expect(answer).toMatchObject({
       update: 'U-102',
       comparedWithRevision: 2,
-      parameter: 'aeb.ttc_brake_s',
+      parameter: 'Brake threshold (aeb.ttc_brake_s)',
       savedValue: '1.1 s',
       previewValue: '0.9 s',
       newRunsNeeded: { saved: 9, preview: 20 },
@@ -138,14 +138,14 @@ describe('preview a change', () => {
     expect((await f.store.getUpdate('U-102'))!.currentRevision).toBe(2);
   });
 
-  it('rejects a value outside the bounds, text, and an update with nothing to edit', async () => {
+  it('rejects a value outside the bounds, text, and an unknown parameter', async () => {
     const f = await loaded();
     expect(await previewChange(f.deps, { update: 'U-102', value: 9 })).toEqual({
-      error: 'aeb.ttc_brake_s must be a number between 0.6 and 1.8 s.',
+      error: 'Brake threshold must be a number between 0.6 and 1.8 s.',
     });
     expect(await previewChange(f.deps, { update: 'U-102', value: 'soon' })).toMatchObject({ error: expect.any(String) });
-    expect(await previewChange(f.deps, { update: 'U-101', value: 1 })).toEqual({
-      error: 'U-101 changes no numeric AEB value, so there is nothing to preview.',
+    expect(await previewChange(f.deps, { update: 'U-102', parameter: 'tyre pressure', value: 1 })).toEqual({
+      error: 'tyre pressure cannot be previewed. Use brake threshold, warning lead time, highest active speed.',
     });
   });
 });

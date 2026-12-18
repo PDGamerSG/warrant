@@ -1,7 +1,7 @@
 // The manufacturer's assessment of one update revision, as UN R156 asks for it.
 // A saved record never changes; a later assessment supersedes it.
 
-import type { CaseState, NeedsEvidenceReason, ParamValue } from '../engine/types';
+import type { CaseState, HoldReason, NeedsEvidenceReason, ParamValue, Resolution } from '../engine/types';
 
 /** The exact inputs an evaluation was computed from. */
 export interface InputVector {
@@ -21,6 +21,7 @@ export const AUTHORITY_STATUSES = [
   'not-notified',
   'notified-pending',
   'conformity-accepted',
+  'further-tests-required',
   'extension-granted',
   'refused',
 ] as const;
@@ -30,6 +31,14 @@ export type AuthorityStatus = (typeof AUTHORITY_STATUSES)[number];
 export interface AssessmentAnswers {
   /** Scope: what was considered outside the modeled R152 cases. */
   otherSystems: string;
+  /** Whether the update adds, alters or enables a function (R156 7.1.1.9). */
+  changesFunctions: YesNo;
+  /** Whether it changes a parameter used for the approval (R156 7.1.2.5). */
+  changesApprovalParameter: YesNo;
+  /** Whether the information package has to change (R156 7.1.1.9 a). */
+  changesInformationPackage: YesNo;
+  /** The RXSWIN the updated software carries (R156 7.1.1.3). */
+  rxswinAfter: string;
   /** Notification: whether the change affects the approved type's performance or documentation. */
   affectsType: YesNo;
   approvalSought: YesNo;
@@ -42,9 +51,21 @@ export interface AssessmentAnswers {
 export interface SnapshotCase {
   caseId: string;
   state: CaseState;
-  reason: NeedsEvidenceReason | null;
+  reason: NeedsEvidenceReason | HoldReason | null;
+  runsNeeded: number;
   cited: Array<{ id: string; ref: string; buildId: string; date: string }>;
-  assumption: { id: string; parameter: string; lo: number; hi: number } | null;
+  /** Failed runs considered for the case, with how each was resolved. */
+  failures: Array<{
+    id: string;
+    ref: string;
+    resolution: { kind: Resolution['kind']; technicalServiceRef: string; note: string; reviewer: string } | null;
+  }>;
+  assumption: { id: string; parameter: string; lo: number; hi: number; basis: string; reviewer: string; approvedAt: string } | null;
+}
+
+export interface Configuration {
+  parameters: Record<string, ParamValue>;
+  components: Record<string, string>;
 }
 
 /** Everything the evidence answer rests on, frozen when the record is saved. */
@@ -61,12 +82,17 @@ export interface EvidenceSnapshot {
   };
   update: {
     id: string;
+    purpose: string;
     revision: number;
     fromBuildId: string;
     toBuildId: string;
+    /** The whole AEB-relevant configuration, not only what changed (R156 7.1.2.2). */
+    before: Configuration;
+    after: Configuration;
     changes: Array<{ key: string; from: ParamValue | null; to: ParamValue | null }>;
   };
   cases: SnapshotCase[];
+  failedRuns: { performed: number; failed: number } | null;
 }
 
 export interface AssessmentRecord {
@@ -74,7 +100,7 @@ export interface AssessmentRecord {
   updateId: string;
   revision: number;
   vector: InputVector;
-  /** SHA-256 of the canonical JSON of the snapshot. */
+  /** SHA-256 of the canonical JSON of everything else in the record. */
   digest: string;
   snapshot: EvidenceSnapshot;
   answers: AssessmentAnswers;

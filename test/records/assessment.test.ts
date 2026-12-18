@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { recordResolution } from '../../src/evidence/resolve';
 import { importRun } from '../../src/evidence/import';
 import { exampleFailedRow } from '../../src/evidence/run-row';
-import { canonicalJson, digestOf, saveAssessment, type AssessmentAnswers } from '../../src/records/assessment';
+import { saveAssessment, sealed, type AssessmentAnswers } from '../../src/records/assessment';
+import { canonicalJson, digestOf } from '../../src/records/digest';
 import { toRecordViews } from '../../src/records/record-view';
+import type { AssessmentRecord } from '../../src/records/types';
 import { SAMPLE_APPROVAL } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
 import { loadReview } from '../../src/updates/review';
@@ -12,6 +14,10 @@ import { PLAN, fakeDeps } from '../fakes/deps';
 
 const ANSWERS: AssessmentAnswers = {
   otherSystems: 'Infotainment and lane keeping were assessed in SUMS record 88.',
+  changesFunctions: 'no',
+  changesApprovalParameter: 'yes',
+  changesInformationPackage: 'yes',
+  rxswinAfter: 'R152-SAMPLE-0002',
   affectsType: 'yes',
   approvalSought: 'no',
   rationale: 'The brake threshold is an approval-relevant calibration value.',
@@ -69,7 +75,7 @@ describe('saving the manufacturer assessment', () => {
     expect(exact.state).toBe('carried-forward');
     expect(exact.cited.map((c) => c.ref)).toEqual(['SAMPLE-LAB-0021', 'SAMPLE-LAB-0022']);
     expect(record!.snapshot.approval.rxswin).toBe('R152-SAMPLE-0001');
-    expect(record!.digest).toBe(digestOf(record!.snapshot));
+    expect(record!.digest).toBe(digestOf(sealed(record!)));
   });
 
   it('rejects an assessment of a revision that is no longer current', async () => {
@@ -123,7 +129,7 @@ describe('record history shown to the reviewer', () => {
     await saveAssessment(f.deps, await currentRequest(f));
     const review = (await loadReview(f.store, 'U-102'))!;
     const [view] = toRecordViews(await f.store.listRecords('U-102'), review.vector);
-    expect(view).toMatchObject({ id: 'U-102-A1', status: 'current', digestVerified: true, summary: '5 of 10 modeled cases supported' });
+    expect(view).toMatchObject({ id: 'U-102-A1', status: 'current', digestVerified: true, summary: '5 of 10 cases keep their evidence' });
   });
 
   it('says why a record is out of date', async () => {
@@ -156,20 +162,72 @@ describe('record history shown to the reviewer', () => {
     ]);
   });
 
-  it('reports a snapshot that no longer matches its digest', async () => {
+  it.each([
+    ['a case', (r: AssessmentRecord) => (r.snapshot.cases[0]!.state = 'needs-evidence')],
+    ['an answer', (r: AssessmentRecord) => (r.answers.affectsType = 'no')],
+    ['the authority status', (r: AssessmentRecord) => (r.answers.authorityStatus = 'extension-granted')],
+    ['the reviewer', (r: AssessmentRecord) => (r.reviewer = 'someone-else')],
+    ['the time', (r: AssessmentRecord) => (r.savedAt = '2020-01-01T00:00:00.000Z')],
+  ])('notices when %s was changed after saving', async (_name, change) => {
     const f = await loaded();
     await saveAssessment(f.deps, await currentRequest(f));
     const review = (await loadReview(f.store, 'U-102'))!;
     const [record] = await f.store.listRecords('U-102');
-    record!.snapshot.cases[0]!.state = 'needs-evidence';
+    expect(toRecordViews([record!], review.vector)[0]!.digestVerified).toBe(true);
+    change(record!);
     expect(toRecordViews([record!], review.vector)[0]!.digestVerified).toBe(false);
   });
+});
 
-  it('points out an effect on the approved type that was not notified', async () => {
+describe('what a saved assessment shows', () => {
+  it('keeps the whole software configuration before and after, not only the change', async () => {
     const f = await loaded();
     await saveAssessment(f.deps, await currentRequest(f));
-    const review = (await loadReview(f.store, 'U-102'))!;
-    const [view] = toRecordViews(await f.store.listRecords('U-102'), review.vector);
-    expect(view!.attention).toBe('The reviewer found an effect on the approved type and recorded no notification (R156 8.1).');
+    const { update } = (await f.store.listRecords('U-102'))[0]!.snapshot;
+    expect(update.purpose).toBe('AEB brake threshold change');
+    expect(update.before.parameters['aeb.ttc_brake_s']).toBe(1.2);
+    expect(update.after.parameters['aeb.ttc_brake_s']).toBe(1.1);
+    expect(update.after.parameters['aeb.warn_lead_s']).toBe(2);
+    expect(update.before.components).toEqual({ 'aeb-ctrl': '4.1.0', 'ivi-app': '9.0.0' });
+  });
+
+  it('keeps failures, how they were resolved and who stands behind an assumption', async () => {
+    const f = await loaded();
+    const run = await pasteFailure(f);
+    await recordResolution(f.deps, { runId: run.run.id, kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted 0.4 m off line.' });
+    await saveAssessment(f.deps, await currentRequest(f));
+    const { snapshot } = (await f.store.listRecords('U-102'))[0]!;
+    expect(snapshot.cases.find((c) => c.caseId === 'stat-mm-40')!.failures).toEqual([
+      {
+        id: run.run.id,
+        ref: run.run.ref,
+        resolution: { kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted 0.4 m off line.', reviewer: 'reviewer-1' },
+      },
+    ]);
+    expect(snapshot.failedRuns).toEqual({ performed: 24, failed: 1 });
+    expect(snapshot.cases.find((c) => c.caseId === 'stat-mm-20')!.assumption).toMatchObject({ id: 'EQ-1', reviewer: 'Validation lead (sample)', basis: expect.stringContaining('CS-14') });
+  });
+
+  it('points out what the answers leave open or contradict', async () => {
+    const attention = async (patch: Partial<AssessmentAnswers>) => {
+      const f = await loaded();
+      const request = await currentRequest(f);
+      await saveAssessment(f.deps, { ...request, answers: { ...ANSWERS, ...patch } });
+      const review = (await loadReview(f.store, 'U-102'))!;
+      return toRecordViews(await f.store.listRecords('U-102'), review.vector)[0]!.attention;
+    };
+    const runs = '5 cases still need 9 new runs.';
+    expect(await attention({ approvalSought: 'yes', authorityStatus: 'notified-pending' })).toEqual([runs]);
+    expect(await attention({})).toEqual([
+      runs,
+      'The change affects the approved type, but no notification is recorded (R152 7.1).',
+      'An approval parameter changes, but approval was not sought.',
+    ]);
+    expect(await attention({ authorityStatus: 'extension-granted', authorityReference: 'KBA-1' })).toContain(
+      'An extension is recorded, but approval was not sought.',
+    );
+    expect(await attention({ affectsType: 'no', approvalSought: 'yes', authorityStatus: 'notified-pending' })).toContain(
+      'An approval parameter changes, but the approved type is said to be unaffected.',
+    );
   });
 });

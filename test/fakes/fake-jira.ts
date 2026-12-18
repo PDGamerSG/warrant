@@ -45,6 +45,8 @@ export class FakeJira implements JiraPort {
   lagIndex = false;
   /** Issue ids the viewer cannot open. */
   hidden = new Set<string>();
+  /** Issue ids deleted in Jira. */
+  deleted = new Set<string>();
   /** Issue ids the viewer can open but not edit. */
   readOnly = new Set<string>();
 
@@ -84,25 +86,29 @@ export class FakeJira implements JiraPort {
     return { id: issue.id, key: issue.key };
   }
 
-  async findByOperation(_projectId: string, operationId: string): Promise<IssueRef[]> {
+  async findByOperation(operationId: string): Promise<IssueRef[]> {
     return this.issues
       .filter((i) => i.indexed && (i.properties[OPERATION_PROPERTY] as { operationId?: string })?.operationId === operationId)
       .map((i) => ({ id: i.id, key: i.key }));
   }
 
   async addComment(issueId: string, text: string): Promise<void> {
-    const issue = this.issues.find((i) => i.id === issueId);
+    const issue = this.issues.find((i) => i.id === issueId && !this.deleted.has(i.id));
     if (!issue) throw new JiraError('Issue does not exist', 404, false);
     issue.comments.push(text);
   }
 
   async readIssues(ids: string[]): Promise<Map<string, IssueView>> {
-    const visible = this.issues.filter((i) => ids.includes(i.id) && !this.hidden.has(i.id));
-    return new Map(visible.map((i) => [i.id, { id: i.id, key: i.key, summary: String(i.fields.summary), status: 'To Do' }]));
+    const visible = this.issues.filter((i) => ids.includes(i.id) && !this.hidden.has(i.id) && !this.deleted.has(i.id));
+    return new Map(visible.map((i) => [i.id, { id: i.id, key: i.key, summary: String(i.fields.summary), status: 'To Do', projectId: this.project.id }]));
+  }
+
+  async existing(ids: string[]): Promise<Set<string>> {
+    return new Set(this.issues.filter((i) => ids.includes(i.id) && !this.deleted.has(i.id)).map((i) => i.id));
   }
 
   async canEdit(issueId: string): Promise<boolean> {
-    return this.issues.some((i) => i.id === issueId) && !this.hidden.has(issueId) && !this.readOnly.has(issueId);
+    return this.issues.some((i) => i.id === issueId) && !this.deleted.has(issueId) && !this.hidden.has(issueId) && !this.readOnly.has(issueId);
   }
 
   indexAll(): void {

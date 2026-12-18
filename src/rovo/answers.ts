@@ -1,4 +1,5 @@
-// The answers behind the Rovo agent, the skill and the MCP tools. All read-only.
+// The answers behind the Rovo agent, the skill and the MCP tools. All but
+// createRetestTasks are read-only, and that one needs a code from its own preview.
 // The engine computes every state; the agent only phrases it. Each answer is
 // checked against what the signed-in user can open in Jira, and names the
 // revision it was computed for.
@@ -7,20 +8,19 @@ import { runsNeeded } from '../engine/effort';
 import { evidenceMap } from '../engine/evidence-map';
 import { caseLabel } from '../engine/regulation';
 import type { CaseResult } from '../engine/types';
-import type { JiraPort } from '../jira/port';
-import { SAMPLE_UPDATES } from '../sample/aeb-sample';
-import type { Store, StoredUpdate } from '../store/types';
+import type { CreateOnceDeps } from '../jira/create-once';
+import { runPreflight } from '../jira/preflight';
+import { digestOf } from '../records/digest';
+import type { StoredUpdate } from '../store/types';
+import { confirmTasks, TASKABLE, type TaskOutcome } from '../tasks/confirm';
 import { loadReview, type Review } from '../updates/review';
 import { toCaseDetails } from '../view/case-detail';
 import { editableParameters, parsePreviewRequest, type EditableParameter } from '../view/edits';
 import { rangeText, withUnit } from '../view/format';
 import { toUpdateView, type UpdateViewRow } from '../view/update-view';
-import { contextIssueKey, matchCases, numberFrom, words, type ActionPayload } from './inputs';
+import { contextIssueKey, matchCases, matchParameter, numberFrom, updateNumber, words, type ActionPayload } from './inputs';
 
-export interface AnswerDeps {
-  store: Store;
-  jira: JiraPort;
-}
+export type AnswerDeps = CreateOnceDeps & { actor: string };
 
 type Failure = { error: string };
 
@@ -36,23 +36,36 @@ async function openUpdates(deps: AnswerDeps): Promise<StoredUpdate[]> {
   return updates.filter((u) => visible.has(u.issueId));
 }
 
-async function findReview(deps: AnswerDeps, payload: ActionPayload): Promise<Review | Failure> {
-  const open = await openUpdates(deps);
-  const named = words(payload.update);
-  const find = (text: string) =>
-    open.find((u) => u.id.toLowerCase() === text.toLowerCase() || u.issueKey.toLowerCase() === text.toLowerCase());
+interface Found {
+  review: Review;
+  /** Set when the question came from a re-test task: the case that task is for. */
+  taskCaseId?: string;
+}
 
-  let update: StoredUpdate | undefined;
-  if (named) {
-    update = find(named);
-  } else {
-    update = find(contextIssueKey(payload)) ?? (open.length === 1 ? open[0] : undefined);
-    if (!update && open.length > 1) {
-      return { error: `Which update? You can open ${open.map((u) => u.id).join(' and ')}.` };
+async function findReview(deps: AnswerDeps, payload: ActionPayload): Promise<Found | Failure> {
+  const open = await openUpdates(deps);
+  const find = async (text: string): Promise<{ update: StoredUpdate; taskCaseId?: string } | undefined> => {
+    const wanted = (updateNumber(text) ?? text).toLowerCase();
+    if (!wanted) return undefined;
+    const update = open.find((u) => u.id.toLowerCase() === wanted || u.issueKey.toLowerCase() === wanted);
+    if (update) return { update };
+    for (const u of open) {
+      const task = (await deps.store.listTasks(u.id)).find((t) => t.issueKey.toLowerCase() === wanted);
+      if (task) return { update: u, taskCaseId: task.caseId };
     }
+    return undefined;
+  };
+
+  const named = words(payload.update);
+  let found = await find(named || contextIssueKey(payload));
+  if (!found && !named) {
+    const [only, ...more] = open;
+    if (only && more.length > 0) return { error: `Which update? You can open ${open.map((u) => u.id).join(' and ')}.` };
+    if (only) found = { update: only };
   }
-  if (!update) return NOT_OPEN;
-  return (await loadReview(deps.store, update.id)) ?? NOT_OPEN;
+  if (!found) return NOT_OPEN;
+  const review = await loadReview(deps.store, found.update.id);
+  return review ? { review, ...(found.taskCaseId && { taskCaseId: found.taskCaseId }) } : NOT_OPEN;
 }
 
 const failed = <T extends object>(r: T | Failure): r is Failure => 'error' in r;
@@ -62,7 +75,7 @@ function header(review: Review) {
   return {
     update: review.update.id,
     issue: review.update.issueKey,
-    summary: SAMPLE_UPDATES.find((u) => u.id === review.update.id)?.summary ?? '',
+    summary: review.update.summary,
     revision: review.revision.revision,
     build: review.revision.buildId,
     changes: [...view.changes, ...view.componentChanges].map((c) => `${c.key}: ${c.from} to ${c.to}`),
@@ -86,8 +99,9 @@ const assumptionText = (row: UpdateViewRow) =>
   row.assumption ? `${row.assumption.id} (${row.assumption.parameter} ${row.assumption.range})` : undefined;
 
 export async function getUpdateEvidence(deps: AnswerDeps, payload: ActionPayload) {
-  const review = await findReview(deps, payload);
-  if (failed(review)) return review;
+  const found = await findReview(deps, payload);
+  if (failed(found)) return found;
+  const { review } = found;
   const view = toUpdateView(review.result, review.input);
   const tasks = await deps.store.listTasks(review.update.id);
   const readable = tasks.length > 0 ? await deps.jira.readIssues(tasks.map((t) => t.issueId)) : new Map();
@@ -112,9 +126,10 @@ export async function getUpdateEvidence(deps: AnswerDeps, payload: ActionPayload
 }
 
 export async function explainCase(deps: AnswerDeps, payload: ActionPayload) {
-  const review = await findReview(deps, payload);
-  if (failed(review)) return review;
-  const matches = matchCases(words(payload.case));
+  const found = await findReview(deps, payload);
+  if (failed(found)) return found;
+  const { review } = found;
+  const matches = matchCases(words(payload.case) || (found.taskCaseId ?? ''));
   const [match] = matches;
   if (!match) {
     return {
@@ -162,17 +177,19 @@ export async function explainCase(deps: AnswerDeps, payload: ActionPayload) {
 }
 
 function editable(review: Review, payload: ActionPayload): EditableParameter | Failure {
-  const options = editableParameters(review.update.id);
-  const [first] = options;
-  if (!first) return { error: `${review.update.id} changes no numeric AEB value, so there is nothing to preview.` };
+  const { fromBuild } = review.input.revision;
+  const options = editableParameters(fromBuild, { ...review.input.revision.toBuild, parameters: review.revision.parameters });
   const named = words(payload.parameter);
-  const match = named ? options.find((p) => p.key === named) : first;
-  return match ?? { error: `${named} cannot be previewed on ${review.update.id}. Use ${options.map((p) => p.key).join(' or ')}.` };
+  const match = named ? options.find((p) => p.key === matchParameter(named)) : options[0];
+  return match ?? { error: `${named} cannot be previewed. Use ${options.map((p) => p.label.toLowerCase()).join(', ')}.` };
 }
 
+const parameterName = (p: EditableParameter) => `${p.label} (${p.key})`;
+
 export async function previewChange(deps: AnswerDeps, payload: ActionPayload) {
-  const review = await findReview(deps, payload);
-  if (failed(review)) return review;
+  const found = await findReview(deps, payload);
+  if (failed(found)) return found;
+  const { review } = found;
   const parameter = editable(review, payload);
   if (failed(parameter)) return parameter;
   const request = parsePreviewRequest({ updateId: review.update.id, edits: { [parameter.key]: numberFrom(payload.value) } });
@@ -193,7 +210,7 @@ export async function previewChange(deps: AnswerDeps, payload: ActionPayload) {
     update: review.update.id,
     issue: review.update.issueKey,
     comparedWithRevision: review.revision.revision,
-    parameter: parameter.key,
+    parameter: parameterName(parameter),
     savedValue: withUnit(review.revision.parameters[parameter.key], parameter.unit),
     previewValue: withUnit(request.edits[parameter.key], parameter.unit),
     supportedCases: {
@@ -209,8 +226,9 @@ export async function previewChange(deps: AnswerDeps, payload: ActionPayload) {
 }
 
 export async function mapParameter(deps: AnswerDeps, payload: ActionPayload) {
-  const review = await findReview(deps, payload);
-  if (failed(review)) return review;
+  const found = await findReview(deps, payload);
+  if (failed(found)) return found;
+  const { review } = found;
   const parameter = editable(review, payload);
   if (failed(parameter)) return parameter;
   const map = evidenceMap(review.input, parameter.key, parameter);
@@ -218,7 +236,7 @@ export async function mapParameter(deps: AnswerDeps, payload: ActionPayload) {
     update: review.update.id,
     issue: review.update.issueKey,
     revision: review.revision.revision,
-    parameter: parameter.key,
+    parameter: parameterName(parameter),
     valueBeforeTheUpdate: withUnit(map.current, map.unit),
     proposedValue: withUnit(map.proposed, map.unit),
     ranges: map.segments.map((s) => ({
@@ -232,5 +250,84 @@ export async function mapParameter(deps: AnswerDeps, payload: ActionPayload) {
       values: map.fewest.ranges.map((r) => rangeText(r, map.unit)),
     },
     note: 'This counts test runs only. It does not say which value is safe or right for the vehicle.',
+  };
+}
+
+const OUTCOME_WORDS: Record<TaskOutcome['outcome'], string> = {
+  created: 'created as',
+  retargeted: 'given the new target in',
+  reopened: 'asked for again in',
+  unchanged: 'already up to date in',
+  'no-longer-needed': 'no longer needed, marked in',
+  'pending-resolution': 'waiting for Jira to confirm',
+  failed: 'failed',
+};
+
+/**
+ * Creates re-test tasks in two calls. The first only describes them and returns a
+ * code; the second needs that code. It covers the revision and the cases, so a
+ * "yes" cannot be reused after either changed.
+ */
+export async function createRetestTasks(deps: AnswerDeps, payload: ActionPayload) {
+  const found = await findReview(deps, payload);
+  if (failed(found)) return found;
+  const { review } = found;
+  const { update, revision } = review;
+  if (!(await deps.jira.canEdit(update.issueId))) {
+    return { error: `Only people who can edit ${update.issueKey} can create its re-test tasks.` };
+  }
+
+  const named = words(payload.cases);
+  const wanted = named && !/^all\b/i.test(named) ? new Set(named.split(/[;\n]+/).flatMap((x) => matchCases(x).map((c) => c.id))) : null;
+  if (wanted && wanted.size === 0) return { error: 'No modeled case fits those words. Ask which cases the user means.' };
+  const rows = toUpdateView(review.result, review.input).rows.filter(
+    (r) => TASKABLE.has(r.state) && (!wanted || wanted.has(r.caseId)),
+  );
+  if (rows.length === 0) return { error: `No case of ${update.id} revision ${revision.revision} needs a re-test.` };
+
+  const issue = (await deps.jira.readIssues([update.issueId])).get(update.issueId);
+  if (!issue) return NOT_OPEN;
+  const preflight = await runPreflight(deps.jira, issue.projectId);
+  if (!preflight.ready) return { error: preflight.reason };
+
+  const caseIds = rows.map((r) => r.caseId);
+  const code = digestOf({ update: update.id, revision: revision.revision, build: revision.buildId, caseIds }).slice(0, 8);
+  const given = words(payload.confirmationCode);
+  if (!given) {
+    const tasks = new Set((await deps.store.listTasks(update.id)).map((t) => t.caseId));
+    const fresh = rows.filter((r) => !tasks.has(r.caseId)).length;
+    const reused = rows.length - fresh;
+    const what = [
+      fresh > 0 ? `create ${fresh} re-test ${fresh === 1 ? 'task' : 'tasks'}` : null,
+      reused > 0 ? `update ${reused} existing ${reused === 1 ? 'task' : 'tasks'}` : null,
+    ]
+      .filter(Boolean)
+      .join(' and ');
+    return {
+      created: false as const,
+      update: update.id,
+      revision: revision.revision,
+      tasksToCreate: fresh,
+      tasksToUpdate: reused,
+      cases: rows.map((r) => ({ caseId: r.caseId, case: r.caseLabel, why: r.why })),
+      confirmationCode: code,
+      ask: `Ask the user to confirm: ${what} in Jira space ${preflight.plan.projectKey} for ${update.id} revision ${revision.revision}? Only if they say yes, call this again with the confirmation code.`,
+    };
+  }
+  if (given !== code) {
+    return { error: 'That confirmation code does not fit the current revision and cases. Call this without a code, show the user the list and ask again.' };
+  }
+
+  const done = await confirmTasks(deps, preflight.plan, { updateId: update.id, revision: revision.revision, caseIds });
+  if (!done.ok) return { error: done.error };
+  const label = new Map(review.input.approval.cases.map((c) => [c.id, caseLabel(c)]));
+  return {
+    created: true as const,
+    update: update.id,
+    revision: done.revision,
+    results: done.outcomes.map((o) => {
+      const tail = 'issueKey' in o ? ` ${o.issueKey}` : 'error' in o ? `: ${o.error}` : '';
+      return `${label.get(o.caseId) ?? o.caseId}: ${OUTCOME_WORDS[o.outcome]}${tail}`;
+    }),
   };
 }

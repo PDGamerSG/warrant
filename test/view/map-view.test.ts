@@ -4,7 +4,7 @@ import { sampleInput } from '../../src/sample/aeb-sample';
 import { segmentFor, toMapView } from '../../src/view/map-view';
 import { toUpdateView } from '../../src/view/update-view';
 
-const PARAMETER = { key: 'aeb.ttc_brake_s', unit: 's', lo: 0.3, hi: 3, step: 0.05, proposed: 1.1 };
+const PARAMETER = { key: 'aeb.ttc_brake_s', label: 'Brake threshold', meaning: '', unit: 's', lo: 0.3, hi: 3, step: 0.05, proposed: 1.1 };
 
 describe('map view', () => {
   const input = sampleInput('U-102');
