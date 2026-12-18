@@ -17,7 +17,7 @@ const example = (buildId: string, over: Partial<{ source: string }> = {}) => {
     vehicleVariant: SAMPLE_APPROVAL.vehicleVariant,
     testPlanRevision: SAMPLE_APPROVAL.testPlanRevision,
   });
-  return over.source ? text.replace('SAMPLE-LAB-0101', over.source) : text;
+  return over.source ? text.replace(/SAMPLE-LAB-\d+/, over.source) : text;
 };
 
 async function loaded() {
@@ -36,15 +36,15 @@ describe('importing a pasted run', () => {
     const outcome = await importRun(deps, example(buildId));
     expect(outcome).toEqual({
       ok: true,
-      run: { id: 'run-SAMPLE-LAB-0101', caseId: 'stat-mm-40', buildId, ref: 'SAMPLE-LAB-0101' },
+      run: { id: 'run-SAMPLE-LAB-1003', caseId: 'stat-mm-40', buildId, ref: 'SAMPLE-LAB-1003' },
       failedChecks: ['impact-speed'],
     });
     const mm40 = await caseState(store, 'stat-mm-40');
     expect(mm40.state).toBe('on-hold');
-    expect(mm40.citedEvidence).toEqual(['run-SAMPLE-LAB-0101']);
+    expect(mm40.citedEvidence).toEqual(['run-SAMPLE-LAB-1003']);
     // The older passes are still there; the failure decides.
     expect(mm40.considered.filter((e) => e.passed)).toHaveLength(2);
-    expect(store.auditLog.at(-1)).toMatchObject({ action: 'run-imported', subject: 'run-SAMPLE-LAB-0101', actor: 'reviewer-1' });
+    expect(store.auditLog.at(-1)).toMatchObject({ action: 'run-imported', subject: 'run-SAMPLE-LAB-1003', actor: 'reviewer-1' });
   });
 
   it('imports the same row once', async () => {
@@ -54,7 +54,7 @@ describe('importing a pasted run', () => {
     expect(again).toEqual({
       ok: false,
       duplicate: true,
-      errors: ['SAMPLE-LAB-0101 is already imported. Nothing changed.'],
+      errors: ['SAMPLE-LAB-1003 is already imported. Nothing changed.'],
     });
     expect(await store.listRuns()).toHaveLength(1);
   });
@@ -79,7 +79,7 @@ describe('importing a pasted run', () => {
     const mm40 = await caseState(store, 'stat-mm-40');
     // The run was on 1.1 s; the revision is 0.9 s, so the failure is history and does not hold the case.
     expect(mm40.state).toBe('needs-evidence');
-    expect(mm40.considered.map((e) => e.id)).toContain('run-SAMPLE-LAB-0101');
+    expect(mm40.considered.map((e) => e.id)).toContain('run-SAMPLE-LAB-1003');
   });
 });
 
@@ -88,25 +88,25 @@ describe('resolving a failed run', () => {
     const { store, deps, buildId } = await loaded();
     await importRun(deps, example(buildId));
     const outcome = await recordResolution(deps, {
-      runId: 'run-SAMPLE-LAB-0101',
+      runId: 'run-SAMPLE-LAB-1003',
       kind: 'setup-fault',
       note: 'Soft target shifted 0.4 m before the run; root cause logged with the Technical Service.',
     });
-    expect(outcome).toMatchObject({ ok: true, resolution: { id: 'res-SAMPLE-LAB-0101', evidenceId: 'run-SAMPLE-LAB-0101', reviewer: 'reviewer-1' } });
+    expect(outcome).toMatchObject({ ok: true, resolution: { id: 'res-SAMPLE-LAB-1003', evidenceId: 'run-SAMPLE-LAB-1003', reviewer: 'reviewer-1' } });
     // At 1.1 s, EQ-1 still carries the baseline pair.
     const mm40 = await caseState(store, 'stat-mm-40');
     expect(mm40.state).toBe('carried-forward-under-assumption');
-    expect(store.auditLog.at(-1)).toMatchObject({ action: 'resolution-recorded', subject: 'run-SAMPLE-LAB-0101' });
+    expect(store.auditLog.at(-1)).toMatchObject({ action: 'resolution-recorded', subject: 'run-SAMPLE-LAB-1003' });
   });
 
   it('keeps the first resolution; a second one is refused', async () => {
     const { deps, buildId } = await loaded();
     await importRun(deps, example(buildId));
-    const request = { runId: 'run-SAMPLE-LAB-0101', kind: 'setup-fault' as const, note: 'Target shifted before the run.' };
+    const request = { runId: 'run-SAMPLE-LAB-1003', kind: 'setup-fault' as const, note: 'Target shifted before the run.' };
     await recordResolution(deps, request);
     expect(await recordResolution(deps, { ...request, kind: 'accepted-explanation' })).toEqual({
       ok: false,
-      error: 'SAMPLE-LAB-0101 already has a resolution. Resolutions cannot be changed.',
+      error: 'SAMPLE-LAB-1003 already has a resolution. Resolutions cannot be changed.',
     });
   });
 
@@ -122,5 +122,24 @@ describe('resolving a failed run', () => {
       ok: false,
       error: 'SAMPLE-LAB-0102 passed every check; only a failed run needs a resolution.',
     });
+  });
+});
+
+describe('the sample failed run offered on the page', () => {
+  it('can be imported again after a new revision is saved', async () => {
+    const f = fakeDeps();
+    await loadSample(f.deps, PLAN);
+    const row = async () => {
+      const review = (await loadReview(f.store, 'U-102'))!;
+      return exampleFailedRow({
+        buildId: review.revision.buildId,
+        date: '2026-12-01',
+        vehicleVariant: SAMPLE_APPROVAL.vehicleVariant,
+        testPlanRevision: SAMPLE_APPROVAL.testPlanRevision,
+      });
+    };
+    expect((await importRun(f.deps, await row())).ok).toBe(true);
+    await saveRevision(f.deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } });
+    expect((await importRun(f.deps, await row())).ok).toBe(true);
   });
 });

@@ -274,7 +274,8 @@ export function exampleFailedRow(opts: {
     braking_demand: 'pass',
     activation: 'pass',
     date: opts.date,
-    source: 'SAMPLE-LAB-0101',
+    // Numbered after the build, so each new revision can take its own sample run.
+    source: `SAMPLE-LAB-${/\d+$/.exec(opts.buildId)?.[0] ?? '0101'}`,
   };
   return `${RUN_COLUMNS.join(',')}\n${RUN_COLUMNS.map((c) => csvField(row[c])).join(',')}`;
 }
