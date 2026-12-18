@@ -113,6 +113,9 @@ export const SAMPLE_RUNS: TestRun[] = [
   sampleRun('stat-ro-60', B_STUDY, -0.8, 6, '2026-09-03'),
 ];
 
+/** Raise this when the bundled assumptions change; saved assessments then show as out of date. */
+export const SAMPLE_ASSUMPTIONS_VERSION = 'sample-1';
+
 export const SAMPLE_ASSUMPTIONS: Assumption[] = [
   {
     id: 'EQ-1',

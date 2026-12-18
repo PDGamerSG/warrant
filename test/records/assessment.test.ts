@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+import { recordResolution } from '../../src/evidence/resolve';
+import { importRun } from '../../src/evidence/import';
+import { exampleFailedRow } from '../../src/evidence/run-row';
+import { canonicalJson, digestOf, saveAssessment, type AssessmentAnswers } from '../../src/records/assessment';
+import { toRecordViews } from '../../src/records/record-view';
+import { SAMPLE_APPROVAL } from '../../src/sample/aeb-sample';
+import { loadSample } from '../../src/sample/loader';
+import { loadReview } from '../../src/updates/review';
+import { saveRevision } from '../../src/updates/revisions';
+import { PLAN, fakeDeps } from '../fakes/deps';
+
+const ANSWERS: AssessmentAnswers = {
+  otherSystems: 'Infotainment and lane keeping were assessed in SUMS record 88.',
+  affectsType: 'yes',
+  approvalSought: 'no',
+  rationale: 'The brake threshold is an approval-relevant calibration value.',
+  authorityStatus: 'not-notified',
+  authorityReference: '',
+};
+
+async function loaded() {
+  const f = fakeDeps();
+  await loadSample(f.deps, PLAN);
+  return f;
+}
+
+async function currentRequest(f: Awaited<ReturnType<typeof loaded>>) {
+  const review = (await loadReview(f.store, 'U-102'))!;
+  return { updateId: 'U-102', revision: review.vector.revision, evidence: review.vector.evidence, answers: ANSWERS };
+}
+
+async function pasteFailure(f: Awaited<ReturnType<typeof loaded>>) {
+  const review = (await loadReview(f.store, 'U-102'))!;
+  const outcome = await importRun(
+    f.deps,
+    exampleFailedRow({
+      buildId: review.revision.buildId,
+      date: '2026-12-01',
+      vehicleVariant: SAMPLE_APPROVAL.vehicleVariant,
+      testPlanRevision: SAMPLE_APPROVAL.testPlanRevision,
+    }),
+  );
+  if (!outcome.ok) throw new Error('the example row should import');
+  return outcome;
+}
+
+describe('canonical digest', () => {
+  it('does not depend on key order', () => {
+    expect(canonicalJson({ b: 1, a: { d: [1, 2], c: null } })).toBe('{"a":{"c":null,"d":[1,2]},"b":1}');
+    expect(digestOf({ b: 1, a: 2 })).toBe(digestOf({ a: 2, b: 1 }));
+  });
+
+  it('changes when any value changes', () => {
+    expect(digestOf({ a: 1 })).not.toBe(digestOf({ a: 2 }));
+    expect(digestOf({ a: 1 })).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('saving the manufacturer assessment', () => {
+  it('stores the case states, the cited sources and the four answers', async () => {
+    const f = await loaded();
+    const saved = await saveAssessment(f.deps, await currentRequest(f));
+    expect(saved).toMatchObject({ ok: true, record: { id: 'U-102-A1', revision: 2, supersedesId: null, reviewer: 'reviewer-1' } });
+    const [record] = await f.store.listRecords('U-102');
+    expect(record!.answers).toEqual(ANSWERS);
+    expect(record!.snapshot.cases).toHaveLength(10);
+    const exact = record!.snapshot.cases.find((c) => c.caseId === 'stat-mm-60')!;
+    expect(exact.state).toBe('carried-forward');
+    expect(exact.cited.map((c) => c.ref)).toEqual(['SAMPLE-LAB-0021', 'SAMPLE-LAB-0022']);
+    expect(record!.snapshot.approval.rxswin).toBe('R152-SAMPLE-0001');
+    expect(record!.digest).toBe(digestOf(record!.snapshot));
+  });
+
+  it('rejects an assessment of a revision that is no longer current', async () => {
+    const f = await loaded();
+    const request = await currentRequest(f);
+    await saveRevision(f.deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } });
+    expect(await saveAssessment(f.deps, request)).toMatchObject({ ok: false, stale: true });
+    expect(await f.store.listRecords('U-102')).toHaveLength(0);
+  });
+
+  it('rejects an assessment made before the latest evidence arrived', async () => {
+    const f = await loaded();
+    const request = await currentRequest(f);
+    await pasteFailure(f);
+    expect(await saveAssessment(f.deps, request)).toMatchObject({ ok: false, stale: true });
+    expect(await f.store.listRecords('U-102')).toHaveLength(0);
+  });
+
+  it('rejects an assessment when evidence arrives between evaluating and saving', async () => {
+    const f = await loaded();
+    const request = await currentRequest(f);
+    const insert = f.store.insertRecord.bind(f.store);
+    f.store.insertRecord = async (record) => {
+      await pasteFailure(f);
+      return insert(record);
+    };
+    expect(await saveAssessment(f.deps, request)).toMatchObject({ ok: false, stale: true });
+    expect(await f.store.listRecords('U-102')).toHaveLength(0);
+  });
+
+  it('a later assessment supersedes the earlier one and leaves it unchanged', async () => {
+    const f = await loaded();
+    await saveAssessment(f.deps, await currentRequest(f));
+    const before = (await f.store.listRecords('U-102'))[0]!;
+    await saveRevision(f.deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } });
+    const second = await saveAssessment(f.deps, await currentRequest(f));
+    expect(second).toMatchObject({ ok: true, record: { id: 'U-102-A2', supersedesId: 'U-102-A1', revision: 3 } });
+    expect((await f.store.listRecords('U-102'))[0]).toEqual(before);
+  });
+
+  it('refuses an update that is not loaded', async () => {
+    const f = fakeDeps();
+    const result = await saveAssessment(f.deps, { updateId: 'U-102', revision: 2, evidence: 0, answers: ANSWERS });
+    expect(result).toMatchObject({ ok: false });
+  });
+});
+
+describe('record history shown to the reviewer', () => {
+  it('marks the latest record current while its inputs are current', async () => {
+    const f = await loaded();
+    await saveAssessment(f.deps, await currentRequest(f));
+    const review = (await loadReview(f.store, 'U-102'))!;
+    const [view] = toRecordViews(await f.store.listRecords('U-102'), review.vector);
+    expect(view).toMatchObject({ id: 'U-102-A1', status: 'current', digestVerified: true, summary: '5 of 10 modeled cases supported' });
+  });
+
+  it('says why a record is out of date', async () => {
+    const f = await loaded();
+    await saveAssessment(f.deps, await currentRequest(f));
+    const run = await pasteFailure(f);
+    let review = (await loadReview(f.store, 'U-102'))!;
+    expect(toRecordViews(await f.store.listRecords('U-102'), review.vector)[0]).toMatchObject({
+      status: 'out-of-date',
+      statusText: 'Evidence was added after this assessment.',
+    });
+    await recordResolution(f.deps, { runId: run.run.id, kind: 'setup-fault', note: 'Target drifted 0.4 m off line.' });
+    await saveRevision(f.deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } });
+    review = (await loadReview(f.store, 'U-102'))!;
+    expect(toRecordViews(await f.store.listRecords('U-102'), review.vector)[0]).toMatchObject({
+      status: 'out-of-date',
+      statusText: 'U-102 is now at revision 3.',
+    });
+  });
+
+  it('shows newest first and marks the older one superseded', async () => {
+    const f = await loaded();
+    await saveAssessment(f.deps, await currentRequest(f));
+    await saveAssessment(f.deps, await currentRequest(f));
+    const review = (await loadReview(f.store, 'U-102'))!;
+    const views = toRecordViews(await f.store.listRecords('U-102'), review.vector);
+    expect(views.map((v) => [v.id, v.status])).toEqual([
+      ['U-102-A2', 'current'],
+      ['U-102-A1', 'superseded'],
+    ]);
+  });
+
+  it('reports a snapshot that no longer matches its digest', async () => {
+    const f = await loaded();
+    await saveAssessment(f.deps, await currentRequest(f));
+    const review = (await loadReview(f.store, 'U-102'))!;
+    const [record] = await f.store.listRecords('U-102');
+    record!.snapshot.cases[0]!.state = 'needs-evidence';
+    expect(toRecordViews([record!], review.vector)[0]!.digestVerified).toBe(false);
+  });
+
+  it('points out an effect on the approved type that was not notified', async () => {
+    const f = await loaded();
+    await saveAssessment(f.deps, await currentRequest(f));
+    const review = (await loadReview(f.store, 'U-102'))!;
+    const [view] = toRecordViews(await f.store.listRecords('U-102'), review.vector);
+    expect(view!.attention).toBe('The reviewer found an effect on the approved type and recorded no notification (R156 8.1).');
+  });
+});

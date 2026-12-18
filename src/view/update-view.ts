@@ -3,7 +3,8 @@
 
 import type { EvaluateInput } from '../engine/evaluate';
 import { caseLabel } from '../engine/regulation';
-import type { CaseResult, CaseState, NeedsEvidenceReason, ParamValue, UpdateResult } from '../engine/types';
+import type { CaseResult, CaseState, NeedsEvidenceReason, UpdateResult } from '../engine/types';
+import { withUnit } from './format';
 
 export const STATE_LABEL: Record<CaseState, string> = {
   'carried-forward': 'Carried forward',
@@ -53,11 +54,6 @@ export interface UpdateView {
   changes: Array<{ key: string; from: string; to: string }>;
   componentChanges: Array<{ key: string; from: string; to: string }>;
   rows: UpdateViewRow[];
-}
-
-function withUnit(value: ParamValue | undefined, unit: string | undefined): string {
-  if (value === undefined) return '—';
-  return unit ? `${value} ${unit}` : String(value);
 }
 
 function why(c: CaseResult, assumptionParam?: string): string {

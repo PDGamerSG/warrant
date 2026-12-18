@@ -11,6 +11,7 @@ import {
   type CreateIssueBody,
   type IssueRef,
   type IssueTypeInfo,
+  type IssueView,
   type JiraPort,
   type ProjectInfo,
 } from './port';
@@ -93,5 +94,35 @@ export class ForgeJira implements JiraPort {
 
   async addComment(issueId: string, text: string): Promise<void> {
     await call('POST', route`/rest/api/3/issue/${issueId}/comment`, { body: adf([text]) });
+  }
+
+  async readIssues(ids: string[]): Promise<Map<string, IssueView>> {
+    const found = new Map<string, IssueView>();
+    // The bulk endpoint takes at most 100 issues and leaves out those the user cannot see.
+    for (let i = 0; i < ids.length; i += 100) {
+      const page = await call<{
+        issues?: Array<{ id: string; key: string; fields?: { summary?: string; status?: { name?: string } } }>;
+      }>('POST', route`/rest/api/3/issue/bulkfetch`, {
+        issueIdsOrKeys: ids.slice(i, i + 100),
+        fields: ['summary', 'status'],
+      });
+      for (const issue of page.issues ?? []) {
+        found.set(issue.id, {
+          id: issue.id,
+          key: issue.key,
+          summary: issue.fields?.summary ?? '',
+          status: issue.fields?.status?.name ?? '',
+        });
+      }
+    }
+    return found;
+  }
+
+  async canEdit(issueId: string): Promise<boolean> {
+    const answer = await call<{ permissions?: { EDIT_ISSUES?: { havePermission?: boolean } } }>(
+      'GET',
+      route`/rest/api/3/mypermissions?permissions=EDIT_ISSUES&issueId=${issueId}`,
+    );
+    return answer.permissions?.EDIT_ISSUES?.havePermission === true;
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseConfirmRequest, parseImportRequest, parseResolveRequest, parseSaveRequest } from '../../src/view/requests';
+import { parseAssessmentRequest, parseConfirmRequest, parseImportRequest, parseResolveRequest, parseSaveRequest } from '../../src/view/requests';
 
 describe('save request', () => {
   it('accepts a valid edit with its base revision', () => {
@@ -94,5 +94,40 @@ describe('resolve request', () => {
       ok: false,
       error: 'Keep the note to 1000 characters.',
     });
+  });
+});
+
+describe('assessment requests', () => {
+  const answers = {
+    otherSystems: 'Infotainment assessed separately.',
+    affectsType: 'no',
+    approvalSought: 'no',
+    rationale: 'No approval-relevant value changed.',
+    authorityStatus: 'not-notified',
+    authorityReference: '',
+  };
+  const request = { updateId: 'U-102', revision: 2, evidence: 0, answers };
+
+  it('accepts complete answers and trims text', () => {
+    expect(parseAssessmentRequest({ ...request, answers: { ...answers, rationale: '  No approval-relevant value changed. ' } })).toEqual({
+      ok: true,
+      ...request,
+    });
+  });
+
+  it.each([
+    ['the scope note', { otherSystems: '' }, 'Say what else you considered outside the modeled cases.'],
+    ['whether the type is affected', { affectsType: 'maybe' }, 'Say whether the change affects the approved type.'],
+    ['whether approval was sought', { approvalSought: undefined }, 'Say whether approval was sought.'],
+    ['a rationale', { rationale: 'short' }, 'Give the reason in at least 10 characters.'],
+    ['a known authority status', { authorityStatus: 'approved' }, 'Choose the authority status.'],
+    ['a reference for an answer from the authority', { authorityStatus: 'conformity-accepted' }, "Give the reference of the authority's answer."],
+  ])('asks for %s', (_name, patch, error) => {
+    expect(parseAssessmentRequest({ ...request, answers: { ...answers, ...patch } })).toEqual({ ok: false, error });
+  });
+
+  it('needs the revision and evidence version that were assessed', () => {
+    expect(parseAssessmentRequest({ ...request, revision: undefined })).toMatchObject({ ok: false });
+    expect(parseAssessmentRequest({ ...request, evidence: -1 })).toMatchObject({ ok: false });
   });
 });

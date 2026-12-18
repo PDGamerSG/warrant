@@ -2,6 +2,7 @@
 // implementation is src/db/sql-store.ts; tests use an in-memory one.
 
 import type { Build, ParamValue, Resolution, TestRun } from '../engine/types';
+import type { AssessmentRecord } from '../records/types';
 
 /** Exactly-once record for an issue Warrant creates in Jira. */
 export type OperationState = 'pending' | 'created' | 'pending-resolution' | 'failed';
@@ -104,6 +105,15 @@ export interface Store {
   listResolutions(): Promise<Resolution[]>;
   /** Stores a resolution. Returns false when one with that id already exists; resolutions never change. */
   insertResolution(resolution: Resolution, evidenceSeq: number): Promise<boolean>;
+
+  /** Saved assessments of an update, oldest first. */
+  listRecords(updateId: string): Promise<AssessmentRecord[]>;
+  /**
+   * Stores an assessment in one statement that also checks its input vector: returns
+   * false when the update revision or the evidence is no longer the one assessed, or
+   * when the record id is taken.
+   */
+  insertRecord(record: AssessmentRecord): Promise<boolean>;
 
   audit(entry: AuditEntry, nowMs: number): Promise<void>;
 }

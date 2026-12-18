@@ -9,11 +9,11 @@ import type {
   CaseState,
   CheckId,
   IncompatibleReason,
-  ParamValue,
   Resolution,
   TestRun,
   UpdateResult,
 } from '../engine/types';
+import { withUnit } from './format';
 import { STATE_LABEL } from './update-view';
 
 export type EvidenceRole = 'holds' | 'supports' | 'considered' | 'set-aside';
@@ -95,11 +95,6 @@ export const THIRD_ATTEMPT_RULE =
   'the car-to-car runs performed, and the root cause is documented with the Technical Service.';
 
 const ROLE_ORDER: EvidenceRole[] = ['holds', 'supports', 'considered', 'set-aside'];
-
-function withUnit(value: ParamValue | undefined, unit: string | undefined): string {
-  if (value === undefined) return '—';
-  return unit ? `${value} ${unit}` : String(value);
-}
 
 const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 

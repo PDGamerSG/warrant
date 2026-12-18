@@ -1,6 +1,7 @@
 // In-memory Store with the same uniqueness rules as the SQL tables.
 
 import type { Build, Resolution, TestRun } from '../../src/engine/types';
+import type { AssessmentRecord } from '../../src/records/types';
 import type {
   AuditEntry,
   OperationRecord,
@@ -20,6 +21,7 @@ export class MemoryStore implements Store {
   auditLog: AuditEntry[] = [];
   runs = new Map<string, TestRun>();
   resolutions = new Map<string, Resolution>();
+  records = new Map<string, AssessmentRecord>();
 
   constructor(private readonly lineage = 'aeb-main', private readonly rxswin = 'R152-SAMPLE-0001') {}
 
@@ -121,6 +123,18 @@ export class MemoryStore implements Store {
   async insertResolution(resolution: Resolution): Promise<boolean> {
     if (this.resolutions.has(resolution.id)) return false;
     this.resolutions.set(resolution.id, structuredClone(resolution));
+    return true;
+  }
+
+  async listRecords(updateId: string): Promise<AssessmentRecord[]> {
+    return [...this.records.values()].filter((r) => r.updateId === updateId).map((r) => structuredClone(r));
+  }
+
+  async insertRecord(record: AssessmentRecord): Promise<boolean> {
+    if (this.records.has(record.id)) return false;
+    if (this.current(record.updateId) !== record.vector.revision) return false;
+    if (this.runs.size + this.resolutions.size !== record.vector.evidence) return false;
+    this.records.set(record.id, structuredClone(record));
     return true;
   }
 

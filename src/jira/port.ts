@@ -6,6 +6,12 @@ export interface IssueRef {
   key: string;
 }
 
+/** An issue as the signed-in user sees it. */
+export interface IssueView extends IssueRef {
+  summary: string;
+  status: string;
+}
+
 export interface ProjectInfo {
   id: string;
   key: string;
@@ -54,6 +60,10 @@ export interface JiraPort {
   /** Issues in the project whose creation marker names this operation. */
   findByOperation(projectId: string, operationId: string): Promise<IssueRef[]>;
   addComment(issueId: string, text: string): Promise<void>;
+  /** The issues among these ids that the signed-in user can open. Others are left out. */
+  readIssues(ids: string[]): Promise<Map<string, IssueView>>;
+  /** Whether the signed-in user may edit the issue. */
+  canEdit(issueId: string): Promise<boolean>;
 }
 
 /** Issue property that marks an issue with the operation that created it. Indexed in the manifest. */

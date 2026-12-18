@@ -6,6 +6,7 @@ import {
   type CreateField,
   type CreateIssueBody,
   type IssueRef,
+  type IssueView,
   type IssueTypeInfo,
   type JiraPort,
   type ProjectInfo,
@@ -42,6 +43,10 @@ export class FakeJira implements JiraPort {
   rejectNext: JiraError | null = null;
   /** New issues are not searchable until indexAll() runs. */
   lagIndex = false;
+  /** Issue ids the viewer cannot open. */
+  hidden = new Set<string>();
+  /** Issue ids the viewer can open but not edit. */
+  readOnly = new Set<string>();
 
   async getProject(): Promise<ProjectInfo> {
     return this.project;
@@ -89,6 +94,15 @@ export class FakeJira implements JiraPort {
     const issue = this.issues.find((i) => i.id === issueId);
     if (!issue) throw new JiraError('Issue does not exist', 404, false);
     issue.comments.push(text);
+  }
+
+  async readIssues(ids: string[]): Promise<Map<string, IssueView>> {
+    const visible = this.issues.filter((i) => ids.includes(i.id) && !this.hidden.has(i.id));
+    return new Map(visible.map((i) => [i.id, { id: i.id, key: i.key, summary: String(i.fields.summary), status: 'To Do' }]));
+  }
+
+  async canEdit(issueId: string): Promise<boolean> {
+    return this.issues.some((i) => i.id === issueId) && !this.hidden.has(issueId) && !this.readOnly.has(issueId);
   }
 
   indexAll(): void {

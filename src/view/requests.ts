@@ -1,6 +1,7 @@
 // Validates save and confirm requests from the UI before they reach storage or Jira.
 
 import { MODELED_CASES } from '../engine/regulation';
+import { AUTHORITY_STATUSES, type AssessmentAnswers } from '../records/types';
 import { SAMPLE_UPDATES } from '../sample/aeb-sample';
 import { parsePreviewRequest } from './edits';
 
@@ -64,4 +65,50 @@ export function parseResolveRequest(payload: unknown): ResolveRequestResult {
   if (note.length < 10) return { ok: false, error: 'Describe the root cause in at least 10 characters.' };
   if (note.length > 1000) return { ok: false, error: 'Keep the note to 1000 characters.' };
   return { ok: true, runId: body.runId, kind, note };
+}
+
+export type AssessmentRequestResult =
+  | { ok: true; updateId: string; revision: number; evidence: number; answers: AssessmentAnswers }
+  | { ok: false; error: string };
+
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+export function parseAssessmentRequest(payload: unknown): AssessmentRequestResult {
+  const body = (payload ?? {}) as { updateId?: unknown; revision?: unknown; evidence?: unknown; answers?: unknown };
+  const update = SAMPLE_UPDATES.find((u) => u.id === body.updateId);
+  if (!update) return { ok: false, error: `Unknown update ${typeof body.updateId === 'string' ? body.updateId : '(none)'}.` };
+  const evidence = body.evidence;
+  if (!isPositiveInt(body.revision) || typeof evidence !== 'number' || !Number.isInteger(evidence) || evidence < 0) {
+    return { ok: false, error: 'The version being assessed is missing. Reload the page.' };
+  }
+
+  const a = (body.answers ?? {}) as Record<keyof AssessmentAnswers, unknown>;
+  const otherSystems = text(a.otherSystems, 2000);
+  if (otherSystems.length < 10) return { ok: false, error: 'Say what else you considered outside the modeled cases.' };
+  if (a.affectsType !== 'yes' && a.affectsType !== 'no') {
+    return { ok: false, error: 'Say whether the change affects the approved type.' };
+  }
+  if (a.approvalSought !== 'yes' && a.approvalSought !== 'no') return { ok: false, error: 'Say whether approval was sought.' };
+  const rationale = text(a.rationale, 2000);
+  if (rationale.length < 10) return { ok: false, error: 'Give the reason in at least 10 characters.' };
+  const authorityStatus = AUTHORITY_STATUSES.find((s) => s === a.authorityStatus);
+  if (!authorityStatus) return { ok: false, error: 'Choose the authority status.' };
+  const authorityReference = text(a.authorityReference, 200);
+  const answered = authorityStatus !== 'not-notified' && authorityStatus !== 'notified-pending';
+  if (answered && !authorityReference) return { ok: false, error: "Give the reference of the authority's answer." };
+
+  return {
+    ok: true,
+    updateId: update.id,
+    revision: body.revision,
+    evidence,
+    answers: {
+      otherSystems,
+      affectsType: a.affectsType,
+      approvalSought: a.approvalSought,
+      rationale,
+      authorityStatus,
+      authorityReference,
+    },
+  };
 }

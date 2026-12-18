@@ -1,8 +1,10 @@
 // Evaluates the current stored revision of an update, with optional draft edits.
 
 import { evaluateUpdate, type EvaluateInput } from '../engine/evaluate';
+import { R152_SOURCE } from '../engine/regulation';
 import type { ParamValue, UpdateResult } from '../engine/types';
-import { revisionInput, type StoredEvidence } from '../sample/aeb-sample';
+import type { InputVector } from '../records/types';
+import { SAMPLE_ASSUMPTIONS_VERSION, revisionInput, type StoredEvidence } from '../sample/aeb-sample';
 import type { Store, StoredRevision, StoredUpdate } from '../store/types';
 
 export interface Review {
@@ -10,6 +12,8 @@ export interface Review {
   revision: StoredRevision;
   input: EvaluateInput;
   result: UpdateResult;
+  /** The inputs this result was computed from. */
+  vector: InputVector;
 }
 
 export async function loadReview(
@@ -21,8 +25,16 @@ export async function loadReview(
   if (!update) return null;
   const revision = await store.getRevision(updateId, update.currentRevision);
   if (!revision) return null;
-  const input = revisionInput(updateId, revision, draftEdits, await storedEvidence(store));
-  return { update, revision, input, result: evaluateUpdate(input) };
+  const stored = await storedEvidence(store);
+  const input = revisionInput(updateId, revision, draftEdits, stored);
+  const vector: InputVector = {
+    updateId,
+    revision: revision.revision,
+    evidence: stored.runs.length + stored.resolutions.length,
+    assumptions: SAMPLE_ASSUMPTIONS_VERSION,
+    profile: R152_SOURCE,
+  };
+  return { update, revision, input, result: evaluateUpdate(input), vector };
 }
 
 /** Revision builds, imported runs and resolutions from storage. */

@@ -3,6 +3,7 @@
 
 import { sql, type UpdateQueryResponse } from '@forge/sql';
 import type { Build, CheckResult, MeasuredSetup, ParamValue, Resolution, TestRun } from '../engine/types';
+import type { AssessmentAnswers, AssessmentRecord, EvidenceSnapshot, InputVector } from '../records/types';
 import type {
   AuditEntry,
   OperationRecord,
@@ -38,6 +39,9 @@ const parseDateTime = (value: unknown): number => {
   const s = str(value);
   return Date.parse(s.includes('T') ? s : `${s.replace(' ', 'T')}Z`);
 };
+
+/** The n in `U-102-A<n>`. */
+const recordNumber = (id: string): number => Number(id.slice(id.lastIndexOf('A') + 1));
 
 export interface SqlStoreOptions {
   approvalId: string;
@@ -311,6 +315,55 @@ export class SqlStore implements Store {
       resolution.reviewer,
       dateTime(Date.parse(resolution.resolvedAt)),
       evidenceSeq,
+    );
+    return inserted === 1;
+  }
+
+  async listRecords(updateId: string): Promise<AssessmentRecord[]> {
+    return (await rows('SELECT * FROM assessment_record WHERE update_id = ? ORDER BY saved_at, id', updateId))
+      .map((r): AssessmentRecord => {
+        const scope = json<{ otherSystems: string }>(r.scope);
+        const notification = json<Omit<AssessmentAnswers, 'otherSystems' | 'authorityStatus'>>(r.notification);
+        return {
+          id: str(r.id),
+          updateId: str(r.update_id),
+          revision: Number(r.revision),
+          vector: json<InputVector>(r.input_vector),
+          digest: str(r.digest),
+          snapshot: json<EvidenceSnapshot>(r.evidence),
+          answers: { ...scope, ...notification, authorityStatus: str(r.authority_status) as AssessmentAnswers['authorityStatus'] },
+          reviewer: str(r.reviewer),
+          savedAt: new Date(parseDateTime(r.saved_at)).toISOString(),
+          supersedesId: nullableStr(r.supersedes_id),
+        };
+      })
+      .sort((a, b) => recordNumber(a.id) - recordNumber(b.id));
+  }
+
+  async insertRecord(record: AssessmentRecord): Promise<boolean> {
+    const { otherSystems, authorityStatus, ...notification } = record.answers;
+    const inserted = await affected(
+      `INSERT IGNORE INTO assessment_record (id, update_id, revision, input_vector, digest, scope, evidence, notification,
+         authority_status, reviewer, saved_at, supersedes_id)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM DUAL
+       WHERE (SELECT COALESCE(MAX(revision), 0) FROM update_revision WHERE update_id = ?) = ?
+         AND (SELECT COUNT(*) FROM test_run WHERE approval_id = ?) + (SELECT COUNT(*) FROM resolution) = ?`,
+      record.id,
+      record.updateId,
+      record.revision,
+      JSON.stringify(record.vector),
+      record.digest,
+      JSON.stringify({ otherSystems }),
+      JSON.stringify(record.snapshot),
+      JSON.stringify(notification),
+      authorityStatus,
+      record.reviewer,
+      dateTime(Date.parse(record.savedAt)),
+      record.supersedesId,
+      record.updateId,
+      record.vector.revision,
+      this.options.approvalId,
+      record.vector.evidence,
     );
     return inserted === 1;
   }
