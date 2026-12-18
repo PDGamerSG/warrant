@@ -6,7 +6,7 @@ The installation link is in the Devpost submission. All test results in the app 
 
 ## 1. Set up (one minute)
 
-1. Install Warrant, open any Jira space and choose **Warrant** in its navigation. On a new site, create a space first.
+1. Install Warrant. In Jira's sidebar choose **Apps**, then **Warrant**, and pick a space for its work items. Warrant is also a tab inside every space, sometimes under **More**. On a new site, create a space first.
 2. Right after installing, the page gets its database ready and continues by itself. You can already try values meanwhile.
 3. Press **Load sample**. Warrant creates two Jira work items for two software updates.
 
@@ -49,4 +49,4 @@ Needs Rovo on the site. Press **Ask the Warrant agent** on the page, or open the
 - What happens to U-102 if the brake threshold is 1.15 s?
 - Create the re-test tasks for U-102.
 
-For the last one, the agent shows the list and asks first. The app refuses to create anything without the code from that preview.
+For the last one, the agent shows the list and asks first. After your yes, Rovo shows its own review card, and the app accepts only the code from that list.

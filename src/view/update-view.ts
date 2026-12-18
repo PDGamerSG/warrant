@@ -22,10 +22,10 @@ const REASON_TEXT: Record<NeedsEvidenceReason, string> = {
   'failed-on-new-values': 'A run on the new values failed, so the assumption no longer covers this case.',
   'assumption-has-failures': "The assumption's range also contains failed runs.",
   'outside-assumption-range': "The new value is outside the assumption's range.",
-  'assumption-baseline-mismatch': "Another AEB input differs from what the assumption states.",
-  'no-assumption-for-case': 'An AEB parameter changed and no active assumption names this case.',
-  'multiple-parameters-changed': 'More than one AEB parameter changed; assumptions never combine.',
-  'component-changed': 'An AEB software component changed.',
+  'assumption-baseline-mismatch': "Another braking value differs from what the assumption states.",
+  'no-assumption-for-case': 'This value changed, and no assumption names this case.',
+  'multiple-parameters-changed': 'More than one braking value changed; assumptions never combine.',
+  'component-changed': 'The braking software itself changed.',
   'no-compatible-evidence': 'No compatible runs exist for this case.',
 };
 
@@ -68,8 +68,8 @@ function why(c: CaseResult, assumptionParam?: string): string {
   switch (c.state) {
     case 'carried-forward':
       return c.citedEvidence.length === 1
-        ? 'An eligible test report on matching inputs.'
-        : 'Two passing runs on matching inputs.';
+        ? 'An eligible test report on exactly these values.'
+        : 'Two passing runs, driven on exactly these values.';
     case 'carried-forward-under-assumption':
       return `Two passing runs; the change to ${assumptionParam ?? 'one value'} is covered by assumption ${c.assumptionId}.`;
     case 'needs-evidence':

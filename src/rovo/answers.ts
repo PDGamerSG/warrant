@@ -263,12 +263,8 @@ const OUTCOME_WORDS: Record<TaskOutcome['outcome'], string> = {
   failed: 'failed',
 };
 
-/**
- * Creates re-test tasks in two calls. The first only describes them and returns a
- * code; the second needs that code. It covers the revision and the cases, so a
- * "yes" cannot be reused after either changed.
- */
-export async function createRetestTasks(deps: AnswerDeps, payload: ActionPayload) {
+/** The open cases a request names, where their tasks go, and the code that stands for exactly this list. */
+async function retestPlan(deps: AnswerDeps, payload: ActionPayload) {
   const found = await findReview(deps, payload);
   if (failed(found)) return found;
   const { review } = found;
@@ -291,38 +287,51 @@ export async function createRetestTasks(deps: AnswerDeps, payload: ActionPayload
   if (!preflight.ready) return { error: preflight.reason };
 
   const caseIds = rows.map((r) => r.caseId);
+  // It covers the revision and the cases, so a "yes" cannot be reused after either changed.
   const code = digestOf({ update: update.id, revision: revision.revision, build: revision.buildId, caseIds }).slice(0, 8);
+  return { review, rows, caseIds, code, plan: preflight.plan };
+}
+
+/** Says which tasks would be created, and gives the code that creating them needs. Changes nothing. */
+export async function planRetestTasks(deps: AnswerDeps, payload: ActionPayload) {
+  const p = await retestPlan(deps, payload);
+  if (failed(p)) return p;
+  const { update, revision } = p.review;
+  const tasks = new Set((await deps.store.listTasks(update.id)).map((t) => t.caseId));
+  const fresh = p.rows.filter((r) => !tasks.has(r.caseId)).length;
+  const reused = p.rows.length - fresh;
+  const what = [
+    fresh > 0 ? `create ${fresh} re-test ${fresh === 1 ? 'task' : 'tasks'}` : null,
+    reused > 0 ? `update ${reused} existing ${reused === 1 ? 'task' : 'tasks'}` : null,
+  ]
+    .filter(Boolean)
+    .join(' and ');
+  return {
+    update: update.id,
+    revision: revision.revision,
+    tasksToCreate: fresh,
+    tasksToUpdate: reused,
+    cases: p.rows.map((r) => ({ caseId: r.caseId, case: r.caseLabel, why: r.why })),
+    confirmationCode: p.code,
+    ask: `Ask the user to confirm: ${what} in Jira space ${p.plan.projectKey} for ${update.id} revision ${revision.revision}? Only if they say yes, call create-retest-tasks with the confirmation code.`,
+  };
+}
+
+/** Creates the tasks of a plan. Needs that plan's code. */
+export async function createRetestTasks(deps: AnswerDeps, payload: ActionPayload) {
   const given = words(payload.confirmationCode);
-  if (!given) {
-    const tasks = new Set((await deps.store.listTasks(update.id)).map((t) => t.caseId));
-    const fresh = rows.filter((r) => !tasks.has(r.caseId)).length;
-    const reused = rows.length - fresh;
-    const what = [
-      fresh > 0 ? `create ${fresh} re-test ${fresh === 1 ? 'task' : 'tasks'}` : null,
-      reused > 0 ? `update ${reused} existing ${reused === 1 ? 'task' : 'tasks'}` : null,
-    ]
-      .filter(Boolean)
-      .join(' and ');
-    return {
-      created: false as const,
-      update: update.id,
-      revision: revision.revision,
-      tasksToCreate: fresh,
-      tasksToUpdate: reused,
-      cases: rows.map((r) => ({ caseId: r.caseId, case: r.caseLabel, why: r.why })),
-      confirmationCode: code,
-      ask: `Ask the user to confirm: ${what} in Jira space ${preflight.plan.projectKey} for ${update.id} revision ${revision.revision}? Only if they say yes, call this again with the confirmation code.`,
-    };
-  }
-  if (given !== code) {
-    return { error: 'That confirmation code does not fit the current revision and cases. Call this without a code, show the user the list and ask again.' };
+  if (!given) return { error: 'Call plan-retest-tasks first, show the user its list and ask. Creating tasks needs the confirmation code it returns.' };
+  const p = await retestPlan(deps, payload);
+  if (failed(p)) return p;
+  if (given !== p.code) {
+    return { error: 'That confirmation code does not fit the current revision and cases. Call plan-retest-tasks again, show the user the list and ask again.' };
   }
 
-  const done = await confirmTasks(deps, preflight.plan, { updateId: update.id, revision: revision.revision, caseIds });
+  const { update, revision, input } = p.review;
+  const done = await confirmTasks(deps, p.plan, { updateId: update.id, revision: revision.revision, caseIds: p.caseIds });
   if (!done.ok) return { error: done.error };
-  const label = new Map(review.input.approval.cases.map((c) => [c.id, caseLabel(c)]));
+  const label = new Map(input.approval.cases.map((c) => [c.id, caseLabel(c)]));
   return {
-    created: true as const,
     update: update.id,
     revision: done.revision,
     results: done.outcomes.map((o) => {

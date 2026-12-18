@@ -18,7 +18,7 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 - **Treats a failure as a failure.** A failed run holds its case, also when it lies inside an assumption. Once a run on the new values has failed, no assumption can carry the case; it needs two runs of its own.
 - **Creates re-test tasks in Jira** when the reviewer confirms them. A later revision reuses the open task instead of making a second one.
 - **Saves the R156 assessment:** scope, evidence, notification and authority status, with the full configuration before and after. It shows as out of date as soon as the update or the evidence changes, and any edit after saving shows.
-- **Answers and acts in Rovo.** "What happens to U-102 if the brake threshold is 0.9 s?" The rules compute the answer; the agent phrases it. It can also create the re-test tasks, but only with a code from its own preview, after you say yes.
+- **Answers and acts in Rovo.** "What happens to U-102 if the brake threshold is 0.9 s?" The rules compute the answer; the agent phrases it. It can also create the re-test tasks: it lists them, asks, and the app accepts only the code of that list.
 
 Warrant supports the reviewer's decision. It does not certify or approve anything, and the approval authority may ask for more tests (R152 7.1.2).
 
@@ -26,7 +26,7 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 
 | Check | Result | Run it |
 |---|---|---|
-| Automated tests | 278 pass | `npm test` |
+| Automated tests | 280 pass | `npm test` |
 | Second implementation of the rule, compared on 10,000 random scenarios (100,000 case decisions) | 0 disagreements | `npx vitest run test/reference` |
 | Mistakes planted in the engine, one at a time | 16 of 16 caught by that comparison | `npm run check:mistakes` |
 | Speeds, tolerances, conditions and impact limits | checked against OJ L 2024/2497 on 19 December 2026 | [`regulation.ts`](src/engine/regulation.ts) |

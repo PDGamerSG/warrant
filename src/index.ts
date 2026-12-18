@@ -4,6 +4,7 @@ export {
   explainCaseAction,
   listUpdatesAction,
   mapParameterAction,
+  planRetestTasksAction,
   previewChangeAction,
   updateEvidenceAction,
 } from './rovo/handlers';

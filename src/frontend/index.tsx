@@ -3,6 +3,7 @@ import ForgeReconciler, { Box, Heading, SectionMessage, Stack, Text, useProductC
 import { updateFromLocation } from '../view/location';
 import { api, failed, type UpdateSummary } from './api';
 import { SetupCard } from './SetupCard';
+import { SpacePicker } from './SpacePicker';
 import { UpdatePanel } from './UpdatePanel';
 
 const pageStyle = xcss({ maxWidth: '1200px', padding: 'space.200' });
@@ -11,7 +12,10 @@ function App() {
   const [updates, setUpdates] = useState<UpdateSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const context = useProductContext();
-  const location = (context?.extension as { location?: string } | undefined)?.location;
+  const extension = context?.extension as { location?: string; project?: { id?: string } } | undefined;
+  const location = extension?.location;
+  const inSpace = Boolean(extension?.project?.id);
+  const [picked, setPicked] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -40,14 +44,17 @@ function App() {
     <Box xcss={pageStyle}>
       <Stack space="space.300">
         <Heading size="large">Which braking tests still count after this software change?</Heading>
-        <SetupCard updates={updates} onReady={onReady} onLoaded={() => void refresh()} />
+        {context && !inSpace && <SpacePicker value={picked} onChange={setPicked} />}
+        {context && (
+          <SetupCard updates={updates} space={inSpace ? null : (picked ?? 'none')} onReady={onReady} onLoaded={() => void refresh()} />
+        )}
         {error && (
           <SectionMessage appearance="error" title="Updates could not be read">
             <Text>{error}</Text>
           </SectionMessage>
         )}
         {updates.length > 0 && context && (
-          <UpdatePanel updates={updates} initialUpdate={updateFromLocation(location)} ready={ready} onChanged={() => void refresh()} />
+          <UpdatePanel updates={updates} initialUpdate={updateFromLocation(location)} ready={ready} spaceId={inSpace ? null : picked} onChanged={() => void refresh()} />
         )}
       </Stack>
     </Box>

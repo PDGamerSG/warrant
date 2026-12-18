@@ -54,6 +54,8 @@ export function isAmbiguousStatus(status: number | null): boolean {
 }
 
 export interface JiraPort {
+  /** Spaces where the signed-in user can create work items. */
+  listSpaces(): Promise<ProjectInfo[]>;
   getProject(projectIdOrKey: string): Promise<ProjectInfo>;
   listIssueTypes(projectId: string): Promise<IssueTypeInfo[]>;
   listCreateFields(projectId: string, issueTypeId: string): Promise<CreateField[]>;

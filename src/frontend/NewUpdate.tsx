@@ -20,6 +20,7 @@ import { api, message } from './api';
 export function NewUpdate({
   values,
   controller,
+  spaceId,
   onClose,
   onCreated,
 }: {
@@ -27,6 +28,7 @@ export function NewUpdate({
   values: MapView[];
   /** Version of the approved braking controller. */
   controller: string;
+  spaceId: string | null;
   onClose: () => void;
   onCreated: (updateId: string) => void;
 }) {
@@ -41,7 +43,7 @@ export function NewUpdate({
     setBusy(true);
     setError(null);
     try {
-      const result = await api.createUpdate(title, edits, version, pending);
+      const result = await api.createUpdate(title, edits, version, pending, spaceId);
       if (result.ok) onCreated(result.updateId);
       else {
         setError(result.error);

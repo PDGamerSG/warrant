@@ -44,15 +44,15 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 const deps = (context: ViewerContext) => appDeps(context.accountId);
 
-function projectId(context: ViewerContext): string | null {
-  const id = context.extension?.project?.id;
-  return id === undefined || id === null ? null : String(id);
+/** The space the viewer is in, or the one they picked on the page in the Apps menu. */
+function projectId(context: ViewerContext, payload?: unknown): string | null {
+  const id = context.extension?.project?.id ?? (payload as { spaceId?: unknown } | undefined)?.spaceId;
+  return /^\d+$/.test(String(id ?? '')) ? String(id) : null;
 }
 
 /** Checks where issues can be created: the given space, or the one the viewer is in. */
-async function issuePlan(context: ViewerContext, inProject?: string) {
-  const id = inProject || projectId(context);
-  if (!id) return { error: 'Open Warrant from a Jira space to create issues.' } as const;
+async function issuePlan(id: string | null | undefined) {
+  if (!id) return { error: 'Choose a Jira space first.' } as const;
   const preflight = await runPreflight(new ForgeJira(), id);
   if (!preflight.ready) return { error: preflight.reason } as const;
   return { plan: preflight.plan } as const;
@@ -90,18 +90,23 @@ resolver.define('retrySchemaSetup', async () => {
 
 resolver.define(
   'getPreflight',
-  guarded(async ({ context }) => {
-    const id = projectId(context);
-    if (!id) return { error: 'Open Warrant from a Jira space.' };
+  guarded(async ({ payload, context }) => {
+    const id = projectId(context, payload);
+    if (!id) return { error: 'Choose a Jira space first.' };
     return { preflight: await runPreflight(new ForgeJira(), id) };
   }),
 );
 
 resolver.define(
+  'listSpaces',
+  guarded(async () => ({ spaces: await new ForgeJira().listSpaces() })),
+);
+
+resolver.define(
   'loadSample',
-  guarded(async ({ context }) => {
+  guarded(async ({ payload, context }) => {
     if (!(await schemaReady())) return { error: 'The database is still being set up. Try again in a minute.' };
-    const plan = await issuePlan(context);
+    const plan = await issuePlan(projectId(context, payload));
     if ('error' in plan) return { error: plan.error };
     return { outcomes: await loadSample(deps(context), plan.plan) };
   }),
@@ -218,7 +223,7 @@ resolver.define(
     // Tasks belong beside their update, whichever space the reviewer is looking from.
     const update = await d.store.getUpdate(request.updateId);
     const issue = update && (await d.jira.readIssues([update.issueId])).get(update.issueId);
-    const plan = await issuePlan(context, issue?.projectId);
+    const plan = await issuePlan(issue?.projectId);
     if ('error' in plan) return { ok: false, error: plan.error };
     return confirmTasks(d, plan.plan, request);
   }),
@@ -259,7 +264,7 @@ resolver.define(
     const request = parseNewUpdateRequest(payload);
     if (!request.ok) return { ok: false, error: request.error };
     if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
-    const plan = await issuePlan(context);
+    const plan = await issuePlan(projectId(context, payload));
     if ('error' in plan) return { ok: false, error: plan.error };
     return createUpdate(deps(context), plan.plan, request);
   }),

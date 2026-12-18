@@ -58,6 +58,11 @@ export class ForgeJira implements JiraPort {
     return { id: p.id, key: p.key, name: p.name };
   }
 
+  async listSpaces(): Promise<ProjectInfo[]> {
+    const page = await call<{ values?: ProjectInfo[] }>('GET', route`/rest/api/3/project/search?action=create&orderBy=name&maxResults=100`);
+    return (page.values ?? []).map((p) => ({ id: p.id, key: p.key, name: p.name }));
+  }
+
   async listIssueTypes(projectId: string): Promise<IssueTypeInfo[]> {
     const page = await call<{ issueTypes?: IssueTypeInfo[]; values?: IssueTypeInfo[] }>(
       'GET',

@@ -54,6 +54,10 @@ export class FakeJira implements JiraPort {
     return this.project;
   }
 
+  async listSpaces(): Promise<ProjectInfo[]> {
+    return [this.project];
+  }
+
   async listIssueTypes(): Promise<IssueTypeInfo[]> {
     return this.issueTypes;
   }

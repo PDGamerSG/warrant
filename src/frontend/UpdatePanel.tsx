@@ -40,12 +40,15 @@ export function UpdatePanel({
   updates,
   initialUpdate,
   ready,
+  spaceId,
   onChanged,
 }: {
   updates: UpdateSummary[];
   initialUpdate: string;
   /** Whether the database can be used. */
   ready: boolean;
+  /** The space picked on the Apps-menu page; null inside a space. */
+  spaceId: string | null;
   onChanged: () => void;
 }) {
   const [selected, setSelected] = useState(initialUpdate);
@@ -210,7 +213,7 @@ export function UpdatePanel({
             <Stats
               items={[
                 { value: `${shown.kept} of ${total}`, label: 'cases keep their evidence' },
-                { value: String(shown.runs), label: `new runs, instead of ${total * 2}` },
+                { value: String(shown.runs), label: shown.runs < total * 2 ? `new runs, instead of ${total * 2}` : 'new runs: none carry over' },
                 { value: String(shown.held), label: 'cases on hold' },
               ]}
             />
@@ -337,6 +340,7 @@ export function UpdatePanel({
           <NewUpdate
             values={[...maps].sort((a, b) => a.label.localeCompare(b.label))}
             controller={review.approvedController}
+            spaceId={spaceId}
             onClose={() => setAdding(false)}
             onCreated={(updateId) => {
               setAdding(false);

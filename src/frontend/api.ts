@@ -1,6 +1,7 @@
 import { invoke } from '@forge/bridge';
 import type { ImportOutcome } from '../evidence/import';
 import type { ResolutionKind, ResolveOutcome } from '../evidence/resolve';
+import type { ProjectInfo } from '../jira/port';
 import type { PreflightResult } from '../jira/preflight';
 import type { RecordView } from '../records/record-labels';
 import type { AssessmentAnswers } from '../records/types';
@@ -65,8 +66,9 @@ export interface UpdateReview {
 export const api = {
   getSetupStatus: () => call<{ schema: SchemaReport }>('getSetupStatus'),
   retrySchemaSetup: () => call<{ queued: boolean }>('retrySchemaSetup'),
-  getPreflight: () => call<{ preflight: PreflightResult } | Failure>('getPreflight'),
-  loadSample: () => call<{ outcomes: LoadOutcome[] } | Failure>('loadSample'),
+  listSpaces: () => call<{ spaces: ProjectInfo[] } | Failure>('listSpaces'),
+  getPreflight: (spaceId: string | null) => call<{ preflight: PreflightResult } | Failure>('getPreflight', { spaceId }),
+  loadSample: (spaceId: string | null) => call<{ outcomes: LoadOutcome[] } | Failure>('loadSample', { spaceId }),
   listUpdates: () => call<{ loaded: boolean; updates: UpdateSummary[] } | Failure>('listUpdates'),
   getUpdateReview: (updateId: string, edits: Record<string, string>) =>
     call<UpdateReview | Failure>('getUpdateReview', { updateId, edits }),
@@ -80,8 +82,8 @@ export const api = {
   },
   recordResolution: (updateId: string, runId: string, kind: ResolutionKind, technicalServiceRef: string, note: string) =>
     call<ResolveOutcome>('recordResolution', { updateId, runId, kind, technicalServiceRef, note }),
-  createUpdate: (title: string, edits: Record<string, string>, controllerVersion: string, retryOf: string | null) =>
-    call<CreateUpdateOutcome>('createUpdate', { title, edits, controllerVersion, retryOf }),
+  createUpdate: (title: string, edits: Record<string, string>, controllerVersion: string, retryOf: string | null, spaceId: string | null) =>
+    call<CreateUpdateOutcome>('createUpdate', { title, edits, controllerVersion, retryOf, spaceId }),
   startOver: () => call<ResetOutcome>('startOver'),
   saveAssessment: (updateId: string, revision: number, evidence: number, answers: AssessmentAnswers) =>
     call<{ ok: true; id: string } | { ok: false; error: string }>('saveAssessment', { updateId, revision, evidence, answers }),

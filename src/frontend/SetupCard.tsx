@@ -6,10 +6,13 @@ import type { SchemaReport } from '../setup/schema';
 
 export function SetupCard({
   updates,
+  space,
   onReady,
   onLoaded,
 }: {
   updates: UpdateSummary[];
+  /** Outside a space: the picked one, or 'none' while nothing is picked. Null inside a space. */
+  space: string | null;
   /** Called once, when the database can be used. */
   onReady: () => void;
   onLoaded: () => void;
@@ -77,7 +80,7 @@ export function SetupCard({
     );
   }
 
-  if (schema.state === 'ready') return <SampleLoader updates={updates} onLoaded={onLoaded} />;
+  if (schema.state === 'ready') return space === 'none' ? null : <SampleLoader updates={updates} spaceId={space} onLoaded={onLoaded} />;
 
   return (
     <SectionMessage appearance="information" title="Getting Warrant ready">

@@ -4,24 +4,35 @@ import type { PreflightResult } from '../jira/preflight';
 import type { LoadOutcome } from '../sample/loader';
 import { api, failed, message, type UpdateSummary } from './api';
 
-export function SampleLoader({ updates, onLoaded }: { updates: UpdateSummary[]; onLoaded: () => void }) {
+export function SampleLoader({
+  updates,
+  spaceId,
+  onLoaded,
+}: {
+  updates: UpdateSummary[];
+  /** The space picked on the Apps-menu page; null inside a space. */
+  spaceId: string | null;
+  onLoaded: () => void;
+}) {
   const [preflight, setPreflight] = useState<PreflightResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    setPreflight(null);
+    setError(null);
     api
-      .getPreflight()
+      .getPreflight(spaceId)
       .then((r) => (failed(r) ? setError(r.error) : setPreflight(r.preflight)))
       .catch((e: unknown) => setError(message(e)));
-  }, []);
+  }, [spaceId]);
 
   const load = useCallback(async () => {
     setBusy(true);
     setError(null);
     try {
-      const r = await api.loadSample();
+      const r = await api.loadSample(spaceId);
       if (failed(r)) setError(r.error);
       else setPending(r.outcomes.filter((o: LoadOutcome) => o.state === 'pending-resolution').map((o) => o.updateId));
       onLoaded();
@@ -30,7 +41,7 @@ export function SampleLoader({ updates, onLoaded }: { updates: UpdateSummary[]; 
     } finally {
       setBusy(false);
     }
-  }, [onLoaded]);
+  }, [onLoaded, spaceId]);
 
   const stored = updates.filter((u) => u.stored);
   if (updates.length > 0 && stored.length === updates.length) return null;
