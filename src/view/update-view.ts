@@ -108,7 +108,7 @@ function headline(result: UpdateResult, supported: number): string {
   const runs = runsNeeded(result.cases);
   const held = result.counts['on-hold'];
   const work = runs > 0 ? `drive ${runs} new ${runs === 1 ? 'run' : 'runs'}, not ${total * 2}` : 'no new runs needed';
-  return `${supported} of ${total} cases keep their evidence: ${work}${held > 0 ? `, ${held} on hold` : ''}`;
+  return `${supported} of ${total} cases keep their evidence: ${work}${held > 0 ? `; ${held} on hold` : ''}`;
 }
 
 /** Failed car-to-car runs against the 10% of R152 6.10.1, once there are any. */

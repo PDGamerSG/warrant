@@ -62,7 +62,7 @@ export function ValueEditor({
             onChange={(o: { value: string } | null) => o && onParameter(o.value)}
           />
           <Label labelFor="warrant-value">
-            {map.label}, in {map.unit === 's' ? 'seconds' : map.unit}: the {map.meaning}
+            {map.label}: {map.meaning}
           </Label>
           <Range
             id="warrant-range"

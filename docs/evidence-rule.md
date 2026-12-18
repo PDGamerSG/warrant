@@ -60,4 +60,10 @@ Not recorded, so the lab has to confirm them: visibility (6.1.3), wind (6.1.4), 
 - The cause of a failed run that was set aside. R152 6.10.2 asks for it for any failed run.
 - Whether a declaration of influence is right. Engineers make it, and an undeclared item counts as influencing everything.
 
-Source: UN Regulation No. 152, 02 series of amendments, Supplement 3, as published in [OJ L 2024/2497](https://eur-lex.europa.eu/eli/reg/2024/2497/oj). UN Regulation No. 156 is published in OJ L 82, 9.3.2021, as 2021/388. Only the original UN/ECE texts have legal effect.
+## Editions
+
+- The cases come from UN Regulation No. 152, 02 series of amendments, Supplement 3, as published in [OJ L 2024/2497](https://eur-lex.europa.eu/eli/reg/2024/2497/oj). The sample approval was granted to that edition.
+- Supplement 4 ([ECE/TRANS/WP.29/2025/16](https://docs.un.org/en/ECE/TRANS/WP.29/2025/16)) adds paragraph 6.11: validated virtual testing for some of these tests. For an extension, the share of driven tests is agreed with the authority or its Technical Service. Warrant counts driven runs only.
+- UN Regulation No. 156 is published in OJ L 82, 9.3.2021, as 2021/388. Its 01 series ([ECE/TRANS/WP.29/2025/142](https://docs.un.org/en/ECE/TRANS/WP.29/2025/142)) inserts a paragraph, so 7.1.1.9 (b) becomes 7.1.1.10 (b). Approvals to the original version remain valid and can be extended.
+
+Only the original UN/ECE texts have legal effect.
