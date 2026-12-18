@@ -85,8 +85,8 @@ modules:
       function: fn-update-evidence
       actionVerb: GET
       description: >-
-        Returns the state of the ten UN R152 braking cases for an update's current revision: carried forward, needs
-        evidence or on hold, with the reason, lab reports, assumption and re-test task.
+        Returns the state of the ten UN R152 braking cases for an update's current revision: keeps evidence, needs new
+        runs or on hold, with the reason, lab reports, assumption and re-test task.
       inputs:
         update:
           title: Update

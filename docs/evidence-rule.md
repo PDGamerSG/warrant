@@ -18,11 +18,11 @@ For one software update revision, the rule decides for each modeled UN R152 case
 3. **Differences.** For each run, list the AEB inputs whose value differs from the new build. A run with no differences was driven on the new values.
 4. **Failures on the new values.** One unresolved failure puts the case *On hold*. Two failures, resolved or not, also put it on hold, because R152 6.10.1 allows one repeat.
 5. **What a resolved failure leaves.** After a setup fault, earlier passes still count. After any other cause, only passes driven later count.
-6. **Carried forward.** Two passing runs, or one report, with no differences. One run never closes a case (R152 6.10.1).
-7. **Carried under assumption.** Two passing runs, or one report, where each has no differences or differs only in the parameter of one active assumption that names the case. The run's value and the new value both lie in the range, and the new build has every value the assumption states. Two assumptions never combine.
+6. **Keeps evidence.** Two passing runs, or one report, with no differences. One run never closes a case (R152 6.10.1).
+7. **Keeps, by assumption.** Two passing runs, or one report, where each has no differences or differs only in the parameter of one active assumption that names the case. The run's value and the new value both lie in the range, and the new build has every value the assumption states. Two assumptions never combine.
    - Results that an assumption calls interchangeable include the failures. Steps 4 and 5 apply to all runs the assumption covers: an unresolved failure, or two failures, holds the case.
    - Once a run on the new values has failed, no assumption carries the case, even after the failure is resolved. It needs two passing runs on the new values.
-8. **Needs evidence.** Otherwise. The reason is the first that applies to any passing run:
+8. **Needs new runs.** Otherwise. The reason is the first that applies to any passing run:
    1. one run already matches, and a second is missing
    2. the passes were driven before a failure that was not a setup fault
    3. a run on the new values failed, so the assumption no longer applies
@@ -38,7 +38,7 @@ A run passes only when every check in the case passes: impact speed within the l
 
 ## New runs needed
 
-Two per case that needs evidence, or one where a passing run already matches. A case on hold counts the runs it still needs once its failures are resolved, so a failed run never lowers the total.
+Two per case that needs new runs, or one where a passing run already matches. A case on hold counts the runs it still needs once its failures are resolved, so a failed run never lowers the total.
 
 ## The value map
 
