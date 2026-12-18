@@ -12,6 +12,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      # npm ci rejects the lock file over an optional dependency of the Forge CLI
+      # (@colors/colors), even when the lock file is freshly generated.
+      - run: npm install --no-audit --no-fund
       - run: npm run check
       - run: npm run check:mistakes
