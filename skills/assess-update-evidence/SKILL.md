@@ -21,7 +21,7 @@ Warrant decides, per UN R152 test case, whether existing approval runs still sup
 | State | Meaning |
 |---|---|
 | Carried forward | Two passing runs, or one eligible report, with the same AEB inputs as the new build |
-| Carried forward under assumption | The same, except one parameter that a named, bounded assumption covers for this case |
+| Carried under assumption | The same, except one parameter that a named, bounded assumption covers for this case |
 | Needs evidence | No accepted pair; the reason says what is missing |
 | On hold | A run on the new build's inputs failed and has no documented resolution |
 | Evidence restricted | The user cannot open material evidence, so nothing else about the case is shown |

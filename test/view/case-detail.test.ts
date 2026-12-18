@@ -36,7 +36,7 @@ const detailsOf = (input: EvaluateInput) => toCaseDetails(evaluateUpdate(input),
 describe('evidence drawer', () => {
   it('shows the cited runs, each check, the values compared and the assumption used', () => {
     const d = detailsOf(sampleInput('U-102', {}, NONE))['stat-mm-40']!;
-    expect(d).toMatchObject({ stateLabel: 'Carried forward under assumption', restricted: false, thirdAttempt: null, resolvable: [] });
+    expect(d).toMatchObject({ stateLabel: 'Carried under assumption', restricted: false, thirdAttempt: null, resolvable: [] });
     expect(d.paragraphs).toEqual(['5.2.1', '5.2.1.4', '6.4', '6.10']);
     const supports = d.evidence.filter((e) => e.role === 'supports');
     expect(supports).toHaveLength(2);
@@ -67,7 +67,7 @@ describe('evidence drawer', () => {
 
   it('lists the resolution history once a failed run is resolved', () => {
     const d = detailsOf(sampleInput('U-102', {}, { ...NONE, runs: [failedRunOnTarget()], resolutions: [RESOLUTION] }))['stat-mm-40']!;
-    expect(d.stateLabel).toBe('Carried forward under assumption');
+    expect(d.stateLabel).toBe('Carried under assumption');
     expect(d.resolutions).toEqual([
       {
         id: 'res-SAMPLE-LAB-0101',

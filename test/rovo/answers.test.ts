@@ -141,7 +141,7 @@ describe('preview a change', () => {
   it('rejects a value outside the bounds, text, and an update with nothing to edit', async () => {
     const f = await loaded();
     expect(await previewChange(f.deps, { update: 'U-102', value: 9 })).toEqual({
-      error: 'aeb.ttc_brake_s must be a number between 0.3 and 3 s.',
+      error: 'aeb.ttc_brake_s must be a number between 0.6 and 1.8 s.',
     });
     expect(await previewChange(f.deps, { update: 'U-102', value: 'soon' })).toMatchObject({ error: expect.any(String) });
     expect(await previewChange(f.deps, { update: 'U-101', value: 1 })).toEqual({
@@ -156,12 +156,12 @@ describe('map a parameter', () => {
     const answer = await mapParameter(f.deps, { update: 'U-102' });
     if ('error' in answer) throw new Error(answer.error);
     expect(answer.ranges).toEqual([
-      { values: 'from 0.3 s up to but not including 1 s', supportedCases: 0, newRunsNeeded: 20, casesOnHold: 0 },
+      { values: 'from 0.6 s up to but not including 1 s', supportedCases: 0, newRunsNeeded: 20, casesOnHold: 0 },
       { values: 'from 1 s up to but not including 1.1 s', supportedCases: 5, newRunsNeeded: 10, casesOnHold: 0 },
       { values: 'exactly 1.1 s', supportedCases: 5, newRunsNeeded: 9, casesOnHold: 0 },
       { values: 'above 1.1 s and below 1.2 s', supportedCases: 5, newRunsNeeded: 10, casesOnHold: 0 },
       { values: 'exactly 1.2 s', supportedCases: 10, newRunsNeeded: 0, casesOnHold: 0 },
-      { values: 'above 1.2 s up to 3 s', supportedCases: 0, newRunsNeeded: 20, casesOnHold: 0 },
+      { values: 'above 1.2 s up to 1.8 s', supportedCases: 0, newRunsNeeded: 20, casesOnHold: 0 },
     ]);
     expect(answer.fewestNewRuns).toEqual({ newRunsNeeded: 9, values: ['exactly 1.1 s'] });
     expect(answer.valueBeforeTheUpdate).toBe('1.2 s');

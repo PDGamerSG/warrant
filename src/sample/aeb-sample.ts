@@ -150,7 +150,7 @@ export const SAMPLE_UPDATES: SampleUpdate[] = [
   },
   {
     id: 'U-102',
-    summary: 'AEB brake threshold 1.2 s to 1.1 s',
+    summary: 'AEB brake threshold change',
     fromBuildId: B0.id,
     change: { parameters: { 'aeb.ttc_brake_s': 1.1 }, components: {} },
     // Revision 1 proposed 1.15 s; the calibration study moved it to 1.1 s.

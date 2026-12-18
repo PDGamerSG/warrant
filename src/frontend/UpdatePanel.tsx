@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Box,
   Heading,
   Inline,
   Label,
@@ -15,6 +16,7 @@ import {
   TabPanel,
   Tabs,
   Text,
+  xcss,
 } from '@forge/react';
 import { segmentFor } from '../view/map-view';
 import { api, failed, message, type UpdateReview, type UpdateSummary } from './api';
@@ -27,6 +29,8 @@ import { RetestTasks } from './RetestTasks';
 import { Stats } from './Stat';
 import { ValueEditor } from './ValueEditor';
 import { ValueMap } from './ValueMap';
+
+const panel = xcss({ paddingBlockStart: 'space.150', width: '100%' });
 
 export function UpdatePanel({
   updates,
@@ -141,10 +145,13 @@ export function UpdatePanel({
       {review && (
         <Stack space="space.250">
           <Stack space="space.050">
-            <Heading size="medium">{review.view.headline}</Heading>
+            <Heading size="medium">
+              {isDraft && at ? `Trying ${text} ${map.unit}: ${10 - at.supported} of 10 cases need attention` : review.view.headline}
+            </Heading>
             <Text>
+              {isDraft ? 'Saved: ' : ''}
               {[...review.view.changes, ...review.view.componentChanges]
-                .map((c) => `${c.key}: ${c.from} to ${c.to}`)
+                .map((c) => `${c.key} ${c.from} to ${c.to}`)
                 .join(' · ')}
             </Text>
             {review.stored ? (
@@ -197,34 +204,46 @@ export function UpdatePanel({
               <Tab>The ten R152 cases</Tab>
             </TabList>
             <TabPanel>
-              {isDraft && at ? <PreviewTable review={review} at={at} /> : <CaseTable review={review} onOpen={setOpenCase} />}
+              <Box xcss={panel}>
+                {isDraft && at ? <PreviewTable review={review} at={at} /> : <CaseTable review={review} onOpen={setOpenCase} />}
+              </Box>
             </TabPanel>
             <TabPanel>
-              {map ? <ValueMap map={map} /> : <Text>{selected} changes no numeric AEB value, so there is nothing to map.</Text>}
+              <Box xcss={panel}>
+                {map ? <ValueMap map={map} /> : <Text>{selected} changes no numeric AEB value, so there is nothing to map.</Text>}
+              </Box>
             </TabPanel>
             <TabPanel>
-              {review.stored && review.canEdit ? (
-                <RetestTasks review={review} updateId={selected} onDone={() => refresh(selected)} />
-              ) : (
-                <ReviewerOnly review={review} what="create re-test tasks" />
-              )}
+              <Box xcss={panel}>
+                {review.stored && review.canEdit ? (
+                  <RetestTasks review={review} updateId={selected} onDone={() => refresh(selected)} />
+                ) : (
+                  <ReviewerOnly review={review} what="create re-test tasks" />
+                )}
+              </Box>
             </TabPanel>
             <TabPanel>
-              {review.stored && review.canEdit ? (
-                <PasteResult updateId={selected} example={review.example} caseLabel={labelOf} onImported={() => refresh(selected)} />
-              ) : (
-                <ReviewerOnly review={review} what="add results" />
-              )}
+              <Box xcss={panel}>
+                {review.stored && review.canEdit ? (
+                  <PasteResult updateId={selected} example={review.example} caseLabel={labelOf} onImported={() => refresh(selected)} />
+                ) : (
+                  <ReviewerOnly review={review} what="add results" />
+                )}
+              </Box>
             </TabPanel>
             <TabPanel>
-              {review.stored ? (
-                <Assessment key={selected} review={review} updateId={selected} onSaved={() => refresh(selected)} />
-              ) : (
-                <ReviewerOnly review={review} what="save an assessment" />
-              )}
+              <Box xcss={panel}>
+                {review.stored ? (
+                  <Assessment key={selected} review={review} updateId={selected} onSaved={() => refresh(selected)} />
+                ) : (
+                  <ReviewerOnly review={review} what="save an assessment" />
+                )}
+              </Box>
             </TabPanel>
             <TabPanel>
-              <ModeledCases />
+              <Box xcss={panel}>
+                <ModeledCases />
+              </Box>
             </TabPanel>
           </Tabs>
 

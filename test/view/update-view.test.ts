@@ -34,7 +34,7 @@ describe('update view', () => {
   it('cites the lab reports and the assumption behind a carried case', () => {
     const v = viewOf('U-102');
     const mm40 = v.rows.find((r) => r.caseId === 'stat-mm-40');
-    expect(mm40?.stateLabel).toBe('Carried forward under assumption');
+    expect(mm40?.stateLabel).toBe('Carried under assumption');
     expect(mm40?.cited).toHaveLength(2);
     expect(mm40?.cited.every((c) => c.ref.startsWith('SAMPLE-LAB-'))).toBe(true);
     expect(mm40?.assumption).toMatchObject({ id: 'EQ-1', parameter: 'aeb.ttc_brake_s', range: '1–1.2 s' });

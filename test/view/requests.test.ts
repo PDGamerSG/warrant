@@ -28,7 +28,7 @@ describe('save request', () => {
   it('applies the same value checks as the preview', () => {
     expect(parseSaveRequest({ updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 9 } })).toMatchObject({
       ok: false,
-      error: 'aeb.ttc_brake_s must be a number between 0.3 and 3 s.',
+      error: 'aeb.ttc_brake_s must be a number between 0.6 and 1.8 s.',
     });
   });
 });

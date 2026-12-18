@@ -26,7 +26,7 @@ describe('preview request validation', () => {
   it('rejects a value that is not a number in the allowed range', () => {
     expect(parsePreviewRequest({ updateId: 'U-102', edits: { 'aeb.ttc_brake_s': 'abc' } })).toEqual({
       ok: false,
-      error: 'aeb.ttc_brake_s must be a number between 0.3 and 3 s.',
+      error: 'aeb.ttc_brake_s must be a number between 0.6 and 1.8 s.',
     });
     expect(parsePreviewRequest({ updateId: 'U-102', edits: { 'aeb.ttc_brake_s': 7 } }).ok).toBe(false);
   });

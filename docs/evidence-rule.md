@@ -18,7 +18,7 @@ For one software update revision, the rule decides for each modeled UN R152 case
 3. **Differences.** For each run, list the AEB inputs whose value differs from the new build.
 4. **Failures.** If a run with no differences failed any check and has no resolution, the case is *On hold*. A resolution takes that run out; the rest must still hold up on their own.
 5. **Carried forward.** Two passing runs, or one report, with no differences. One run never closes a case (R152 6.10.1).
-6. **Carried forward under assumption.** Two passing runs, or one report, where each has no differences or differs only in the parameter of one active assumption that names the case. The run's value and the new value both lie in the range, and the new build has every baseline value. Two assumptions never combine.
+6. **Carried under assumption.** Two passing runs, or one report, where each has no differences or differs only in the parameter of one active assumption that names the case. The run's value and the new value both lie in the range, and the new build has every baseline value. Two assumptions never combine.
 7. **Needs evidence.** Otherwise. The reason is the first that applies to any passing run:
    1. one run already matches, and a second is missing
    2. a value lies outside the assumption's range

@@ -8,7 +8,7 @@ import { withUnit } from './format';
 
 export const STATE_LABEL: Record<CaseState, string> = {
   'carried-forward': 'Carried forward',
-  'carried-forward-under-assumption': 'Carried forward under assumption',
+  'carried-forward-under-assumption': 'Carried under assumption',
   'needs-evidence': 'Needs evidence',
   'on-hold': 'On hold',
   'evidence-restricted': 'Evidence restricted',

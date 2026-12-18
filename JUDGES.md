@@ -16,7 +16,7 @@ The page opens on **U-102**: the brake threshold `aeb.ttc_brake_s` moves from 1.
 
 - **5 of 10** cases keep their evidence. **9** new test runs are needed.
 - *Stationary car, 60 km/h, maximum mass* is **carried forward**: two runs were driven at exactly 1.1 s.
-- Four stationary cases are **carried forward under assumption** EQ-1, which covers 1.0 to 1.2 s for named cases only.
+- Four stationary cases are **carried under assumption** EQ-1, which covers 1.0 to 1.2 s for named cases only.
 - *Stationary car, 60 km/h, running order* **needs evidence**: one matching run exists, and R152 6.10 asks for two.
 - The four moving-car cases **need evidence**: EQ-1 does not name them.
 

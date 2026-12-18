@@ -78,12 +78,9 @@ export function ValueEditor({
       )}
       {isDraft && at && (
         <Text>
-          <Strong>
-            At {text} {map.unit}: {at.supported} of 10 cases supported, {at.runsNeeded} new runs needed.
-          </Strong>{' '}
           {lost > 0 ? `${lost} ${lost === 1 ? 'case loses its' : 'cases lose their'} evidence. ` : ''}
           {gained > 0 ? `${gained} ${gained === 1 ? 'case gains' : 'cases gain'} evidence. ` : ''}
-          Nothing is saved yet.
+          <Strong>Nothing is saved yet.</Strong>
         </Text>
       )}
     </Stack>

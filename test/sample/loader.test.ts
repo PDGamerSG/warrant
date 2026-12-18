@@ -15,7 +15,7 @@ describe('sample loader', () => {
     expect(issue.fields).toMatchObject({
       project: { id: '10000' },
       issuetype: { id: '10002' },
-      summary: 'U-102 · AEB brake threshold 1.2 s to 1.1 s',
+      summary: 'U-102 · AEB brake threshold change',
       labels: ['warrant', 'warrant-update'],
     });
     expect(issue.properties['warrant-update']).toEqual({ updateId: 'U-102' });
