@@ -20,13 +20,15 @@ import { AUTHORITY_LABEL, type RecordView } from '../records/record-labels';
 import { AUTHORITY_STATUSES, type AssessmentAnswers, type AuthorityStatus, type YesNo } from '../records/types';
 import { api, message, type UpdateReview } from './api';
 
-type Draft = Omit<AssessmentAnswers, 'affectsType' | 'approvalSought'> & {
-  affectsType: YesNo | null;
-  approvalSought: YesNo | null;
-};
+type YesNoKey = 'changesFunctions' | 'changesApprovalParameter' | 'changesInformationPackage' | 'affectsType' | 'approvalSought';
+type Draft = Omit<AssessmentAnswers, YesNoKey> & Record<YesNoKey, YesNo | null>;
 
 const EMPTY: Draft = {
   otherSystems: '',
+  changesFunctions: null,
+  changesApprovalParameter: null,
+  changesInformationPackage: null,
+  rxswinAfter: '',
   affectsType: null,
   approvalSought: null,
   rationale: '',
@@ -34,12 +36,42 @@ const EMPTY: Draft = {
   authorityReference: '',
 };
 
+/** Answers a judge can save without writing any. They describe the sample update U-102. */
+const SAMPLE: Draft = {
+  otherSystems: 'Sample: lane keeping and false reactions were reviewed separately, SUMS record 88.',
+  changesFunctions: 'no',
+  changesApprovalParameter: 'yes',
+  changesInformationPackage: 'yes',
+  rxswinAfter: 'R152-SAMPLE-0002',
+  affectsType: 'yes',
+  approvalSought: 'yes',
+  rationale: 'Sample: the brake threshold is a value the approval rests on.',
+  authorityStatus: 'notified-pending',
+  authorityReference: '',
+};
+
 const AUTHORITY_OPTIONS = AUTHORITY_STATUSES.map((value) => ({ value, label: AUTHORITY_LABEL[value] }));
 
-const yesNo = (yes: string, no: string) => [
-  { label: yes, value: 'yes' },
-  { label: no, value: 'no' },
-];
+/** One yes-or-no question, with the question as the group's name for screen readers. */
+function Question({ name, children, value, onChange }: { name: YesNoKey; children: string; value: YesNo | null; onChange: (v: YesNo) => void }) {
+  return (
+    <Stack space="space.0">
+      <Label id={`question-${name}`} labelFor={`question-${name}`}>
+        {children}
+      </Label>
+      <RadioGroup
+        aria-labelledby={`question-${name}`}
+        name={name}
+        options={[
+          { label: 'Yes', value: 'yes' },
+          { label: 'No', value: 'no' },
+        ]}
+        value={value ?? undefined}
+        onChange={(e) => onChange(e.target.value as YesNo)}
+      />
+    </Stack>
+  );
+}
 
 const STATUS_APPEARANCE = { current: 'success', 'out-of-date': 'warning', superseded: 'neutral' } as const;
 const STATUS_LABEL = { current: 'Current', 'out-of-date': 'Out of date', superseded: 'Superseded' } as const;
@@ -53,8 +85,10 @@ function RecordCard({ record }: { record: RecordView }) {
         <Text>{record.statusText}</Text>
       </Inline>
       <Text>
-        Scope: {record.scope.approval}, RXSWIN {record.scope.rxswin}. {record.scope.changes.join('; ')}. Also considered:{' '}
-        {record.scope.otherSystems}
+        Scope: {record.scope.approval}. {record.scope.changes.join('; ')}. RXSWIN {record.scope.rxswin} before,{' '}
+        {record.scope.rxswinAfter} after. Functions {record.scope.changesFunctions ? 'changed' : 'unchanged'}, approval
+        parameter {record.scope.changesApprovalParameter ? 'changed' : 'unchanged'}, information package{' '}
+        {record.scope.changesInformationPackage ? 'to be updated' : 'unchanged'}. Also considered: {record.scope.otherSystems}
       </Text>
       <Text>
         Evidence: {record.summary}, revision {record.revision}.
@@ -67,9 +101,11 @@ function RecordCard({ record }: { record: RecordView }) {
         Authority: {record.authority.label}
         {record.authority.reference ? ` (${record.authority.reference})` : ''}
       </Text>
-      {record.attention && (
-        <SectionMessage appearance="warning" title="Open point">
-          <Text>{record.attention}</Text>
+      {record.attention.length > 0 && (
+        <SectionMessage appearance="warning" title={record.attention.length === 1 ? 'One open point' : `${record.attention.length} open points`}>
+          {record.attention.map((a) => (
+            <Text key={a}>{a}</Text>
+          ))}
         </SectionMessage>
       )}
       <Inline space="space.100" alignBlock="center" shouldWrap>
@@ -77,11 +113,11 @@ function RecordCard({ record }: { record: RecordView }) {
         <User accountId={record.reviewer} />
       </Inline>
       <Inline space="space.100" alignBlock="center" shouldWrap>
-        <Text>SHA-256</Text>
-        <Code>{record.digest}</Code>
         <Lozenge appearance={record.digestVerified ? 'success' : 'danger'}>
-          {record.digestVerified ? 'Matches the snapshot' : 'Does not match'}
+          {record.digestVerified ? 'Unchanged since it was saved' : 'Changed after it was saved'}
         </Lozenge>
+        <Text>SHA-256</Text>
+        <Code>{record.digest.slice(0, 16)}</Code>
       </Inline>
     </Stack>
   );
@@ -105,15 +141,16 @@ export function Assessment({
 
   const save = async () => {
     if (review.revision === undefined || review.evidence === undefined) return;
-    if (!draft.affectsType || !draft.approvalSought) {
-      setError('Answer both notification questions.');
+    const { changesFunctions, changesApprovalParameter, changesInformationPackage, affectsType, approvalSought } = draft;
+    if (!changesFunctions || !changesApprovalParameter || !changesInformationPackage || !affectsType || !approvalSought) {
+      setError('Answer every yes-or-no question.');
       return;
     }
     setBusy(true);
     setError(null);
     setSavedId(null);
     try {
-      const answers = { ...draft, affectsType: draft.affectsType, approvalSought: draft.approvalSought };
+      const answers = { ...draft, changesFunctions, changesApprovalParameter, changesInformationPackage, affectsType, approvalSought };
       const result = await api.saveAssessment(updateId, review.revision, review.evidence, answers);
       if (result.ok) {
         setSavedId(result.id);
@@ -136,26 +173,47 @@ export function Assessment({
       <Stack space="space.050">
         <Heading size="small">Manufacturer's assessment for UN R156</Heading>
         <Text>
-          For every software update, UN R156 7.1.1.9 (b) asks whether test results no longer cover the vehicle. Saving
-          freezes the answer with a digest. A saved assessment never changes; a new one supersedes it.
+          For every software update, UN R156 asks whether test results no longer cover the vehicle (7.1.1.9 b, or 7.1.1.10 b
+          in its 01 series). The reviewer answers; Warrant freezes the evidence behind the answer. A saved assessment never
+          changes. A new one replaces it.
         </Text>
       </Stack>
 
       {savedId && (
         <SectionMessage appearance="success" title={`Saved as ${savedId}`}>
-          <Text>The snapshot and its digest are below.</Text>
+          <Text>It is listed below.</Text>
         </SectionMessage>
       )}
 
       {review.canEdit ? (
         <Stack space="space.200">
-          <Stack space="space.050">
+          <Inline>
+            <Button onClick={() => setDraft(SAMPLE)}>Fill in sample answers</Button>
+          </Inline>
+          <Stack space="space.100">
             <Heading size="xsmall">1. Scope</Heading>
             <Text>
-              From the declared dependencies: UN R152, {review.view.noImpactIdentified ? 'no AEB input changed' : 'AEB inputs changed'}.{' '}
-              {[...review.view.changes, ...review.view.componentChanges].map((c) => `${c.key}: ${c.from} to ${c.to}`).join('; ')}.
+              {[...review.view.changes, ...review.view.componentChanges].map((c) => `${c.label}: ${c.from} to ${c.to}`).join('; ') ||
+                'No change from the approved software'}
+              . {review.view.noImpactIdentified ? 'No braking value changed.' : 'Braking values changed.'}
             </Text>
-            <Label labelFor="warrant-scope">What else did you consider outside the ten modeled cases?</Label>
+            <Question name="changesFunctions" value={draft.changesFunctions} onChange={(v) => set({ changesFunctions: v })}>
+              Does the update add, alter or enable a function?
+            </Question>
+            <Question name="changesApprovalParameter" value={draft.changesApprovalParameter} onChange={(v) => set({ changesApprovalParameter: v })}>
+              Does it change a value the approval rests on?
+            </Question>
+            <Question name="changesInformationPackage" value={draft.changesInformationPackage} onChange={(v) => set({ changesInformationPackage: v })}>
+              Does the information package have to change?
+            </Question>
+            <Label labelFor="warrant-rxswin">RXSWIN after the update</Label>
+            <Textfield
+              id="warrant-rxswin"
+              name="rxswinAfter"
+              value={draft.rxswinAfter}
+              onChange={(e) => set({ rxswinAfter: String(e.target.value ?? '') })}
+            />
+            <Label labelFor="warrant-scope">What else did you look at, outside the ten cases?</Label>
             <TextArea
               id="warrant-scope"
               name="otherSystems"
@@ -170,28 +228,19 @@ export function Assessment({
           <Stack space="space.050">
             <Heading size="xsmall">2. Evidence</Heading>
             <Text>
-              Frozen from revision {review.revision}: {supported} of {review.view.rows.length} modeled cases supported,{' '}
-              {review.newRunsNeeded} new runs needed. The engine answers this one; you cannot edit it.
+              From revision {review.revision}: {supported} of {review.view.rows.length} cases keep their evidence,{' '}
+              {review.newRunsNeeded} new runs needed. The rules answer this one; you cannot edit it.
             </Text>
           </Stack>
 
           <Stack space="space.050">
             <Heading size="xsmall">3. Notification</Heading>
-            <RadioGroup
-              name="affectsType"
-              options={yesNo(
-                "Affects the approved type's performance or documentation",
-                "Does not affect the approved type's performance or documentation",
-              )}
-              value={draft.affectsType ?? undefined}
-              onChange={(e) => set({ affectsType: e.target.value as YesNo })}
-            />
-            <RadioGroup
-              name="approvalSought"
-              options={yesNo('Approval was sought', 'Approval was not sought')}
-              value={draft.approvalSought ?? undefined}
-              onChange={(e) => set({ approvalSought: e.target.value as YesNo })}
-            />
+            <Question name="affectsType" value={draft.affectsType} onChange={(v) => set({ affectsType: v })}>
+              Does the change affect the approved type's performance or documentation?
+            </Question>
+            <Question name="approvalSought" value={draft.approvalSought} onChange={(v) => set({ approvalSought: v })}>
+              Was approval sought?
+            </Question>
             <Label labelFor="warrant-rationale">Why</Label>
             <TextArea
               id="warrant-rationale"
@@ -223,7 +272,7 @@ export function Assessment({
 
           <Inline space="space.100">
             <Button appearance="primary" onClick={() => void save()} isDisabled={busy}>
-              {busy ? 'Saving…' : latest ? `Save assessment, superseding ${latest.id}` : 'Save assessment'}
+              {busy ? 'Saving…' : latest ? `Save assessment, replacing ${latest.id}` : 'Save assessment'}
             </Button>
           </Inline>
           {error && (
@@ -235,6 +284,11 @@ export function Assessment({
       ) : (
         <Text>Only people who can edit {review.issueKey} can assess this update.</Text>
       )}
+
+      <Text>
+        Kept in your software update management system, not here: integrity data, target vehicles and their configuration,
+        installation conditions, safe execution, and verification of the update (R156 7.1.2).
+      </Text>
 
       <Stack space="space.200">
         <Heading size="small">Saved assessments</Heading>

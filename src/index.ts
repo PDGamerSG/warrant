@@ -1,5 +1,6 @@
 export { handler } from './resolvers';
 export {
+  createRetestTasksAction,
   explainCaseAction,
   listUpdatesAction,
   mapParameterAction,

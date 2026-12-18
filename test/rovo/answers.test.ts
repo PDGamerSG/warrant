@@ -44,13 +44,13 @@ describe('update evidence', () => {
     const answer = await getUpdateEvidence(f.deps, { update: 'u-102' });
     if ('error' in answer) throw new Error(answer.error);
     expect(answer).toMatchObject({ update: 'U-102', issue: 'KAN-2', revision: 2, newRunsNeeded: 9 });
-    expect(answer.changes).toEqual(['aeb.ttc_brake_s: 1.2 s to 1.1 s']);
+    expect(answer.changes).toEqual(['Brake threshold (aeb.ttc_brake_s): 1.2 s to 1.1 s']);
     expect(answer.cases).toHaveLength(10);
     expect(answer.cases.find((c) => c.caseId === 'stat-mm-60')).toMatchObject({
       state: 'Keeps evidence',
       sources: ['SAMPLE-LAB-0021', 'SAMPLE-LAB-0022'],
     });
-    expect(answer.cases.find((c) => c.caseId === 'stat-mm-40')).toMatchObject({ assumption: 'EQ-1 (aeb.ttc_brake_s 1–1.2 s)' });
+    expect(answer.cases.find((c) => c.caseId === 'stat-mm-40')).toMatchObject({ assumption: 'EQ-1 (Brake threshold 1–1.2 s)' });
   });
 
   it('accepts the Jira issue key and the issue the user is looking at', async () => {

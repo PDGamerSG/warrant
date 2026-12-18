@@ -8,8 +8,9 @@ import type { LoadOutcome } from '../sample/loader';
 import type { SchemaReport } from '../setup/schema';
 import type { TaskState } from '../store/types';
 import type { ConfirmResult } from '../tasks/confirm';
+import type { CreateUpdateOutcome } from '../updates/create';
+import type { ResetOutcome } from '../updates/reset';
 import type { SaveOutcome } from '../updates/revisions';
-import type { EditableParameter } from '../view/edits';
 import type { CaseDetail } from '../view/case-detail';
 import type { IssueSummary } from '../view/issue-summary';
 import type { MapView } from '../view/map-view';
@@ -20,12 +21,11 @@ async function call<T>(key: string, payload?: Record<string, unknown>): Promise<
   return (await invoke<T>(key, payload)) as T;
 }
 
-type Failure = { error: string };
+type Failure = { error: string; deleted?: boolean };
 
 export interface UpdateSummary {
   id: string;
   summary: string;
-  editable: EditableParameter[];
   stored: boolean;
   issueKey: string | null;
   currentRevision: number | null;
@@ -50,8 +50,11 @@ export interface UpdateReview {
   issueKey?: string;
   view: UpdateView;
   details: Record<string, CaseDetail>;
-  map: MapView | null;
+  /** One per value a reviewer can try, the changed ones first. */
+  maps: MapView[];
   newRunsNeeded: number;
+  /** Version of the braking controller in the approved software. */
+  approvedController: string;
   records: RecordView[];
   /** A failed stationary 40 km/h run on the current build, ready to paste. */
   example?: string;
@@ -75,8 +78,11 @@ export const api = {
     const r = await call<ImportOutcome | Failure>('importRun', { updateId, text });
     return 'error' in r ? { ok: false, errors: [r.error] } : r;
   },
-  recordResolution: (updateId: string, runId: string, kind: ResolutionKind, note: string) =>
-    call<ResolveOutcome>('recordResolution', { updateId, runId, kind, note }),
+  recordResolution: (updateId: string, runId: string, kind: ResolutionKind, technicalServiceRef: string, note: string) =>
+    call<ResolveOutcome>('recordResolution', { updateId, runId, kind, technicalServiceRef, note }),
+  createUpdate: (title: string, edits: Record<string, string>, controllerVersion: string, retryOf: string | null) =>
+    call<CreateUpdateOutcome>('createUpdate', { title, edits, controllerVersion, retryOf }),
+  startOver: () => call<ResetOutcome>('startOver'),
   saveAssessment: (updateId: string, revision: number, evidence: number, answers: AssessmentAnswers) =>
     call<{ ok: true; id: string } | { ok: false; error: string }>('saveAssessment', { updateId, revision, evidence, answers }),
   getIssueSummary: () => call<{ summary: IssueSummary | null } | Failure>('getIssueSummary'),

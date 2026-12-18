@@ -31,9 +31,14 @@ export function SetupCard({ updates, onLoaded }: { updates: UpdateSummary[]; onL
     }
   }, [refresh]);
 
+  // Setup runs in the background after install, so look again until it is done.
+  const pending = schema?.state !== 'ready';
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+    if (!pending) return undefined;
+    const timer = setInterval(() => void refresh(), 3000);
+    return () => clearInterval(timer);
+  }, [refresh, pending]);
 
   if (failed) {
     return (
@@ -56,11 +61,11 @@ export function SetupCard({ updates, onLoaded }: { updates: UpdateSummary[]; onL
   if (schema.state === 'ready') return <SampleLoader updates={updates} onLoaded={onLoaded} />;
 
   return (
-    <SectionMessage appearance="information" title="Setting up the database">
+    <SectionMessage appearance="information" title="Getting Warrant ready">
       <Stack space="space.100">
         <Text>
-          {schema.applied} of {schema.required} setup steps applied. Setup runs in the background after install and
-          usually finishes within a minute.
+          Step {schema.applied} of {schema.required}. This runs once after install and usually takes under a minute. The
+          page continues by itself.
         </Text>
         <Inline space="space.100">
           <Button appearance="primary" onClick={() => void retry()} isDisabled={busy}>

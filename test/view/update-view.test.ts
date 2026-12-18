@@ -37,11 +37,11 @@ describe('update view', () => {
     expect(mm40?.stateLabel).toBe('Keeps, by assumption');
     expect(mm40?.cited).toHaveLength(2);
     expect(mm40?.cited.every((c) => c.ref.startsWith('SAMPLE-LAB-'))).toBe(true);
-    expect(mm40?.assumption).toMatchObject({ id: 'EQ-1', parameter: 'aeb.ttc_brake_s', range: '1–1.2 s' });
+    expect(mm40?.assumption).toMatchObject({ id: 'EQ-1', parameter: 'Brake threshold', range: '1–1.2 s' });
   });
 
   it('lists the changed parameters with old and new values', () => {
     const v = viewOf('U-102', { 'aeb.ttc_brake_s': 0.9 });
-    expect(v.changes).toEqual([{ key: 'aeb.ttc_brake_s', from: '1.2 s', to: '0.9 s' }]);
+    expect(v.changes).toEqual([{ key: 'aeb.ttc_brake_s', label: 'Brake threshold', from: '1.2 s', to: '0.9 s' }]);
   });
 });

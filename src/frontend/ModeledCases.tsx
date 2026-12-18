@@ -1,5 +1,5 @@
 import React from 'react';
-import { DynamicTable, Heading, Stack, Text } from '@forge/react';
+import { DynamicTable, Heading, Stack, Strong, Text } from '@forge/react';
 import { MODELED_CASES, R152_SOURCE, closingSpeed, impactSpeedLimit } from '../engine/regulation';
 import type { TestCase } from '../engine/types';
 
@@ -35,12 +35,38 @@ export function ModeledCases() {
     ],
   }));
   return (
-    <Stack space="space.100">
-      <Heading size="small">Modeled R152 cases</Heading>
-      <Text>
-        M1 car-to-car cases from {R152_SOURCE}. Each case needs two passing runs that pass every check: impact speed,
-        warning timing, warning modes, braking demand and activation.
-      </Text>
+    <Stack space="space.200">
+      <Stack space="space.050">
+        <Heading size="small">Words used here</Heading>
+        <Text>
+          <Strong>Case:</Strong> one test the regulation asks for: a target, a speed and how heavily the car is loaded.
+          Each case needs two passing runs, so ten cases make twenty runs.
+        </Text>
+        <Text>
+          <Strong>Maximum mass and running order:</Strong> the car fully loaded, and the car ready to drive with almost
+          nothing in it.
+        </Text>
+        <Text>
+          <Strong>Keeps evidence:</Strong> two earlier passing runs were driven with exactly the new braking values.
+        </Text>
+        <Text>
+          <Strong>Keeps, by assumption:</Strong> one value differs, and a named engineer accepted that results do not change
+          within a stated range (EQ-1, EQ-2). Assumptions never combine, and one ends when a run on the new value fails.
+        </Text>
+        <Text>
+          <Strong>On hold:</Strong> a run that counts for the case failed, and nobody has documented why.
+        </Text>
+        <Text>
+          <Strong>RXSWIN:</Strong> the software number UN R156 uses to tie a car's software to its approval.
+        </Text>
+      </Stack>
+      <Stack space="space.050">
+        <Heading size="small">The ten cases</Heading>
+        <Text>
+          Car-to-car tests for passenger cars from {R152_SOURCE}, the edition the sample approval was granted to. A run passes
+          only if every check does: impact speed, warning timing, warning modes, braking demand and activation.
+        </Text>
+      </Stack>
       <DynamicTable head={head} rows={rows} />
     </Stack>
   );

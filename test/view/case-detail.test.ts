@@ -40,7 +40,7 @@ describe('evidence drawer', () => {
     expect(d.paragraphs).toEqual(['5.2.1', '5.2.1.4', '6.4', '6.10']);
     const supports = d.evidence.filter((e) => e.role === 'supports');
     expect(supports).toHaveLength(2);
-    expect(supports[0]!.differences).toEqual([{ key: 'aeb.ttc_brake_s', evidence: '1.2 s', target: '1.1 s' }]);
+    expect(supports[0]!.differences).toEqual([{ key: 'aeb.ttc_brake_s', label: 'Brake threshold', evidence: '1.2 s', target: '1.1 s' }]);
     expect(supports[0]!.checks.map((c) => [c.label, c.passed])).toEqual([
       ['Impact speed', true],
       ['Collision warning at least 0.8 s before emergency braking', true],
@@ -49,7 +49,7 @@ describe('evidence drawer', () => {
       ['Activation across 10–60 km/h', true],
     ]);
     expect(supports[0]!.checks[0]!.detail).toBe('0 km/h measured, limit 0 km/h');
-    expect(d.assumption).toMatchObject({ id: 'EQ-1', parameter: 'aeb.ttc_brake_s', range: '1–1.2 s', approvedAt: '2026-08-20' });
+    expect(d.assumption).toMatchObject({ id: 'EQ-1', parameter: 'Brake threshold', range: '1–1.2 s', approvedAt: '2026-08-20' });
     expect(d.assumption?.basis).toMatch(/CS-14/);
   });
 
@@ -57,7 +57,7 @@ describe('evidence drawer', () => {
     const d = detailsOf(sampleInput('U-102', {}, { ...NONE, runs: [failedRunOnTarget()] }))['stat-mm-40']!;
     expect(d.stateLabel).toBe('On hold');
     const [first, ...rest] = d.evidence;
-    expect(first).toMatchObject({ id: 'run-SAMPLE-LAB-0101', role: 'holds', passed: false, resolved: false, note: 'Same AEB inputs as the new build.' });
+    expect(first).toMatchObject({ id: 'run-SAMPLE-LAB-0101', role: 'holds', passed: false, resolved: false, note: 'Driven on the same braking values as the new software.' });
     expect(first!.checks[0]).toMatchObject({ label: 'Impact speed', passed: false, detail: '12 km/h measured, limit 0 km/h' });
     expect(rest.filter((e) => e.passed)).toHaveLength(2);
     expect(d.thirdAttempt).toMatchObject({ sameInputFailed: 1, sameInputPassed: 0 });

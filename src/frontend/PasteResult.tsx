@@ -46,12 +46,18 @@ export function PasteResult({
 
   return (
     <Stack space="space.100">
-      <Heading size="small">Paste a result</Heading>
+      <Heading size="small">Add a test result</Heading>
       <Text>
-        Paste one test run with its header row, as CSV or tab-separated values copied from a spreadsheet. Warrant checks
-        the format and ranges; the engine then decides whether the run counts for its case.
+        Paste one run with its header row, copied from a spreadsheet or a CSV file. Warrant checks it, and the rules decide
+        what it means for its case. To see what a failed run does, use the sample.
       </Text>
-      <Text>Columns: {RUN_COLUMNS.join(', ')}</Text>
+      {example && (
+        <Inline>
+          <Button onClick={() => setText(example)} isDisabled={busy}>
+            Fill in a sample failed run
+          </Button>
+        </Inline>
+      )}
       <Label labelFor="warrant-paste">Result row</Label>
       <TextArea
         id="warrant-paste"
@@ -66,12 +72,8 @@ export function PasteResult({
         <Button appearance="primary" onClick={() => void submit()} isDisabled={busy || text.trim() === ''}>
           {busy ? 'Importing…' : 'Import result'}
         </Button>
-        {example && (
-          <Button onClick={() => setText(example)} isDisabled={busy}>
-            Fill in a sample failed run
-          </Button>
-        )}
       </Inline>
+      <Text>Columns: {RUN_COLUMNS.join(', ')}</Text>
       {outcome?.ok && (
         <SectionMessage appearance={outcome.failedChecks.length > 0 ? 'warning' : 'success'} title={`Imported ${outcome.run.ref}`}>
           <Text>

@@ -31,16 +31,18 @@ export const SAMPLE_APPROVAL: Approval = {
   cases: MODELED_CASES,
 };
 
+const REVIEWED = { by: 'System engineer (sample)', date: '2026-02-03' };
+
 export const SAMPLE_PARAMETERS: ParameterDef[] = [
   { key: 'aeb.ttc_brake_s', label: 'Brake threshold', unit: 's', influences: ['aeb'] },
   { key: 'aeb.warn_lead_s', label: 'Warning lead time', unit: 's', influences: ['aeb'] },
   { key: 'aeb.max_speed_kph', label: 'Highest active speed', unit: 'km/h', influences: ['aeb'], boundsActivation: true },
-  { key: 'ivi.theme', label: 'Display theme', unit: '', influences: ['infotainment'] },
+  { key: 'ivi.theme', label: 'Display theme', unit: '', influences: ['infotainment'], declaration: { ...REVIEWED, basis: 'Interface review IR-31 (sample): not read by any braking function.' } },
 ];
 
 export const SAMPLE_COMPONENTS: ComponentDef[] = [
   { key: 'aeb-ctrl', label: 'Braking controller', influences: ['aeb'] },
-  { key: 'ivi-app', label: 'Media app', influences: ['infotainment'] },
+  { key: 'ivi-app', label: 'Media app', influences: ['infotainment'], declaration: { ...REVIEWED, basis: 'Interface review IR-31 (sample): no signal to the braking controller.' } },
 ];
 
 /** The approved software. Every update starts from it. */

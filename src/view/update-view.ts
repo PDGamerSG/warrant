@@ -4,7 +4,7 @@
 import type { EvaluateInput } from '../engine/evaluate';
 import { runsNeeded } from '../engine/effort';
 import { caseLabel } from '../engine/regulation';
-import type { CaseResult, CaseState, NeedsEvidenceReason, UpdateResult } from '../engine/types';
+import { AEB, type CaseResult, type CaseState, type NeedsEvidenceReason, type UpdateResult } from '../engine/types';
 import { withUnit } from './format';
 
 export const STATE_LABEL: Record<CaseState, string> = {
@@ -57,8 +57,10 @@ export interface UpdateView {
   activationRangeChanged: boolean;
   /** Null while no run has failed, or when part of the evidence is hidden. */
   failedRuns: { text: string; aboveLimit: boolean } | null;
-  changes: Array<{ key: string; from: string; to: string }>;
-  componentChanges: Array<{ key: string; from: string; to: string }>;
+  changes: Array<{ key: string; label: string; from: string; to: string }>;
+  componentChanges: Array<{ key: string; label: string; from: string; to: string }>;
+  /** For changed items declared not to influence braking: who said so, when and why. */
+  declarations: Array<{ item: string; by: string; date: string; basis: string }>;
   rows: UpdateViewRow[];
 }
 
@@ -69,7 +71,7 @@ function why(c: CaseResult, assumptionParam?: string): string {
         ? 'An eligible test report on matching inputs.'
         : 'Two passing runs on matching inputs.';
     case 'carried-forward-under-assumption':
-      return `Two passing runs; the change to ${assumptionParam ?? 'one parameter'} is covered by ${c.assumptionId}.`;
+      return `Two passing runs; the change to ${assumptionParam ?? 'one value'} is covered by assumption ${c.assumptionId}.`;
     case 'needs-evidence':
       return REASON_TEXT[c.reason ?? 'no-compatible-evidence'];
     case 'on-hold':
@@ -122,6 +124,8 @@ function failedShare(result: UpdateResult): UpdateView['failedRuns'] {
 
 export function toUpdateView(result: UpdateResult, input: EvaluateInput): UpdateView {
   const units = new Map(input.parameters.map((p) => [p.key, p.unit]));
+  const labels = new Map([...input.parameters, ...input.components].map((d) => [d.key, d.label]));
+  const changed = new Set([...result.changedParameters, ...result.changedComponents]);
   const runs = new Map(input.evidence.runs.map((r) => [r.id, r]));
   const reports = new Map(input.evidence.reports.map((r) => [r.id, r]));
   const assumptions = new Map(input.evidence.assumptions.map((a) => [a.id, a]));
@@ -144,13 +148,13 @@ export function toUpdateView(result: UpdateResult, input: EvaluateInput): Update
       caseLabel: tc ? caseLabel(tc) : c.caseId,
       state: c.state,
       stateLabel: STATE_LABEL[c.state],
-      why: why(c, a?.parameter),
+      why: why(c, a ? (labels.get(a.parameter) ?? a.parameter).toLowerCase() : undefined),
       nextAction: nextAction(c),
       cited,
       ...(a && {
         assumption: {
           id: a.id,
-          parameter: a.parameter,
+          parameter: labels.get(a.parameter) ?? a.parameter,
           range: `${a.lo}–${a.hi}${unit ? ` ${unit}` : ''}`,
           basis: a.basis,
           reviewer: a.reviewer,
@@ -173,13 +177,23 @@ export function toUpdateView(result: UpdateResult, input: EvaluateInput): Update
     noImpactIdentified: result.noImpactIdentified,
     activationRangeChanged: result.activationRangeChanged,
     failedRuns: failedShare(result),
+    declarations: [...input.parameters, ...input.components]
+      .filter((d) => changed.has(d.key) && d.influences !== null && !d.influences.includes(AEB))
+      .map((d) => ({
+        item: d.label,
+        by: d.declaration?.by ?? 'nobody on record',
+        date: d.declaration?.date ?? '—',
+        basis: d.declaration?.basis ?? 'No basis recorded.',
+      })),
     changes: result.changedParameters.map((key) => ({
       key,
+      label: labels.get(key) ?? key,
       from: withUnit(fromBuild.parameters[key], units.get(key)),
       to: withUnit(toBuild.parameters[key], units.get(key)),
     })),
     componentChanges: result.changedComponents.map((key) => ({
       key,
+      label: labels.get(key) ?? key,
       from: fromBuild.components[key] ?? '—',
       to: toBuild.components[key] ?? '—',
     })),

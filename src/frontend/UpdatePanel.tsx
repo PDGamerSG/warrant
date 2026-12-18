@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Box,
+  Button,
   Heading,
   Inline,
   Label,
@@ -24,13 +25,16 @@ import { Assessment } from './Assessment';
 import { CaseTable, PreviewTable } from './CaseTable';
 import { EvidenceDrawer } from './EvidenceDrawer';
 import { ModeledCases } from './ModeledCases';
+import { NewUpdate } from './NewUpdate';
 import { PasteResult } from './PasteResult';
 import { RetestTasks } from './RetestTasks';
+import { StartOver } from './StartOver';
 import { Stats } from './Stat';
 import { ValueEditor } from './ValueEditor';
 import { ValueMap } from './ValueMap';
 
 const panel = xcss({ paddingBlockStart: 'space.150', width: '100%' });
+const grow = xcss({ flexGrow: 1, minWidth: '320px' });
 
 export function UpdatePanel({
   updates,
@@ -43,48 +47,63 @@ export function UpdatePanel({
 }) {
   const [selected, setSelected] = useState(initialUpdate);
   const [review, setReview] = useState<UpdateReview | null>(null);
+  const [parameter, setParameter] = useState<string | null>(null);
   const [value, setValue] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [openCase, setOpenCase] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  // Only the newest request may change the page: a slow answer for another update is dropped.
+  const latest = useRef(0);
 
   const refresh = useCallback(async (updateId: string) => {
+    const mine = ++latest.current;
     setLoading(true);
     setError(null);
+    setDeleted(false);
     try {
       const result = await api.getUpdateReview(updateId, {});
+      if (mine !== latest.current) return;
       if (failed(result)) {
         setReview(null);
         setError(result.error);
+        setDeleted(result.deleted === true);
       } else {
         setReview(result);
         setValue(null);
       }
     } catch (e) {
-      setError(message(e));
+      if (mine === latest.current) setError(message(e));
     } finally {
-      setLoading(false);
+      if (mine === latest.current) setLoading(false);
     }
   }, []);
 
   const current = updates.find((u) => u.id === selected);
-  const storedKey = `${current?.stored}-${current?.currentRevision}`;
+  const storedKey = `${selected}-${current?.stored}-${current?.currentRevision}`;
+  const loadedKey = useRef('');
 
   useEffect(() => {
     setNotice(null);
     setOpenCase(null);
+    setParameter(null);
     setReview(null);
   }, [selected]);
 
   useEffect(() => {
+    if (loadedKey.current === storedKey) return;
+    loadedKey.current = storedKey;
     void refresh(selected);
   }, [selected, storedKey, refresh]);
 
-  const map = review?.map ?? null;
+  const maps = review?.maps ?? [];
+  const map = maps.find((m) => m.parameter === parameter) ?? maps[0] ?? null;
   const text = value ?? String(map?.proposed ?? '');
   const at = map && text.trim() !== '' ? segmentFor(map, Number(text)) : undefined;
   const isDraft = map !== null && at !== undefined && Number(text) !== map.proposed;
+  const trying = isDraft ? `${map.label.toLowerCase()} ${text} ${map.unit}` : null;
 
   const save = async () => {
     if (!map || !review?.stored || review.revision === undefined) return;
@@ -93,7 +112,8 @@ export function UpdatePanel({
     try {
       const result = await api.saveRevision(selected, review.revision, { [map.parameter]: text });
       if (result.ok) {
-        // Show the new revision's cases before saying it is saved.
+        // The list will report the new revision; this review already has it.
+        loadedKey.current = `${selected}-true-${result.revision}`;
         await refresh(selected);
         setNotice(`Saved as revision ${result.revision}.`);
         onChanged();
@@ -111,79 +131,110 @@ export function UpdatePanel({
   const openRow = openCase ? review?.view.rows.find((r) => r.caseId === openCase) : undefined;
   const openDetail = openCase ? review?.details[openCase] : undefined;
   const labelOf = (id: string) => review?.view.rows.find((r) => r.caseId === id)?.caseLabel ?? id;
-  const supported = review?.view.rows.filter((r) => r.state.startsWith('carried-forward')).length ?? 0;
-  const onHold = review?.view.rows.filter((r) => r.state === 'on-hold').length ?? 0;
-  const shown = isDraft && at ? { supported: at.supported, runs: at.runsNeeded, hold: at.onHold } : { supported, runs: review?.newRunsNeeded ?? 0, hold: onHold };
+  const total = review?.view.rows.length ?? 10;
+  const kept = review?.view.rows.filter((r) => r.state.startsWith('carried-forward')).length ?? 0;
+  const held = review?.view.rows.filter((r) => r.state === 'on-hold').length ?? 0;
+  const shown =
+    isDraft && at
+      ? { kept: at.supported, runs: at.runsNeeded, held: at.onHold }
+      : { kept, runs: review?.newRunsNeeded ?? 0, held };
+  const changes = review ? [...review.view.changes, ...review.view.componentChanges] : [];
 
   return (
     <Stack space="space.200">
-      <Stack space="space.050">
-        <Label labelFor="warrant-update">Software update</Label>
-        <Select
-          inputId="warrant-update"
-          options={options}
-          value={options.find((o) => o.value === selected)}
-          onChange={(option: { value: string } | null) => option && setSelected(option.value)}
-        />
-      </Stack>
+      <Inline space="space.150" alignBlock="end" shouldWrap rowSpace="space.100">
+        <Box xcss={grow}>
+          <Stack space="space.050">
+            <Label labelFor="warrant-update">Software update</Label>
+            <Select
+              inputId="warrant-update"
+              options={options}
+              value={options.find((o) => o.value === selected)}
+              onChange={(option: { value: string } | null) => option && setSelected(option.value)}
+            />
+          </Stack>
+        </Box>
+        {review?.stored && <Button onClick={() => setAdding(true)}>Assess another change</Button>}
+      </Inline>
 
       {notice && (
         <SectionMessage appearance="success" title={notice}>
-          <Text>The cases below are evaluated for the new revision.</Text>
+          <Text>The cases below are decided for the new revision.</Text>
         </SectionMessage>
       )}
       {error && (
-        <SectionMessage appearance="error" title="That did not work">
+        <SectionMessage appearance="error" title={deleted ? 'The Jira work item is gone' : 'That did not work'}>
           <Text>{error}</Text>
         </SectionMessage>
       )}
       {loading && !review && (
         <Inline space="space.100" alignBlock="center">
-          <Spinner size="small" label="Evaluating" />
-          <Text>Evaluating the update…</Text>
+          <Spinner size="small" label="Deciding the cases" />
+          <Text>Deciding the cases…</Text>
         </Inline>
       )}
 
       {review && (
-        <Stack space="space.250">
-          <Stack space="space.050">
-            <Heading size="medium">
-              {isDraft && at ? `Trying ${text} ${map.unit}: ${10 - at.supported} of 10 cases need attention` : review.view.headline}
-            </Heading>
-            <Text>
-              {isDraft ? 'Saved: ' : ''}
-              {[...review.view.changes, ...review.view.componentChanges]
-                .map((c) => `${c.key} ${c.from} to ${c.to}`)
-                .join(' · ')}
-            </Text>
-            {review.stored ? (
+        <Stack space="space.300">
+          <Stack space="space.150">
+            <Stack space="space.050">
+              <Heading size="medium">
+                {trying && at
+                  ? `With ${trying}: ${at.supported} of ${total} cases keep their evidence, ${at.runsNeeded} new runs`
+                  : review.view.headline}
+              </Heading>
               <Text>
-                <Link href={`/browse/${review.issueKey ?? ''}`}>{review.issueKey ?? ''}</Link> · revision {review.revision} ·
-                build {review.buildId}
-                {review.canEdit ? '' : ' · you can read this update but not change it'}
+                {trying ? 'Saved revision: ' : ''}
+                {changes.length > 0
+                  ? changes.map((c) => `${c.label} ${c.from} to ${c.to}`).join(' · ')
+                  : 'No change from the approved software'}
+                {'. Approved on '}
+                {total * 2} test runs.
               </Text>
-            ) : (
-              <Text>Preview. Load the sample above to save revisions and create re-test tasks.</Text>
-            )}
+              {review.stored ? (
+                <Text>
+                  <Link href={`/browse/${review.issueKey ?? ''}`}>{review.issueKey ?? ''}</Link> · revision {review.revision} ·
+                  build {review.buildId}
+                  {review.canEdit ? '' : ' · you can read this update but not change it'}
+                </Text>
+              ) : (
+                <Text>This is a preview. Load the sample above to save values and create tasks.</Text>
+              )}
+            </Stack>
+            <Stats
+              items={[
+                { value: `${shown.kept} of ${total}`, label: 'cases keep their evidence' },
+                { value: String(shown.runs), label: `new runs, instead of ${total * 2}` },
+                { value: String(shown.held), label: 'cases on hold' },
+              ]}
+            />
           </Stack>
 
-          <Stats
-            items={[
-              { value: `${shown.supported} of 10`, label: 'cases keep their evidence' },
-              { value: String(shown.runs), label: 'new test runs needed' },
-              { value: String(shown.hold), label: 'cases on hold' },
-            ]}
-          />
-
+          {review.view.declarations.map((d) => (
+            <SectionMessage key={d.item} appearance="information" title={`${d.item}: declared not to affect braking`}>
+              <Text>
+                By {d.by} on {d.date}. {d.basis} The answer above rests on this.
+              </Text>
+            </SectionMessage>
+          ))}
           {review.view.activationRangeChanged && (
-            <SectionMessage appearance="warning" title="Changed activation range requires review">
-              <Text>A parameter that bounds where AEB activates changed. Warrant does not judge this; a reviewer must.</Text>
+            <SectionMessage appearance="warning" title="The speed range of emergency braking changed">
+              <Text>Warrant does not judge this. A reviewer has to look at it.</Text>
+            </SectionMessage>
+          )}
+          {review.view.failedRuns && (
+            <SectionMessage
+              appearance={review.view.failedRuns.aboveLimit ? 'error' : 'information'}
+              title={review.view.failedRuns.aboveLimit ? 'Too many failed runs' : 'Failed runs so far'}
+            >
+              <Text>{review.view.failedRuns.text}</Text>
             </SectionMessage>
           )}
 
           {map && (
             <ValueEditor
               updateId={selected}
+              maps={maps}
               map={map}
               text={text}
               at={at}
@@ -191,6 +242,10 @@ export function UpdatePanel({
               nextRevision={(review.revision ?? 0) + 1}
               canSave={review.stored && review.canEdit}
               busy={loading}
+              onParameter={(key) => {
+                setParameter(key);
+                setValue(null);
+              }}
               onChange={setValue}
               onSave={() => void save()}
               onReset={() => setValue(null)}
@@ -200,11 +255,11 @@ export function UpdatePanel({
           <Tabs id="warrant-tabs">
             <TabList>
               <Tab>Cases</Tab>
-              <Tab>Value map</Tab>
               <Tab>Re-test tasks</Tab>
               <Tab>Add a result</Tab>
               <Tab>Assessment</Tab>
-              <Tab>The ten R152 cases</Tab>
+              <Tab>All values</Tab>
+              <Tab>Help</Tab>
             </TabList>
             <TabPanel>
               <Box xcss={panel}>
@@ -213,13 +268,8 @@ export function UpdatePanel({
             </TabPanel>
             <TabPanel>
               <Box xcss={panel}>
-                {map ? <ValueMap map={map} /> : <Text>{selected} changes no numeric AEB value, so there is nothing to map.</Text>}
-              </Box>
-            </TabPanel>
-            <TabPanel>
-              <Box xcss={panel}>
                 {review.stored && review.canEdit ? (
-                  <RetestTasks review={review} updateId={selected} onDone={() => refresh(selected)} />
+                  <RetestTasks review={review} trying={trying} updateId={selected} onDone={() => refresh(selected)} />
                 ) : (
                   <ReviewerOnly review={review} what="create re-test tasks" />
                 )}
@@ -228,7 +278,12 @@ export function UpdatePanel({
             <TabPanel>
               <Box xcss={panel}>
                 {review.stored && review.canEdit ? (
-                  <PasteResult updateId={selected} example={review.example} caseLabel={labelOf} onImported={() => refresh(selected)} />
+                  <PasteResult
+                    updateId={selected}
+                    example={review.example}
+                    caseLabel={labelOf}
+                    onImported={() => refresh(selected)}
+                  />
                 ) : (
                   <ReviewerOnly review={review} what="add results" />
                 )}
@@ -244,6 +299,9 @@ export function UpdatePanel({
               </Box>
             </TabPanel>
             <TabPanel>
+              <Box xcss={panel}>{map && <ValueMap map={map} />}</Box>
+            </TabPanel>
+            <TabPanel>
               <Box xcss={panel}>
                 <ModeledCases />
               </Box>
@@ -251,12 +309,37 @@ export function UpdatePanel({
           </Tabs>
 
           <Text>
-            <Strong>Sample data.</Strong> The approval, the lab reports and the runs are fictional. The case matrix and the
-            limits come from UN R152. Warrant supports the reviewer's decision; it does not approve anything.
+            <Strong>Sample data.</Strong> The approval, the lab reports and the runs are fictional. The cases and the limits
+            come from UN R152. Warrant supports the reviewer's decision; it does not approve anything.
           </Text>
         </Stack>
       )}
 
+      {(review?.stored || deleted) && (
+        <StartOver
+          onDone={() => {
+            loadedKey.current = '';
+            setReview(null);
+            setSelected('U-102');
+            onChanged();
+          }}
+        />
+      )}
+
+      <ModalTransition>
+        {adding && review && (
+          <NewUpdate
+            values={[...maps].sort((a, b) => a.label.localeCompare(b.label))}
+            controller={review.approvedController}
+            onClose={() => setAdding(false)}
+            onCreated={(updateId) => {
+              setAdding(false);
+              onChanged();
+              setSelected(updateId);
+            }}
+          />
+        )}
+      </ModalTransition>
       <ModalTransition>
         {review && openRow && openDetail && (
           <EvidenceDrawer

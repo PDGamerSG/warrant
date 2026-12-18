@@ -78,7 +78,7 @@ function header(review: Review) {
     summary: review.update.summary,
     revision: review.revision.revision,
     build: review.revision.buildId,
-    changes: [...view.changes, ...view.componentChanges].map((c) => `${c.key}: ${c.from} to ${c.to}`),
+    changes: [...view.changes, ...view.componentChanges].map((c) => `${c.label} (${c.key}): ${c.from} to ${c.to}`),
     finding: view.headline,
     supportedCases: review.result.cases.filter(supported).length,
     openCases: review.result.cases.filter((c) => !supported(c)).length,

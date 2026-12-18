@@ -18,6 +18,7 @@ import {
   Strong,
   Text,
   TextArea,
+  Textfield,
   User,
 } from '@forge/react';
 import { api } from './api';
@@ -57,7 +58,7 @@ function EvidenceItem({ item }: { item: DrawerEvidence }) {
       <Text>{item.note}</Text>
       {item.differences.map((d) => (
         <Text key={d.key}>
-          {d.key}: {d.evidence} in this run, {d.target} on the new build
+          {d.label}: {d.evidence} in this run, {d.target} in the new software
         </Text>
       ))}
       {item.checks.length > 0 && (
@@ -86,6 +87,7 @@ function ResolutionForm({
   onRecorded: () => Promise<void>;
 }) {
   const [kind, setKind] = useState<ResolutionKind | null>(null);
+  const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +100,7 @@ function ResolutionForm({
     setBusy(true);
     setError(null);
     try {
-      const result = await api.recordResolution(updateId, runId, kind, note);
+      const result = await api.recordResolution(updateId, runId, kind, reference, note);
       if (result.ok) await onRecorded();
       else setError(result.error);
     } catch (e) {
@@ -112,19 +114,27 @@ function ResolutionForm({
     <Stack space="space.100">
       <Heading size="xsmall">Record a resolution for {refName}</Heading>
       <Text>
-        A resolution is the reviewer's documented answer to the failed run. It releases the hold; the case is then decided
-        on the remaining runs, which must still include an accepted pair. Resolutions cannot be edited.
+        Say what caused the failure. R152 6.10.2 has the cause analysed together with the Technical Service. This ends the
+        hold, but a run on the new values failed, so the case then needs two passing runs on them. It cannot be edited later.
       </Text>
       <RadioGroup
         name={`resolution-kind-${runId}`}
         options={[
-          { label: 'Test-setup fault (root cause recorded with the Technical Service)', value: 'setup-fault' },
-          { label: 'Accepted explanation', value: 'accepted-explanation' },
+          { label: 'A fault in the test setup', value: 'setup-fault' },
+          { label: 'Something else: only runs driven after this failure will count', value: 'accepted-explanation' },
         ]}
         value={kind ?? undefined}
         onChange={(e) => setKind(e.target.value as ResolutionKind)}
       />
-      <Label labelFor={`resolution-note-${runId}`}>Root cause and reference</Label>
+      <Label labelFor={`resolution-ref-${runId}`}>Technical Service reference</Label>
+      <Textfield
+        id={`resolution-ref-${runId}`}
+        name="technicalServiceRef"
+        value={reference}
+        placeholder="TS-2026-014"
+        onChange={(e) => setReference(String(e.target.value ?? ''))}
+      />
+      <Label labelFor={`resolution-note-${runId}`}>Cause</Label>
       <TextArea
         id={`resolution-note-${runId}`}
         name="note"
@@ -224,8 +234,9 @@ export function EvidenceDrawer({
           {detail.assumption && (
             <SectionMessage appearance="information" title={`Assumption used: ${detail.assumption.id}`}>
               <Text>
-                {detail.assumption.parameter} anywhere in {detail.assumption.range} is interchangeable for{' '}
-                {detail.assumption.caseIds.length} named cases, with every other AEB parameter at its baseline.
+                An engineer accepted that results do not change while the {detail.assumption.parameter.toLowerCase()} stays in{' '}
+                {detail.assumption.range}. It names {detail.assumption.caseIds.length} cases and fixes every other braking
+                value.
               </Text>
               <Text>{detail.assumption.basis}</Text>
               <Text>
@@ -254,7 +265,7 @@ export function EvidenceDrawer({
                 detail.resolutions.map((r) => (
                   <Stack key={r.id} space="space.050">
                     <Text>
-                      <Strong>{r.ref}</Strong> · {r.kindLabel} · {r.resolvedAt}
+                      <Strong>{r.ref}</Strong> · {r.kindLabel} · {r.technicalServiceRef || 'no reference'} · {r.resolvedAt}
                     </Text>
                     <Text>{r.note}</Text>
                     <Inline space="space.050" alignBlock="center">

@@ -15,10 +15,13 @@ const OUTCOME_TEXT: Record<TaskOutcome['outcome'], string> = {
 
 export function RetestTasks({
   review,
+  trying,
   updateId,
   onDone,
 }: {
   review: UpdateReview;
+  /** A value on the slider that is not saved, such as "0.9 s", or null. */
+  trying: string | null;
   updateId: string;
   onDone: () => Promise<void>;
 }) {
@@ -50,6 +53,15 @@ export function RetestTasks({
     }
   };
 
+  const fresh = selected.filter((id) => !review.tasks[id]).length;
+  const reused = selected.length - fresh;
+  const buttonText = [
+    fresh > 0 ? `Create ${fresh} ${fresh === 1 ? 'task' : 'tasks'}` : null,
+    reused > 0 ? `${fresh > 0 ? 'update' : 'Update'} ${reused} ${reused === 1 ? 'task' : 'tasks'}` : null,
+  ]
+    .filter(Boolean)
+    .join(' and ') || 'Create tasks';
+
   const counts = (outcomes ?? []).reduce<Record<string, number>>(
     (acc, o) => ({ ...acc, [o.outcome]: (acc[o.outcome] ?? 0) + 1 }),
     {},
@@ -58,33 +70,38 @@ export function RetestTasks({
 
   return (
     <Stack space="space.100">
-      <Heading size="small">Re-test tasks</Heading>
+      <Heading size="small">Re-test tasks in Jira</Heading>
+      {trying && (
+        <SectionMessage appearance="warning" title={`These are the cases of saved revision ${review.revision}, not of ${trying}`}>
+          <Text>To create tasks for {trying}, save it as a revision first.</Text>
+        </SectionMessage>
+      )}
       <Text>
-        Choose which cases get a re-test task. A task already open for a case is reused and gets the new target; a task
-        the revision no longer needs is marked, never deleted.
+        One task per open case, beside the update in Jira. A case that already has a task keeps it and gets the new target.
+        Closing a task does not change its case; only a result does.
       </Text>
       {review.taskable.length === 0 ? (
-        <Text>No case needs evidence in this revision.</Text>
+        <Text>No case needs a re-test in this revision.</Text>
       ) : (
         <CheckboxGroup
           name="warrant-task-cases"
-          options={review.taskable.map((id) => ({ label: labelFor(id), value: id }))}
+          options={review.taskable.map((id) => ({ label: review.tasks[id] ? `${labelFor(id)} (has ${review.tasks[id]!.issueKey})` : labelFor(id), value: id }))}
           value={selected}
           onChange={(values: string[]) => setSelected(values)}
         />
       )}
       <Inline space="space.100" alignBlock="center">
         <Button appearance="primary" onClick={() => void confirm()} isDisabled={busy || selected.length === 0}>
-          {busy ? 'Working…' : `Confirm ${selected.length} re-test task${selected.length === 1 ? '' : 's'}`}
+          {busy ? 'Working…' : buttonText}
         </Button>
       </Inline>
       {error && (
-        <SectionMessage appearance="error" title="Tasks were not changed">
+        <SectionMessage appearance="error" title="Some tasks may not have been created">
           <Text>{error}</Text>
         </SectionMessage>
       )}
       {outcomes && (
-        <SectionMessage appearance={failures.length > 0 ? 'warning' : 'success'} title="Re-test tasks confirmed">
+        <SectionMessage appearance={failures.length > 0 ? 'warning' : 'success'} title="Done">
           <Text>
             {Object.entries(counts)
               .map(([k, n]) => `${n} ${OUTCOME_TEXT[k as TaskOutcome['outcome']]}`)

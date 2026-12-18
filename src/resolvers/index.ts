@@ -1,19 +1,22 @@
+import { NeedsAuthenticationError } from '@forge/api';
 import Resolver from '@forge/resolver';
 import { appDeps, schemaReady } from '../app/deps';
 import { runsNeeded } from '../engine/effort';
 import { evaluateUpdate } from '../engine/evaluate';
 import { importRun } from '../evidence/import';
 import { recordResolution } from '../evidence/resolve';
-import { exampleFailedRow } from '../evidence/run-row';
+import { exampleFailedRow, parseRunRow } from '../evidence/run-row';
 import { ForgeJira } from '../jira/forge-jira';
 import { runPreflight } from '../jira/preflight';
 import { saveAssessment } from '../records/assessment';
 import { toRecordViews } from '../records/record-view';
-import { SAMPLE_APPROVAL, SAMPLE_UPDATES, sampleInput } from '../sample/aeb-sample';
+import { BASELINE, SAMPLE_APPROVAL, SAMPLE_BUILDS, SAMPLE_UPDATES, sampleInput } from '../sample/aeb-sample';
 import { loadSample } from '../sample/loader';
 import { readSchemaStatus, requestSchemaSetup } from '../setup/schema';
 import { confirmTasks, TASKABLE } from '../tasks/confirm';
-import { openUpdate, reviewerFor } from '../updates/access';
+import { openUpdate, reviewerFor, updateOfBuild, type Reviewer } from '../updates/access';
+import { createUpdate } from '../updates/create';
+import { startOver } from '../updates/reset';
 import { loadReview, storedEvidence } from '../updates/review';
 import { saveRevision } from '../updates/revisions';
 import { editableParameters, parsePreviewRequest } from '../view/edits';
@@ -24,6 +27,7 @@ import {
   parseAssessmentRequest,
   parseConfirmRequest,
   parseImportRequest,
+  parseNewUpdateRequest,
   parseResolveRequest,
   parseSaveRequest,
 } from '../view/requests';
@@ -45,13 +49,23 @@ function projectId(context: ViewerContext): string | null {
   return id === undefined || id === null ? null : String(id);
 }
 
-/** Runs the preflight for the viewer's project; returns the issue plan or a user-facing error. */
-async function issuePlan(context: ViewerContext) {
-  const id = projectId(context);
+/** Checks where issues can be created: the given space, or the one the viewer is in. */
+async function issuePlan(context: ViewerContext, inProject?: string) {
+  const id = inProject || projectId(context);
   if (!id) return { error: 'Open Warrant from a Jira space to create issues.' } as const;
   const preflight = await runPreflight(new ForgeJira(), id);
   if (!preflight.ready) return { error: preflight.reason } as const;
   return { plan: preflight.plan } as const;
+}
+
+/** Evidence on another update's build needs that update's permission too. */
+async function reviewerOfEvidence(d: ReturnType<typeof deps>, updateId: string, buildId: string | null): Promise<Reviewer> {
+  const owner = buildId ? updateOfBuild(buildId) : null;
+  for (const id of new Set([updateId, ...(owner ? [owner] : [])])) {
+    const reviewer = await reviewerFor(d, id);
+    if (!reviewer.ok) return reviewer;
+  }
+  return { ok: true };
 }
 
 function guarded<T>(fn: (request: { payload: unknown; context: ViewerContext }) => Promise<T>) {
@@ -59,6 +73,8 @@ function guarded<T>(fn: (request: { payload: unknown; context: ViewerContext }) 
     try {
       return await fn({ payload: request.payload, context: (request.context ?? {}) as ViewerContext });
     } catch (error) {
+      // Forge shows its "allow access" prompt for this one, but only if it stays uncaught.
+      if (error instanceof NeedsAuthenticationError) throw error;
       console.error('Warrant resolver failed:', error);
       return { error: message(error) };
     }
@@ -97,19 +113,17 @@ resolver.define(
     const d = deps(context);
     const stored = (await schemaReady()) ? await d.store.listUpdates() : [];
     const visible = stored.length > 0 ? await d.jira.readIssues(stored.map((u) => u.issueId)) : new Map();
+    const known = stored.length > 0 ? stored : SAMPLE_UPDATES.map((u) => ({ ...u, issueId: '', issueKey: '', currentRevision: 0 }));
     return {
       loaded: stored.length > 0,
-      updates: SAMPLE_UPDATES.map((u) => {
-        const s = stored.find((x) => x.id === u.id);
-        return {
-          id: u.id,
-          summary: u.summary,
-          editable: editableParameters(u.id),
-          stored: Boolean(s),
-          issueKey: s && visible.has(s.issueId) ? s.issueKey : null,
-          currentRevision: s?.currentRevision ?? null,
-        };
-      }),
+      updates: known.map((u) => ({
+        id: u.id,
+        // Updates stored before titles were kept take the sample's.
+        summary: u.summary || (SAMPLE_UPDATES.find((s) => s.id === u.id)?.summary ?? ''),
+        stored: stored.length > 0,
+        issueKey: visible.has(u.issueId) ? u.issueKey : null,
+        currentRevision: u.currentRevision,
+      })),
     };
   }),
 );
@@ -120,14 +134,14 @@ resolver.define(
     const request = parsePreviewRequest(payload);
     if (!request.ok) return { error: request.error };
     const ready = await schemaReady();
-    const [parameter] = editableParameters(request.updateId);
     const d = deps(context);
 
     const access = ready ? await openUpdate(d, request.updateId) : { ok: true as const, canEdit: false };
-    if (!access.ok) return { error: access.error };
+    if (!access.ok) return { error: access.error, ...(access.deleted && { deleted: true }) };
 
     const review = ready ? await loadReview(d.store, request.updateId, request.edits) : null;
     if (!review) {
+      if (!SAMPLE_UPDATES.some((u) => u.id === request.updateId)) return { error: `${request.updateId} does not exist.` };
       const input = sampleInput(request.updateId, request.edits, ready ? await storedEvidence(d.store) : undefined);
       const result = evaluateUpdate(input);
       return {
@@ -135,8 +149,9 @@ resolver.define(
         canEdit: false,
         view: toUpdateView(result, input),
         details: toCaseDetails(result, input),
-        map: parameter ? toMapView(input, parameter) : null,
+        maps: editableParameters(input.revision.fromBuild, input.revision.toBuild).map((p) => toMapView(input, p)),
         newRunsNeeded: runsNeeded(result.cases),
+        approvedController: BASELINE.components['aeb-ctrl'],
         records: [],
         tasks: {},
         taskable: [],
@@ -155,8 +170,9 @@ resolver.define(
       issueKey: review.update.issueKey,
       view,
       details: toCaseDetails(review.result, review.input),
-      map: parameter ? toMapView(review.input, parameter) : null,
+      maps: editableParameters(review.input.revision.fromBuild, review.input.revision.toBuild).map((p) => toMapView(review.input, p)),
       newRunsNeeded: runsNeeded(review.result.cases),
+      approvedController: BASELINE.components['aeb-ctrl'],
       records: toRecordViews(records, review.vector),
       example: exampleFailedRow({
         buildId: review.revision.buildId,
@@ -199,7 +215,10 @@ resolver.define(
     const d = deps(context);
     const reviewer = await reviewerFor(d, request.updateId);
     if (!reviewer.ok) return reviewer;
-    const plan = await issuePlan(context);
+    // Tasks belong beside their update, whichever space the reviewer is looking from.
+    const update = await d.store.getUpdate(request.updateId);
+    const issue = update && (await d.jira.readIssues([update.issueId])).get(update.issueId);
+    const plan = await issuePlan(context, issue?.projectId);
     if ('error' in plan) return { ok: false, error: plan.error };
     return confirmTasks(d, plan.plan, request);
   }),
@@ -212,7 +231,9 @@ resolver.define(
     if (!request.ok) return { ok: false, errors: [request.error] };
     if (!(await schemaReady())) return { ok: false, errors: ['The database is still being set up.'] };
     const d = deps(context);
-    const reviewer = await reviewerFor(d, request.updateId);
+    const builds = [...SAMPLE_BUILDS, ...(await d.store.listBuilds())];
+    const row = parseRunRow(request.text, { builds, today: new Date().toISOString().slice(0, 10) });
+    const reviewer = await reviewerOfEvidence(d, request.updateId, row.ok ? row.run.buildId : null);
     if (!reviewer.ok) return { ok: false, errors: [reviewer.error] };
     return importRun({ store: d.store, nowMs: d.nowMs, actor: d.actor }, request.text);
   }),
@@ -225,9 +246,30 @@ resolver.define(
     if (!request.ok) return { ok: false, error: request.error };
     if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
     const d = deps(context);
-    const reviewer = await reviewerFor(d, request.updateId);
+    const run = (await d.store.listRuns()).find((r) => r.id === request.runId);
+    const reviewer = await reviewerOfEvidence(d, request.updateId, run?.buildId ?? null);
     if (!reviewer.ok) return reviewer;
     return recordResolution({ store: d.store, nowMs: d.nowMs, actor: d.actor }, request);
+  }),
+);
+
+resolver.define(
+  'createUpdate',
+  guarded(async ({ payload, context }) => {
+    const request = parseNewUpdateRequest(payload);
+    if (!request.ok) return { ok: false, error: request.error };
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const plan = await issuePlan(context);
+    if ('error' in plan) return { ok: false, error: plan.error };
+    return createUpdate(deps(context), plan.plan, request);
+  }),
+);
+
+resolver.define(
+  'startOver',
+  guarded(async ({ context }) => {
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    return startOver(deps(context));
   }),
 );
 

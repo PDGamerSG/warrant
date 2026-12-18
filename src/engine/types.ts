@@ -49,6 +49,13 @@ export interface Approval {
 
 export type ParamValue = number | string;
 
+/** Who says what an item influences, when and why. A wrong declaration hides a real impact. */
+export interface Declaration {
+  by: string;
+  date: string;
+  basis: string;
+}
+
 export interface ParameterDef {
   key: string;
   /** Plain name, such as "Brake threshold". */
@@ -56,6 +63,7 @@ export interface ParameterDef {
   unit: string;
   /** Functions this parameter influences. Null means undeclared: it influences every function. */
   influences: string[] | null;
+  declaration?: Declaration;
   /** True when the parameter bounds where the function activates (for example maximum activation speed). */
   boundsActivation?: boolean;
 }
@@ -66,6 +74,7 @@ export interface ComponentDef {
   label: string;
   /** Null means undeclared: it influences every function. */
   influences: string[] | null;
+  declaration?: Declaration;
 }
 
 export interface Build {

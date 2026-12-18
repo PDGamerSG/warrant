@@ -27,6 +27,8 @@ export interface MapRange extends ValueRange {
 
 export interface MapView {
   parameter: string;
+  label: string;
+  meaning: string;
   unit: string;
   lo: number;
   hi: number;
@@ -79,6 +81,8 @@ export function toMapView(input: EvaluateInput, parameter: EditableParameter): M
   const ranges = fewest?.ranges.map((r) => rangeText(r, map.unit)).join(', or ');
   return {
     parameter: parameter.key,
+    label: parameter.label,
+    meaning: parameter.meaning,
     unit: map.unit,
     lo: parameter.lo,
     hi: parameter.hi,

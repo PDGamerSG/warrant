@@ -36,7 +36,7 @@ export interface DrawerEvidence {
   resolved: boolean;
   note: string;
   /** AEB parameters and components that differ from the new build. */
-  differences: Array<{ key: string; evidence: string; target: string }>;
+  differences: Array<{ key: string; label: string; evidence: string; target: string }>;
   /** Empty for reports. */
   checks: DrawerCheck[];
   /** Measured subject and target speed, for runs. */
@@ -118,6 +118,7 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
   }
 
   const units = new Map(input.parameters.map((p) => [p.key, p.unit]));
+  const labels = new Map([...input.parameters, ...input.components].map((d) => [d.key, d.label]));
   const runs = new Map(input.evidence.runs.map((r) => [r.id, r]));
   const reports = new Map(input.evidence.reports.map((r) => [r.id, r]));
   const builds = new Map(input.evidence.builds.map((b) => [b.id, b]));
@@ -146,14 +147,15 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
     const differences = [
       ...e.diff.parameters.map((key) => ({
         key,
+        label: labels.get(key) ?? key,
         evidence: withUnit(params[key], units.get(key)),
         target: withUnit(target.parameters[key], units.get(key)),
       })),
-      ...e.diff.components.map((key) => ({ key, evidence: components[key] ?? '—', target: target.components[key] ?? '—' })),
+      ...e.diff.components.map((key) => ({ key, label: labels.get(key) ?? key, evidence: components[key] ?? '—', target: target.components[key] ?? '—' })),
     ];
     const same = differences.length === 0;
     const note = [
-      same ? 'Same AEB inputs as the new build.' : `Differs from the new build in ${differences.map((x) => x.key).join(', ')}.`,
+      same ? 'Driven on the same braking values as the new software.' : `Driven with a different ${differences.map((x) => x.label.toLowerCase()).join(' and ')}.`,
       e.resolved ? 'Failure resolved.' : null,
     ]
       .filter(Boolean)
@@ -234,7 +236,7 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
     ...(a && {
       assumption: {
         id: a.id,
-        parameter: a.parameter,
+        parameter: input.parameters.find((p) => p.key === a.parameter)?.label ?? a.parameter,
         range: `${a.lo}–${a.hi}${unit ? ` ${unit}` : ''}`,
         basis: a.basis,
         reviewer: a.reviewer,

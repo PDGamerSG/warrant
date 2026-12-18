@@ -25,13 +25,14 @@ modules:
       name: Warrant
       icon: resource:icons;warrant.svg
       description: >-
-        Answers which UN R152 braking tests still count after a vehicle software change, which cases need new runs,
-        and what another calibration value would change. Read-only.
+        Answers which UN R152 braking tests still count after a vehicle software change, tries other values, and creates
+        the re-test tasks in Jira once you confirm.
       prompt: resource:agent;prompt.txt
       conversationStarters:
         - Which braking cases still need evidence for U-102?
         - What happens to U-102 if the brake threshold is 0.9 s?
         - Which brake threshold needs the fewest new test runs?
+        - Create the re-test tasks for U-102
       skills:
         - assess-update-evidence
       actions:
@@ -40,6 +41,7 @@ modules:
         - explain-case
         - preview-parameter-change
         - map-parameter-evidence
+        - create-retest-tasks
   rovo:skill:
     - key: assess-update-evidence
       source:
@@ -122,7 +124,7 @@ modules:
           title: Parameter
           type: string
           required: false
-          description: The parameter key, such as aeb.ttc_brake_s. Leave empty to use the one the update changes.
+          description: Plain words such as "brake threshold" or "warning lead time", or the key. Leave empty for the one the update changes.
     - key: map-parameter-evidence
       name: Map evidence over a parameter
       function: fn-map-parameter
@@ -140,7 +142,30 @@ modules:
           title: Parameter
           type: string
           required: false
-          description: The parameter key, such as aeb.ttc_brake_s. Leave empty to use the one the update changes.
+          description: Plain words such as "brake threshold" or "warning lead time", or the key. Leave empty for the one the update changes.
+    - key: create-retest-tasks
+      name: Create re-test tasks
+      function: fn-create-tasks
+      actionVerb: CREATE
+      description: >-
+        Creates Jira re-test tasks for the open cases of an update. Call it first without a code: it changes nothing and
+        returns the list and a code. Call it again with that code only after the user says yes.
+      inputs:
+        update:
+          title: Update
+          type: string
+          required: false
+          description: The update id, such as U-102, or its Jira issue key.
+        cases:
+          title: Cases
+          type: string
+          required: false
+          description: Only these cases, separated by semicolons, in ids or plain words. Leave empty for every open case.
+        confirmationCode:
+          title: Confirmation code
+          type: string
+          required: false
+          description: The code from this action's own preview. Send it only after the user agreed to that list.
   trigger:
     - key: warrant-lifecycle
       function: on-app-lifecycle
@@ -181,6 +206,8 @@ modules:
       handler: index.previewChangeAction
     - key: fn-map-parameter
       handler: index.mapParameterAction
+    - key: fn-create-tasks
+      handler: index.createRetestTasksAction
 resources:
   - key: main
     path: src/frontend/index.tsx
