@@ -5,7 +5,7 @@ import { ForgeJira } from '../jira/forge-jira';
 import { SAMPLE_APPROVAL, SAMPLE_BUILDS } from '../sample/aeb-sample';
 import { readSchemaStatus } from '../setup/schema';
 
-export function store() {
+function store() {
   return new SqlStore({
     approvalId: SAMPLE_APPROVAL.id,
     baselineBuildId: SAMPLE_BUILDS[0]!.id,

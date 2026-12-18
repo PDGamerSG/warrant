@@ -1,5 +1,5 @@
 import Resolver from '@forge/resolver';
-import { appDeps, schemaReady, store } from '../app/deps';
+import { appDeps, schemaReady } from '../app/deps';
 import { runsNeeded } from '../engine/effort';
 import { evaluateUpdate } from '../engine/evaluate';
 import { importRun } from '../evidence/import';
@@ -250,7 +250,11 @@ resolver.define(
   guarded(async ({ context }) => {
     const id = context.extension?.issue?.id;
     if (id === undefined || !(await schemaReady())) return { summary: null };
-    return { summary: await issueSummary(store(), String(id)) };
+    const d = deps(context);
+    const summary = await issueSummary(d.store, String(id));
+    // A re-test task may be visible to someone who cannot open the update it belongs to.
+    if (summary && !(await openUpdate(d, summary.updateId)).ok) return { summary: null };
+    return { summary };
   }),
 );
 

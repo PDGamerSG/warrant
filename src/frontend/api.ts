@@ -71,7 +71,10 @@ export const api = {
     call<SaveOutcome>('saveRevision', { updateId, baseRevision, edits }),
   confirmTasks: (updateId: string, revision: number, caseIds: string[]) =>
     call<ConfirmResult>('confirmTasks', { updateId, revision, caseIds }),
-  importRun: (updateId: string, text: string) => call<ImportOutcome>('importRun', { updateId, text }),
+  importRun: async (updateId: string, text: string): Promise<ImportOutcome> => {
+    const r = await call<ImportOutcome | Failure>('importRun', { updateId, text });
+    return 'error' in r ? { ok: false, errors: [r.error] } : r;
+  },
   recordResolution: (updateId: string, runId: string, kind: ResolutionKind, note: string) =>
     call<ResolveOutcome>('recordResolution', { updateId, runId, kind, note }),
   saveAssessment: (updateId: string, revision: number, evidence: number, answers: AssessmentAnswers) =>
