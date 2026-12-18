@@ -31,12 +31,19 @@ export function SetupCard({ updates, onLoaded }: { updates: UpdateSummary[]; onL
     }
   }, [refresh]);
 
-  // Setup runs in the background after install, so look again until it is done.
+  // Setup runs in the background after install, so look again until it is done. Forge
+  // does not start it after every upgrade, and it can give up, so ask for it again
+  // when it is still unfinished after a few looks.
   const pending = schema?.state !== 'ready';
   useEffect(() => {
     void refresh();
     if (!pending) return undefined;
-    const timer = setInterval(() => void refresh(), 3000);
+    let looks = 0;
+    const timer = setInterval(() => {
+      looks += 1;
+      if (looks % 10 === 2) void api.retrySchemaSetup().catch(() => undefined);
+      void refresh();
+    }, 3000);
     return () => clearInterval(timer);
   }, [refresh, pending]);
 
