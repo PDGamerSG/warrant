@@ -1,7 +1,7 @@
 // Random but repeatable evaluation inputs. Values are drawn from small sets, so
 // equal inputs, range edges and near misses come up often.
 
-import { MODELED_CASES } from '../../src/engine/regulation';
+import { ALL_GROUPS, casesFor } from '../../src/engine/regulation';
 import type { EvaluateInput } from '../../src/engine/evaluate';
 import type { Assumption, Build, CheckId, TestRun } from '../../src/engine/types';
 import { APPROVAL, BASE_COMPONENTS, BASE_PARAMS, COMPONENTS, PARAMETERS } from '../helpers';
@@ -41,7 +41,8 @@ export function scenario(seed: number): EvaluateInput {
     components: { ...BASE_COMPONENTS, 'aeb-ctrl': r.chance(0.9) ? '4.1.0' : '4.2.0', 'ivi-app': r.pick(['9.0.0', '9.1.0']) },
   });
   const builds = [build('B0', 1), build('B1', 2), build('B2', 3), build('B3', 4)];
-  const cases = [r.pick(MODELED_CASES), r.pick(MODELED_CASES)];
+  const matrix = casesFor(r.pick(['M1', 'N1'] as const), ALL_GROUPS);
+  const cases = [r.pick(matrix), r.pick(matrix)];
 
   const run = (n: number): TestRun => {
     const c = r.pick(cases);
@@ -57,7 +58,9 @@ export function scenario(seed: number): EvaluateInput {
       componentSnapshot: { ...on.components },
       setup: {
         subjectSpeed: r.pick([s.nominal, s.nominal - s.minus, s.nominal + s.plus, s.nominal - 1, s.nominal + 1, s.nominal - 2.5]),
-        targetSpeed: c.targetSpeed ? r.pick([20, 19, 18, 20, 21]) : r.pick([null, 0, null, null, 5]),
+        targetSpeed: c.targetSpeed
+          ? c.targetSpeed.nominal + r.pick([0, 0, -c.targetSpeed.minus, c.targetSpeed.plus, 1, -2.5])
+          : r.pick([null, 0, null, null, 5]),
         load: r.chance(0.97) ? c.load : c.load === 'max-mass' ? 'running-order' : 'max-mass',
         lateralOffsetM: r.pick([0, 0.1, 0.2, -0.2, 0.05, 0.3]),
         straightApproachS: r.pick([2, 3, 3, 3, 1.9]),
@@ -65,10 +68,10 @@ export function scenario(seed: number): EvaluateInput {
         surface: r.chance(0.97) ? 'dry' : 'wet',
         slopePercent: r.pick([0, 1, -1, 0.5, 0.5, 1.2]),
         ambientC: r.pick([0, 20, 20, 45, 20, -1]),
-        lightLux: r.pick([1001, 20000, 20000, 20000, 1000]),
+        lightLux: r.pick([1001, 2000, 2001, 20000, 20000, 20000, 1000]),
         fuelPercent: r.pick([50, 80, 80, 80, 49]),
       },
-      impactSpeed: r.pick([0, 0, 0, 0, 10, 12, 35, 36]),
+      impactSpeed: r.pick([0, 0, 0, 0, 10, 12, 15, 25, 35, 36, 40, 45]),
       checks: CHECKS.filter(() => r.chance(0.98)).map((check) => ({ check, passed: r.chance(0.95) })),
       date: r.pick(['2026-06-01', '2026-06-02', '2026-06-03']),
       source: { ref: `LAB-${n}` },
@@ -79,10 +82,10 @@ export function scenario(seed: number): EvaluateInput {
   // Most scenarios clean up the measured setup, so the rule's later steps are reached often.
   if (r.chance(0.75)) {
     for (const t of runs) {
-      const c = MODELED_CASES.find((x) => x.id === t.caseId)!;
+      const c = matrix.find((x) => x.id === t.caseId)!;
       t.setup = {
         subjectSpeed: c.subjectSpeed.nominal,
-        targetSpeed: c.targetSpeed ? 20 : null,
+        targetSpeed: c.targetSpeed?.nominal ?? null,
         load: c.load,
         lateralOffsetM: 0.05,
         straightApproachS: 3,
@@ -105,7 +108,7 @@ export function scenario(seed: number): EvaluateInput {
       parameter: onThreshold ? 'aeb.ttc_brake_s' : 'aeb.warn_lead_s',
       lo: onThreshold ? lo : 2.0,
       hi: onThreshold ? hi : 2.2,
-      caseIds: r.chance(0.8) ? cases.map((c) => c.id) : [r.pick(MODELED_CASES).id],
+      caseIds: r.chance(0.8) ? cases.map((c) => c.id) : [r.pick(matrix).id],
       baseline: {
         ...(onThreshold ? { 'aeb.warn_lead_s': r.chance(0.9) ? 2.0 : 2.2 } : { 'aeb.ttc_brake_s': r.pick(THRESHOLDS) }),
         ...(r.chance(0.95) ? { 'aeb.max_speed_kph': 60 } : {}),
@@ -122,7 +125,7 @@ export function scenario(seed: number): EvaluateInput {
 
   const refs = runs.map((t) => t.source.ref);
   return {
-    approval: APPROVAL,
+    approval: { ...APPROVAL, cases: matrix },
     parameters: PARAMETERS,
     components: COMPONENTS,
     revision: { updateId: 'U', revision: 1, fromBuild: builds[0]!, toBuild: builds[3]! },

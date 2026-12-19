@@ -15,20 +15,35 @@ export interface Expected {
 const near = (a: unknown, b: unknown) =>
   typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-6 : a === b;
 
-/** Paragraph 5.2.1.4, written out as bands of closing speed. */
-function limit(closing: number, maxMass: boolean): number {
-  if (closing <= 40) return 0;
-  if (closing <= 42) return maxMass ? 10 : 0;
-  if (closing <= 45) return 15;
-  if (closing <= 50) return 25;
-  if (closing <= 55) return 30;
-  if (closing <= 60) return 35;
-  return -1;
+const isBicycle = (c: TestCase) => c.id.includes('bike-');
+const isPedestrian = (c: TestCase) => c.id.includes('ped-');
+const isVan = (c: TestCase) => c.id.startsWith('n1-');
+
+/**
+ * Paragraphs 5.2.1.4, 5.2.2.4 and 5.2.3.4: from 45 km/h every limit is a fixed step
+ * above the passenger car's in running order; below that the bands are written out.
+ */
+function limit(speed: number, c: TestCase): number {
+  const maxMass = c.load === 'max-mass';
+  if (speed > 60) return -1;
+  if (speed > 42 || (isBicycle(c) && speed > 40)) {
+    const car = speed > 55 ? 35 : speed > 50 ? 30 : speed > 45 ? 25 : 15;
+    const bicycle = isBicycle(c) ? (speed > 45 ? 5 : 10) : 0;
+    return car + bicycle + (isVan(c) && maxMass ? 5 : 0);
+  }
+  if (!maxMass) return 0;
+  if (isBicycle(c)) {
+    if (isVan(c)) return speed > 38 ? 25 : speed > 36 ? 15 : 0;
+    return speed > 38 ? 10 : 0;
+  }
+  if (isVan(c)) return speed > 40 ? 15 : speed > 38 ? 10 : 0;
+  return speed > 40 ? 10 : 0;
 }
 
 function passesEverything(run: TestRun, c: TestCase): boolean {
-  const closing = run.setup.subjectSpeed - (run.setup.targetSpeed ?? 0);
-  if (run.impactSpeed > limit(closing, c.load === 'max-mass')) return false;
+  const crossing = isBicycle(c) || isPedestrian(c);
+  const speed = run.setup.subjectSpeed - (crossing ? 0 : (run.setup.targetSpeed ?? 0));
+  if (run.impactSpeed > limit(speed, c)) return false;
   for (const check of c.checks) {
     if (check === 'impact-speed') continue;
     if (!run.checks.some((r) => r.check === check && r.passed)) return false;
@@ -47,10 +62,12 @@ function setupFits(run: TestRun, c: TestCase): boolean {
     if (s.targetSpeed > c.targetSpeed.nominal + c.targetSpeed.plus + 1e-6) return false;
     if (s.targetSpeed < c.targetSpeed.nominal - c.targetSpeed.minus - 1e-6) return false;
   }
-  if (s.surface !== 'dry' || s.lateralOffsetM > 0.2 || s.lateralOffsetM < -0.2) return false;
+  const crossing = isBicycle(c) || isPedestrian(c);
+  const offset = crossing ? 0.1 : 0.2;
+  if (s.surface !== 'dry' || s.lateralOffsetM > offset || s.lateralOffsetM < -offset) return false;
   if (s.slopePercent > 1 || s.slopePercent < -1) return false;
   if (s.straightApproachS < 2 || s.ttcAtFunctionalStartS < 4) return false;
-  return s.ambientC >= 0 && s.ambientC <= 45 && s.lightLux > 1000 && s.fuelPercent >= 50;
+  return s.ambientC >= 0 && s.ambientC <= 45 && s.lightLux > (crossing ? 2000 : 1000) && s.fuelPercent >= 50;
 }
 
 export function referenceCase(input: EvaluateInput, caseId: string): Expected {

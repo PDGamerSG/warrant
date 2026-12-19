@@ -204,7 +204,7 @@ describe('what a saved assessment shows', () => {
         resolution: { kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted 0.4 m off line.', reviewer: 'reviewer-1' },
       },
     ]);
-    expect(snapshot.failedRuns).toEqual({ performed: 24, failed: 1 });
+    expect(snapshot.runCounts).toEqual({ car: { performed: 24, failed: 1 } });
     expect(snapshot.cases.find((c) => c.caseId === 'stat-mm-20')!.assumption).toMatchObject({ id: 'EQ-1', reviewer: 'Validation lead (sample)', basis: expect.stringContaining('CS-14') });
   });
 

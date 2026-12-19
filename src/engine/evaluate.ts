@@ -2,7 +2,7 @@
 // existing approval evidence still supports the target build.
 // Pure and deterministic: same input, same output.
 
-import { closingSpeed, impactSpeedLimit } from './regulation';
+import { conditionsFor, groupOfCase, limitFor } from './regulation';
 import {
   AEB,
   type AccessView,
@@ -20,6 +20,7 @@ import {
   type NeedsEvidenceReason,
   type ParameterDef,
   type ParamValue,
+  type RunCounts,
   type Resolution,
   type TestCase,
   type TestRun,
@@ -95,7 +96,6 @@ export function evaluateUpdate(input: EvaluateInput): UpdateResult {
   const counts = Object.fromEntries(STATES.map((s) => [s, 0])) as Record<CaseState, number>;
   for (const c of cases) counts[c.state] += 1;
   const hidden = counts['evidence-restricted'] + counts['unable-to-verify'] > 0;
-  const runs = cases.flatMap((c) => c.considered.filter((e) => e.kind === 'run'));
 
   return {
     updateId: revision.updateId,
@@ -106,8 +106,20 @@ export function evaluateUpdate(input: EvaluateInput): UpdateResult {
     activationRangeChanged,
     changedParameters,
     changedComponents,
-    carToCarRuns: hidden ? null : { performed: runs.length, failed: runs.filter((r) => !r.passed).length },
+    runCounts: hidden ? null : countRuns(approval.cases, cases),
   };
+}
+
+/** Runs performed and failed in each test group: R152 6.10.1 limits the failed share per group. */
+function countRuns(testCases: readonly TestCase[], results: readonly CaseResult[]): RunCounts {
+  const counts: RunCounts = {};
+  for (const [i, c] of testCases.entries()) {
+    const runs = results[i]!.considered.filter((e) => e.kind === 'run');
+    const group = (counts[groupOfCase(c)] ??= { performed: 0, failed: 0 });
+    group.performed += runs.length;
+    group.failed += runs.filter((r) => !r.passed).length;
+  }
+  return counts;
 }
 
 interface Influences {
@@ -154,9 +166,10 @@ function within(value: number, nominal: number, plus: number, minus: number): bo
   return value >= nominal - minus - EPS && value <= nominal + plus + EPS;
 }
 
-/** True when the measured setup lies inside the case's test conditions (R152 6.1 to 6.4/6.5). */
+/** True when the measured setup lies inside the case's test conditions (R152 6.1 to 6.7). */
 function insideConditions(run: TestRun, c: TestCase): boolean {
   const s = run.setup;
+  const { maxOffsetM, aboveLux } = conditionsFor(c);
   const subject = c.subjectSpeed;
   if (!within(s.subjectSpeed, subject.nominal, subject.plus, subject.minus)) return false;
   if (c.targetSpeed) {
@@ -167,14 +180,14 @@ function insideConditions(run: TestRun, c: TestCase): boolean {
   }
   return (
     s.load === c.load &&
-    Math.abs(s.lateralOffsetM) <= 0.2 + EPS &&
+    Math.abs(s.lateralOffsetM) <= maxOffsetM + EPS &&
     s.straightApproachS >= 2 - EPS &&
     s.ttcAtFunctionalStartS >= 4 - EPS &&
     s.surface === 'dry' &&
     Math.abs(s.slopePercent) <= 1 + EPS &&
     s.ambientC >= 0 &&
     s.ambientC <= 45 &&
-    s.lightLux > 1000 &&
+    s.lightLux > aboveLux &&
     s.fuelPercent >= 50 - EPS
   );
 }
@@ -184,7 +197,7 @@ export interface CheckOutcome {
   passed: boolean;
   /** Impact speed only: measured relative impact speed, km/h. */
   measuredKph?: number;
-  /** Impact speed only: the 5.2.1.4 limit for the measured closing speed; null above the table. */
+  /** Impact speed only: the limit at the measured speed (5.2.x.4); null above the table. */
   limitKph?: number | null;
 }
 
@@ -192,7 +205,7 @@ export interface CheckOutcome {
 export function checkResults(run: TestRun, c: TestCase): CheckOutcome[] {
   return c.checks.map((check): CheckOutcome => {
     if (check === 'impact-speed') {
-      const limit = impactSpeedLimit(closingSpeed(run.setup.subjectSpeed, run.setup.targetSpeed), c.load);
+      const limit = limitFor(c, run.setup);
       return {
         check,
         passed: limit !== null && run.impactSpeed <= limit + EPS,

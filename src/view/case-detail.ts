@@ -3,13 +3,14 @@
 // history. Built from the engine result, so a restricted case reveals nothing.
 
 import { checkResults, type EvaluateInput } from '../engine/evaluate';
-import { caseLabel } from '../engine/regulation';
+import { GROUP_LABEL, caseLabel, failedShareLimit, groupOfCase } from '../engine/regulation';
 import type {
   CaseResult,
   CaseState,
   CheckId,
   IncompatibleReason,
   Resolution,
+  TestGroup,
   TestRun,
   UpdateResult,
 } from '../engine/types';
@@ -68,13 +69,18 @@ export interface CaseDetail {
   resolvable: Array<{ runId: string; ref: string }>;
 }
 
-const CHECK_LABEL: Record<CheckId, string> = {
-  'impact-speed': 'Impact speed',
-  'warning-timing': 'Collision warning at least 0.8 s before emergency braking',
-  'warning-modes': 'Warning in at least two modes',
-  'braking-demand': 'Emergency braking demand at least 5.0 m/s²',
-  activation: 'Activation across 10–60 km/h',
-};
+/** What each check asks for; timing and speed range differ between car and crossing targets (5.2.1 to 5.2.3). */
+function checkLabel(check: CheckId, group: TestGroup): string {
+  const car = group === 'car';
+  const labels: Record<CheckId, string> = {
+    'impact-speed': 'Impact speed',
+    'warning-timing': car ? 'Collision warning at least 0.8 s before emergency braking' : 'Collision warning no later than emergency braking',
+    'warning-modes': 'Warning in at least two modes',
+    'braking-demand': 'Emergency braking demand at least 5.0 m/s²',
+    activation: car ? 'Activation across 10–60 km/h' : 'Activation across 20–60 km/h',
+  };
+  return labels[check];
+}
 
 const SET_ASIDE: Record<IncompatibleReason, string> = {
   'other-case': 'Another case',
@@ -90,9 +96,9 @@ const KIND_LABEL: Record<Resolution['kind'], string> = {
   'accepted-explanation': 'Another cause',
 };
 
-export const THIRD_ATTEMPT_RULE =
-  'R152 6.10: when one of the first two runs fails, a third attempt is allowed. Failed runs may be at most 10% of ' +
-  'the car-to-car runs performed, and the root cause is documented with the Technical Service.';
+const thirdAttemptRule = (group: TestGroup) =>
+  'R152 6.10: when one of the first two runs fails, a third attempt is allowed. Failed runs may be at most ' +
+  `${failedShareLimit(group)}% of the ${GROUP_LABEL[group]} runs performed, and the root cause is documented with the Technical Service.`;
 
 const ROLE_ORDER: EvidenceRole[] = ['holds', 'supports', 'considered', 'set-aside'];
 
@@ -202,7 +208,7 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
   const sameInputFailed = sameInput.filter((e) => !e.passed).length;
   const thirdAttempt =
     sameInputFailed > 0
-      ? { rule: THIRD_ATTEMPT_RULE, sameInputFailed, sameInputPassed: sameInput.filter((e) => e.passed).length }
+      ? { rule: thirdAttemptRule(groupOfCase(testCase)), sameInputFailed, sameInputPassed: sameInput.filter((e) => e.passed).length }
       : null;
 
   const caseEvidence = new Set([...c.considered.map((e) => e.id), ...c.history.map((h) => h.id)]);
@@ -253,12 +259,12 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
 function runChecks(run: TestRun, testCase: EvaluateInput['approval']['cases'][number]): DrawerCheck[] {
   return checkResults(run, testCase).map((r) => ({
     check: r.check,
-    label: CHECK_LABEL[r.check],
+    label: checkLabel(r.check, groupOfCase(testCase)),
     passed: r.passed,
     ...(r.check === 'impact-speed' && {
       detail:
         r.limitKph === null || r.limitKph === undefined
-          ? `${r.measuredKph} km/h measured; the closing speed is above the impact table`
+          ? `${r.measuredKph} km/h measured; the speed is above the impact table`
           : `${r.measuredKph} km/h measured, limit ${r.limitKph} km/h`,
     }),
   }));

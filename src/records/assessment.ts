@@ -79,7 +79,7 @@ export function toSnapshot(result: UpdateResult, input: EvaluateInput, purpose: 
           : null,
       };
     }),
-    failedRuns: result.carToCarRuns,
+    runCounts: result.runCounts,
   };
 }
 

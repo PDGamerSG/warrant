@@ -9,7 +9,8 @@ import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const ENGINE = 'src/engine/evaluate.ts';
-const source = readFileSync(join(root, ENGINE), 'utf8');
+const REGULATION = 'src/engine/regulation.ts';
+const sources = Object.fromEntries([ENGINE, REGULATION].map((file) => [file, readFileSync(join(root, file), 'utf8')]));
 
 const MISTAKES = [
   ['one run closes a case', 'return first && second ? [first.id, second.id] : null;', 'return first ? [first.id] : null;'],
@@ -28,14 +29,21 @@ const MISTAKES = [
   ['a build from another branch counts', 'if (b.lineage !== approval.baselineLineage || ', 'if ('],
   ['evidence the viewer cannot open is ignored', 'if (entries.some((e) => access.viewerCannotRead.has(e.sourceRef))) {', 'if (false) {'],
   ['a run on a wet surface counts', "    s.surface === 'dry' &&\n", ''],
+  ['a crossing target may be 0.2 m off', '{ maxOffsetM: 0.1, aboveLux: 2000 }', '{ maxOffsetM: 0.2, aboveLux: 2000 }', REGULATION],
+  ['a crossing target may be driven at 1,500 lux', '{ maxOffsetM: 0.1, aboveLux: 2000 }', '{ maxOffsetM: 0.1, aboveLux: 1500 }', REGULATION],
+  ['bicycle limits are read from the car table', "(group === 'bicycle' ? BICYCLE : CAR_OR_PEDESTRIAN)", '(CAR_OR_PEDESTRIAN)', REGULATION],
+  ['van limits are read from the passenger-car table', ')[category].find(', ").M1.find(", REGULATION],
+  ["a crossing target's speed lowers the closing speed", "group === 'car' ? closingSpeed(", "group !== 'none' ? closingSpeed(", REGULATION],
+  ['one bicycle limit is mistyped', '[60, 40, 40]', '[60, 35, 40]', REGULATION],
 ];
 
-function caught([name, from, to]) {
-  if (source.split(from).length !== 2) throw new Error(`"${name}" no longer matches ${ENGINE} exactly once.`);
+function caught([name, from, to, file = ENGINE]) {
+  const source = sources[file];
+  if (source.split(from).length !== 2) throw new Error(`"${name}" no longer matches ${file} exactly once.`);
   const dir = mkdtempSync(join(tmpdir(), 'warrant-mistake-'));
   for (const part of ['src', 'test', 'package.json', 'tsconfig.json']) cpSync(join(root, part), join(dir, part), { recursive: true });
   symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
-  writeFileSync(join(dir, ENGINE), source.replace(from, to));
+  writeFileSync(join(dir, file), source.replace(from, to));
   const vitest = join(root, 'node_modules', 'vitest', 'vitest.mjs');
   return new Promise((done) => {
     execFile(process.execPath, [vitest, 'run', 'test/reference'], { cwd: dir }, (error, stdout) => {

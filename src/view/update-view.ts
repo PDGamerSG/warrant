@@ -2,8 +2,8 @@
 // Wording follows the spec: plain counts, never "ship", "compliant" or "approved".
 
 import type { EvaluateInput } from '../engine/evaluate';
-import { runsNeeded } from '../engine/effort';
-import { caseLabel } from '../engine/regulation';
+import { failedShares, runsNeeded } from '../engine/effort';
+import { GROUP_LABEL, caseLabel } from '../engine/regulation';
 import { AEB, type CaseResult, type CaseState, type NeedsEvidenceReason, type UpdateResult } from '../engine/types';
 import { withUnit } from './format';
 
@@ -111,14 +111,18 @@ function headline(result: UpdateResult, supported: number): string {
   return `${supported} of ${total} cases keep their evidence: ${work}${held > 0 ? `; ${held} on hold` : ''}`;
 }
 
-/** Failed car-to-car runs against the 10% of R152 6.10.1, once there are any. */
-function failedShare(result: UpdateResult): UpdateView['failedRuns'] {
-  const runs = result.carToCarRuns;
-  if (!runs || runs.failed === 0) return null;
-  const percent = (runs.failed / runs.performed) * 100;
+/** Failed runs against the share R152 6.10.1 allows in each test group, once there are any. */
+function failedRuns(result: UpdateResult): UpdateView['failedRuns'] {
+  const shares = failedShares(result.runCounts ?? {});
+  if (shares.length === 0) return null;
   return {
-    text: `${runs.failed} of ${runs.performed} car-to-car runs failed (${percent.toFixed(1)}%). R152 6.10.1 allows at most 10%, resolved failures included.`,
-    aboveLimit: percent > 10,
+    text: shares
+      .map(
+        (s) =>
+          `${s.failed} of ${s.performed} ${GROUP_LABEL[s.group]} runs failed (${s.percent.toFixed(1)}%). R152 6.10.1 allows at most ${s.limit}%, resolved failures included.`,
+      )
+      .join(' '),
+    aboveLimit: shares.some((s) => s.aboveLimit),
   };
 }
 
@@ -176,7 +180,7 @@ export function toUpdateView(result: UpdateResult, input: EvaluateInput): Update
     summary: parts.join(' · '),
     noImpactIdentified: result.noImpactIdentified,
     activationRangeChanged: result.activationRangeChanged,
-    failedRuns: failedShare(result),
+    failedRuns: failedRuns(result),
     declarations: [...input.parameters, ...input.components]
       .filter((d) => changed.has(d.key) && d.influences !== null && !d.influences.includes(AEB))
       .map((d) => ({

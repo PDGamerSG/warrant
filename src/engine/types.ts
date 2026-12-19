@@ -2,7 +2,11 @@
 // engine can run identically in a Forge function, in tests and in the reference
 // evaluator.
 
-export type Scenario = 'stationary-car' | 'moving-car';
+export type Scenario = 'stationary-car' | 'moving-car' | 'crossing-pedestrian' | 'crossing-bicycle';
+/** The three test groups of UN R152. Failed runs are counted per group (6.10.1). */
+export type TestGroup = 'car' | 'pedestrian' | 'bicycle';
+/** Passenger cars and vans up to 3.5 t. Their speeds and impact limits differ. */
+export type VehicleCategory = 'M1' | 'N1';
 export type LoadState = 'max-mass' | 'running-order';
 
 /** Function identifier used by parameter and component influence declarations. */
@@ -24,6 +28,7 @@ export interface SpeedSpec {
 
 export interface TestCase {
   id: string;
+  category: VehicleCategory;
   scenario: Scenario;
   load: LoadState;
   subjectSpeed: SpeedSpec;
@@ -265,9 +270,12 @@ export interface UpdateResult {
   activationRangeChanged: boolean;
   changedParameters: string[];
   changedComponents: string[];
-  /**
-   * Compatible car-to-car runs performed and failed, resolved failures included
-   * (R152 6.10.1 allows at most 10% failed). Null when part of the evidence is hidden.
-   */
-  carToCarRuns: { performed: number; failed: number } | null;
+  /** Null when part of the evidence is hidden. */
+  runCounts: RunCounts | null;
 }
+
+/**
+ * Compatible runs performed and failed in each test group, resolved failures included.
+ * R152 6.10.1 limits the failed share per group.
+ */
+export type RunCounts = Partial<Record<TestGroup, { performed: number; failed: number }>>;

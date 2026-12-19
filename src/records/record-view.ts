@@ -1,6 +1,8 @@
 // The assessment history as the reviewer sees it: which record is current, why
 // an older one no longer is, and whether the stored snapshot still matches its digest.
 
+import { failedShares } from '../engine/effort';
+import { GROUP_LABEL } from '../engine/regulation';
 import { sealed } from './assessment';
 import { digestOf } from './digest';
 import { AUTHORITY_LABEL, type RecordView } from './record-labels';
@@ -27,10 +29,10 @@ function attention({ snapshot, answers }: AssessmentRecord): string[] {
   const open = snapshot.cases.filter((c) => !c.state.startsWith('carried-forward'));
   const runs = open.reduce((n, c) => n + c.runsNeeded, 0);
   const answered = answers.authorityStatus === 'conformity-accepted' || answers.authorityStatus === 'extension-granted';
-  const share = snapshot.failedRuns ? snapshot.failedRuns.failed / Math.max(1, snapshot.failedRuns.performed) : 0;
+  const tooMany = failedShares(snapshot.runCounts ?? (snapshot.failedRuns ? { car: snapshot.failedRuns } : {})).filter((s) => s.aboveLimit);
   const notes: Array<[boolean, string]> = [
     [open.length > 0, `${open.length} ${open.length === 1 ? 'case still needs' : 'cases still need'} ${runs} new ${runs === 1 ? 'run' : 'runs'}.`],
-    [share > 0.1, 'More than 10% of the car-to-car runs failed (R152 6.10.1).'],
+    ...tooMany.map((s): [boolean, string] => [true, `More than ${s.limit}% of the ${GROUP_LABEL[s.group]} runs failed (R152 6.10.1).`]),
     [
       answers.affectsType === 'yes' && answers.authorityStatus === 'not-notified',
       'The change affects the approved type, but no notification is recorded (R152 7.1).',

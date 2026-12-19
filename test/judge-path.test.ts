@@ -41,7 +41,7 @@ describe('the judge path', () => {
     expect(await stateOf('stat-ro-60')).toMatchObject({ state: 'needs-evidence', reason: 'second-run-needed' });
     expect((await review('U-101')).result.counts['carried-forward']).toBe(10);
 
-    expect((await review()).result.carToCarRuns).toEqual({ performed: 23, failed: 0 });
+    expect((await review()).result.runCounts).toEqual({ car: { performed: 23, failed: 0 } });
 
     // 3. Try other values
     const values = (r: Awaited<ReturnType<typeof review>>) => editableParameters(r.input.revision.fromBuild, r.input.revision.toBuild);
