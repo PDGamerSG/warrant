@@ -15,6 +15,7 @@ export function auditFile(record: AssessmentRecord): { name: string; text: strin
         format: AUDIT_FORMAT,
         howToVerify: 'SHA-256 of "record" as JSON with sorted keys and no spaces, in UTF-8, equals "digest".',
         digest: record.digest,
+        ...(record.resealed && { renewedDigest: { ...record.resealed, why: 'The id of a closed Atlassian account was erased.' } }),
         // Sorted, so that two exports of the same record are the same file.
         record: JSON.parse(canonicalJson(sealed(record))) as unknown,
       },

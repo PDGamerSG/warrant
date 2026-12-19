@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { DynamicTable, Heading, Inline, Spinner, Stack, Text, User } from '@forge/react';
+import { DynamicTable, Heading, Inline, Spinner, Stack, Text } from '@forge/react';
 import type { HistoryLine } from '../view/history';
 import { api, failed, message } from './api';
+import { Person } from './Person';
 
 /** Who did what to an update. Read again whenever the review changes. */
 export function History({ updateId, version }: { updateId: string; version: string }) {
@@ -50,7 +51,7 @@ export function History({ updateId, version }: { updateId: string; version: stri
           key: `${l.at}-${i}`,
           cells: [
             { key: 'at', content: l.at },
-            { key: 'who', content: <User accountId={l.actor} /> },
+            { key: 'who', content: <Person accountId={l.actor} /> },
             { key: 'what', content: l.text },
           ],
         }))}

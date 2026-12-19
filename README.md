@@ -32,7 +32,7 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 
 | Check | Result | Run it |
 |---|---|---|
-| Automated tests | 412 pass | `npm test` |
+| Automated tests | 420 pass | `npm test` |
 | Database code and all migrations on an empty TiDB, the database behind Forge SQL | pass, with the same tests as the in-memory store | `npm run test:sql` (needs Docker) |
 | Second implementation of the rule, compared on 10,000 random scenarios (220,000 case decisions) | 0 disagreements | `npx vitest run test/reference` |
 | Mistakes planted in the engine, one at a time | 23 of 23 caught by that comparison | `npm run check:mistakes` |
@@ -78,6 +78,7 @@ flowchart LR
 | `src/rovo/` | Answers for the agent, the skill and MCP, and the agent prompt |
 | `src/approvals/` | The approval as data: the catalog, setting one up, assumptions |
 | `src/updates/`, `src/evidence/`, `src/tasks/` | Updates, revisions, overview, workflow rule, daily check, results from a paste or a file, resolutions, re-test tasks |
+| `src/privacy/` | Reporting stored accounts to Atlassian, erasing closed ones |
 | `src/jira/` | Preflight, exactly-once issue creation, the Jira client |
 | `src/db/`, `src/setup/` | Forge SQL schema and store, setup with retry |
 | `src/view/`, `src/frontend/` | View models and UI Kit pages |
@@ -91,7 +92,7 @@ Decisions worth knowing:
 - **No duplicate issues.** Each issue Warrant creates has an operation record written first and a marker set in the same request. If Jira's response is lost, Warrant looks for the marker before it tries again.
 - **Approvals cannot leak into each other.** Every query is scoped to one approval, and starting over with the sample leaves yours alone.
 - **No stale decisions.** A revision, a task confirmation and an assessment each name the version they were based on. The database rejects them if something newer exists.
-- **No data leaves Atlassian.** There are no external calls and no model calls in the app's own code. Scopes: `read:jira-work` and `write:jira-work`. [PRIVACY.md](PRIVACY.md) lists what is stored.
+- **No data leaves Atlassian.** There are no external calls and no model calls in the app's own code. Scopes: `read:jira-work`, `write:jira-work`, and `report:personal-data` to report the stored account IDs to Atlassian and erase closed ones. [PRIVACY.md](PRIVACY.md) lists what is stored.
 
 ## Limits
 

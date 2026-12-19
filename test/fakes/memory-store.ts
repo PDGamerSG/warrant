@@ -11,6 +11,7 @@ import type {
   OperationState,
   RevisionBase,
   Store,
+  StoredAccount,
   StoredApproval,
   StoredRevision,
   StoredUpdate,
@@ -35,6 +36,7 @@ export class MemoryStore implements Store {
   withdrawals = new Map<string, Owned<Withdrawal>>();
   records = new Map<string, AssessmentRecord>();
   watches = new Map<string, WatchState>();
+  reported = new Map<string, number>();
 
   private of<T>(map: Map<string, Owned<T>>, approvalId: string): T[] {
     return [...map.values()].filter((x) => x.approvalId === approvalId).map((x) => structuredClone(x.value));
@@ -207,6 +209,41 @@ export class MemoryStore implements Store {
     for (const [k, o] of this.operations) if (patterns.some((p) => o.subject.startsWith(p))) this.operations.delete(k);
     for (const id of updates) this.updates.delete(id);
     this.approvals.delete(approvalId);
+  }
+
+  async listAccounts(): Promise<StoredAccount[]> {
+    const kept: Array<[string, number]> = [
+      ...[...this.revisions.values()].map((r): [string, number] => [r.createdBy, r.createdMs]),
+      ...[...this.approvals.values()].map((a): [string, number] => [a.createdBy, a.createdMs]),
+      ...[...this.assumptions.values()].map((a): [string, number] => [a.value.reviewer, Infinity]),
+      ...[...this.withdrawals.values()].map((w): [string, number] => [w.value.reviewer, Date.parse(w.value.date)]),
+      ...[...this.resolutions.values()].map((r): [string, number] => [r.value.reviewer, Date.parse(r.value.resolvedAt)]),
+      ...[...this.records.values()].map((r): [string, number] => [r.reviewer, Date.parse(r.savedAt)]),
+      ...this.auditLog.map((e): [string, number] => [e.actor, e.atMs]),
+    ];
+    return [...new Set(kept.map(([id]) => id))].sort().map((accountId) => ({
+      accountId,
+      sinceMs: Math.min(...kept.filter(([id]) => id === accountId).map(([, at]) => at)),
+      reportedMs: this.reported.get(accountId) ?? null,
+    }));
+  }
+
+  async markReported(accountIds: string[], nowMs: number): Promise<void> {
+    for (const id of accountIds) this.reported.set(id, nowMs);
+  }
+
+  async replaceAccount(accountId: string, by: string): Promise<void> {
+    for (const r of [...this.revisions.values(), ...this.approvals.values()]) if (r.createdBy === accountId) r.createdBy = by;
+    for (const m of [this.assumptions, this.withdrawals, this.resolutions] as Array<Map<string, Owned<{ reviewer: string }>>>) {
+      for (const { value } of m.values()) if (value.reviewer === accountId) value.reviewer = by;
+    }
+    for (const e of this.auditLog) if (e.actor === accountId) e.actor = by;
+    this.reported.delete(accountId);
+  }
+
+  async replaceRecord(record: AssessmentRecord): Promise<void> {
+    const { snapshot, reviewer, digest, resealed } = structuredClone(record);
+    Object.assign(this.records.get(record.id)!, { snapshot, reviewer, digest, resealed });
   }
 
   async audit(entry: AuditEntry, nowMs: number): Promise<void> {

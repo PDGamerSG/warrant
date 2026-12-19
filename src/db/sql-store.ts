@@ -13,6 +13,7 @@ import type {
   OperationState,
   RevisionBase,
   Store,
+  StoredAccount,
   StoredApproval,
   StoredRevision,
   StoredUpdate,
@@ -411,6 +412,7 @@ export class SqlStore implements Store {
           revision: Number(r.revision),
           vector: json<InputVector>(r.input_vector),
           digest: str(r.digest),
+          ...(r.resealed ? { resealed: json<NonNullable<AssessmentRecord['resealed']>>(r.resealed) } : {}),
           snapshot: json<EvidenceSnapshot>(r.evidence),
           answers: { ...scope, ...notification, authorityStatus: str(r.authority_status) as AssessmentAnswers['authorityStatus'] },
           reviewer: str(r.reviewer),
@@ -462,6 +464,66 @@ export class SqlStore implements Store {
       assumptionChanges,
     );
     return inserted === 1;
+  }
+
+  async listAccounts(): Promise<StoredAccount[]> {
+    const found = await rows(
+      `SELECT x.account_id, MIN(x.at) AS since, MAX(p.reported_at) AS reported FROM (
+         SELECT created_by AS account_id, created_at AS at FROM update_revision
+         UNION ALL SELECT created_by, created_at FROM approval_document
+         UNION ALL SELECT created_by, created_at FROM assumption_entry
+         UNION ALL SELECT reviewer, CAST(withdrawn_on AS DATETIME) FROM assumption_withdrawal
+         UNION ALL SELECT reviewer, resolved_at FROM resolution
+         UNION ALL SELECT reviewer, saved_at FROM assessment_record
+         UNION ALL SELECT actor, at FROM audit_log
+       ) x LEFT JOIN account_report p ON p.account_id = x.account_id
+       GROUP BY x.account_id ORDER BY x.account_id`,
+    );
+    return found.map((r) => ({
+      accountId: str(r.account_id),
+      sinceMs: parseDateTime(r.since),
+      reportedMs: r.reported === null ? null : parseDateTime(r.reported),
+    }));
+  }
+
+  async markReported(accountIds: string[], nowMs: number): Promise<void> {
+    for (const id of accountIds) {
+      await affected(
+        'INSERT INTO account_report (account_id, reported_at) VALUES (?, ?) ON DUPLICATE KEY UPDATE reported_at = VALUES(reported_at)',
+        id,
+        dateTime(nowMs),
+      );
+    }
+  }
+
+  async replaceAccount(accountId: string, by: string): Promise<void> {
+    await affected(
+      "UPDATE assumption_entry SET document = JSON_SET(document, '$.reviewer', ?), created_by = ? WHERE created_by = ?",
+      by,
+      by,
+      accountId,
+    );
+    for (const query of [
+      'UPDATE update_revision SET created_by = ? WHERE created_by = ?',
+      'UPDATE approval_document SET created_by = ? WHERE created_by = ?',
+      'UPDATE assumption_withdrawal SET reviewer = ? WHERE reviewer = ?',
+      'UPDATE resolution SET reviewer = ? WHERE reviewer = ?',
+      'UPDATE audit_log SET actor = ? WHERE actor = ?',
+    ]) {
+      await affected(query, by, accountId);
+    }
+    await affected('DELETE FROM account_report WHERE account_id = ?', accountId);
+  }
+
+  async replaceRecord(record: AssessmentRecord): Promise<void> {
+    await affected(
+      'UPDATE assessment_record SET evidence = ?, reviewer = ?, digest = ?, resealed = ? WHERE id = ?',
+      JSON.stringify(record.snapshot),
+      record.reviewer,
+      record.digest,
+      record.resealed ? JSON.stringify(record.resealed) : null,
+      record.id,
+    );
   }
 
   async clear(approvalId: string): Promise<void> {

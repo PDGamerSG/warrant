@@ -105,6 +105,12 @@ export interface RevisionBase {
   rxswin: string;
 }
 
+export interface StoredAccount {
+  accountId: string;
+  sinceMs: number;
+  reportedMs: number | null;
+}
+
 export interface Store {
   /** Takes the next `count` values of a named counter and returns the last; unique even under concurrent callers. */
   nextSeq(name: string, count?: number): Promise<number>;
@@ -173,6 +179,14 @@ export interface Store {
    * assessments, and the approval itself. Counters and the audit log stay.
    */
   clear(approvalId: string): Promise<void>;
+
+  /** Every account id kept, with when it was first stored and when it was last reported to Atlassian. */
+  listAccounts(): Promise<StoredAccount[]>;
+  markReported(accountIds: string[], nowMs: number): Promise<void>;
+  /** Replaces an account id everywhere except in saved assessments. */
+  replaceAccount(accountId: string, by: string): Promise<void>;
+  /** Puts back an assessment from which an account id was erased. Only the snapshot, the reviewer and the digest can differ. */
+  replaceRecord(record: AssessmentRecord): Promise<void>;
 
   audit(entry: AuditEntry, nowMs: number): Promise<void>;
   /** What happened to an update, and to its approval as a whole, since the given time. Newest first. */

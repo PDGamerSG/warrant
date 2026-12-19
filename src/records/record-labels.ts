@@ -20,6 +20,8 @@ export interface RecordView {
   summary: string;
   digest: string;
   digestVerified: boolean;
+  /** Set when the id of a closed account was erased from it. */
+  resealed: { on: string; from: string } | null;
   /** What the saved answers leave open, or where they contradict each other. */
   attention: string[];
   scope: { approval: string; rxswin: string; rxswinAfter: string; integrityReference: string | null; changes: string[]; otherSystems: string; changesFunctions: boolean; changesApprovalParameter: boolean; changesInformationPackage: boolean };

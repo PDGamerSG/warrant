@@ -19,9 +19,9 @@ import {
   Text,
   TextArea,
   Textfield,
-  User,
 } from '@forge/react';
 import { api } from './api';
+import { Person } from './Person';
 import { STATE_APPEARANCE } from './appearance';
 import type { ResolutionKind } from '../evidence/resolve';
 import type { CaseDetail, DrawerEvidence, EvidenceRole } from '../view/case-detail';
@@ -240,7 +240,7 @@ export function EvidenceDrawer({
               </Text>
               <Text>{detail.assumption.basis}</Text>
               <Text>
-                Approved {detail.assumption.approvedAt} by {detail.assumption.byAccount ? <User accountId={detail.assumption.reviewer} /> : detail.assumption.reviewer}
+                Approved {detail.assumption.approvedAt} by {detail.assumption.byAccount ? <Person accountId={detail.assumption.reviewer} /> : detail.assumption.reviewer}
               </Text>
             </SectionMessage>
           )}
@@ -270,7 +270,7 @@ export function EvidenceDrawer({
                     <Text>{r.note}</Text>
                     <Inline space="space.050" alignBlock="center">
                       <Text>Recorded by</Text>
-                      <User accountId={r.reviewer} />
+                      <Person accountId={r.reviewer} />
                     </Inline>
                   </Stack>
                 ))

@@ -322,3 +322,4 @@ permissions:
   scopes:
     - read:jira-work
     - write:jira-work
+    - report:personal-data

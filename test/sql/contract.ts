@@ -226,6 +226,56 @@ export function storeContract(name: string, open: () => Store): void {
     });
   });
 
+  describe(`${name}: the accounts it keeps`, () => {
+    const everywhere = async (store: Store, who: string) => {
+      const u = fresh();
+      await store.insertRevision({ ...revision(u.update, 1, u.seq), createdBy: who, createdMs: NOW + 5000 }, base(u.approval));
+      await store.insertUpdate({ id: u.update, approvalId: u.approval, summary: 's', issueId: `9${u.seq}`, issueKey: 'K', currentRevision: 1 }, NOW);
+      await store.insertApproval({ id: u.approval, name: 'n', issueId: '1', issueKey: 'K', catalog: SAMPLE_CATALOG, createdBy: who, createdMs: NOW + 5000 });
+      await store.insertRun(u.approval, run(`run-p-${u.seq}`, 'x'), 1, NOW);
+      await store.insertResolution(u.approval, { ...resolution(`run-p-${u.seq}`), reviewer: who, resolvedAt: new Date(NOW + 5000).toISOString() }, 2);
+      await store.insertAssumption(u.approval, { ...assumption(`EQ-${u.seq}`), reviewer: who }, NOW + 5000);
+      await store.insertWithdrawal(u.approval, { assumptionId: `EQ-${u.seq}`, reason: 'r', reviewer: who, date: '2027-01-01' });
+      await store.insertRecord({ ...record(u.update, { revision: 1, evidence: 2 }), reviewer: who, savedAt: new Date(NOW + 5000).toISOString() }, u.approval, 2);
+      await store.audit({ actor: who, action: 'a', subject: u.update, updateId: u.update }, NOW + 1000);
+      return u;
+    };
+
+    it('lists each account once, with the oldest time and the last report', async () => {
+      const store = open();
+      const who = `acc:${fresh().seq}`;
+      await everywhere(store, who);
+      const found = async () => (await store.listAccounts()).filter((x) => x.accountId === who);
+      expect(await found()).toEqual([{ accountId: who, sinceMs: NOW + 1000, reportedMs: null }]);
+      await store.markReported([who], NOW + 9000);
+      await store.markReported([who], NOW + 10_000);
+      expect(await found()).toEqual([{ accountId: who, sinceMs: NOW + 1000, reportedMs: NOW + 10_000 }]);
+    });
+
+    it('replaces an account everywhere but in assessments, and leaves others alone', async () => {
+      const store = open();
+      const [gone, stays] = [`acc:${fresh().seq}`, `acc:${fresh().seq}`];
+      const u = await everywhere(store, gone);
+      await everywhere(store, stays);
+      await store.markReported([gone, stays], NOW);
+      await store.replaceAccount(gone, 'closed-account');
+      expect((await store.getRevision(u.update, 1))?.createdBy).toBe('closed-account');
+      expect((await store.getApproval(u.approval))?.createdBy).toBe('closed-account');
+      expect((await store.listResolutions(u.approval))[0]!.reviewer).toBe('closed-account');
+      expect((await store.listAssumptions(u.approval))[0]!).toEqual({ ...assumption(`EQ-${u.seq}`), reviewer: 'closed-account' });
+      expect((await store.listWithdrawals(u.approval))[0]!.reviewer).toBe('closed-account');
+      expect((await store.listHistory(u.update, u.approval, NOW, 5))[0]!.actor).toBe('closed-account');
+      const [kept] = await store.listRecords(u.update);
+      expect(kept!.reviewer).toBe(gone);
+      const changed = { ...kept!, reviewer: 'closed-account', digest: 'e'.repeat(64), resealed: { on: '2026-12-26', from: kept!.digest } };
+      await store.replaceRecord(changed);
+      expect(await store.listRecords(u.update)).toEqual([changed]);
+      const left = (await store.listAccounts()).map((x) => x.accountId);
+      expect(left).not.toContain(gone);
+      expect(left).toContain(stays);
+    });
+  });
+
   describe(`${name}: history, daily check and clearing`, () => {
     it('reads what concerns an update or its approval, newest first', async () => {
       const store = open();

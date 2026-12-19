@@ -10,8 +10,12 @@ import type { AssessmentAnswers, AssessmentRecord, EvidenceSnapshot } from './ty
 
 export type { AssessmentAnswers } from './types';
 
-/** The part of a record its digest covers: all of it but the digest. */
-export const sealed = ({ digest: _digest, ...rest }: AssessmentRecord): Omit<AssessmentRecord, 'digest'> => rest;
+type Sealed = Omit<AssessmentRecord, 'digest' | 'resealed'>;
+
+/** The part of a record its digest covers: all of it but the digest and the note about a renewed one. */
+export const sealed = ({ digest: _digest, resealed: _resealed, ...rest }: AssessmentRecord): Sealed => rest;
+
+export const isIntact = (record: AssessmentRecord): boolean => digestOf(sealed(record)) === record.digest;
 
 export function toSnapshot(result: UpdateResult, input: EvaluateInput, purpose: string): EvidenceSnapshot {
   const { approval, evidence } = input;
@@ -117,7 +121,7 @@ export async function saveAssessment(deps: AssessDeps, request: AssessRequest): 
   if (vector.revision !== request.revision || vector.evidence !== request.evidence || vector.assumptions !== request.assumptions) return stale;
 
   const records = await store.listRecords(request.updateId);
-  const content: Omit<AssessmentRecord, 'digest'> = {
+  const content: Sealed = {
     id: `${request.updateId}-A${records.length + 1}`,
     updateId: request.updateId,
     revision: vector.revision,

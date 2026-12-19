@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { reportAccounts } from '../../src/privacy/accounts';
 import { saveAssessment, type AssessmentAnswers } from '../../src/records/assessment';
 import { auditFile, verifyAuditFile } from '../../src/records/audit-file';
 import { attachAssessment } from '../../src/records/post';
@@ -141,6 +142,15 @@ describe('the assessment as a file', () => {
     const { digestOf } = await import('../../src/records/digest');
     own.digest = digestOf(own.record);
     expect(check(JSON.stringify(own), record.digest)).toContain('does not match the digest you gave');
+  });
+
+  it('says when its digest was renewed because an account was closed', async () => {
+    const f = await loaded();
+    const record = await f.assess('U-102');
+    await reportAccounts(f.deps, async (accounts) => accounts.map((a) => ({ accountId: a.accountId, status: 'closed' as const })));
+    const said = check(auditFile((await f.store.listRecords('U-102'))[0]!).text);
+    expect(said).toContain(`Before that: ${record.digest}`);
+    expect(said).toContain('Unchanged since it was saved.');
   });
 
   it('is attached to the work item of the update', async () => {

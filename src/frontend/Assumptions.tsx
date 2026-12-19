@@ -14,15 +14,15 @@ import {
   Text,
   TextArea,
   Textfield,
-  User,
 } from '@forge/react';
 import type { AssumptionRow } from '../view/assumption-view';
 import { api, message, type UpdateReview } from './api';
+import { Person } from './Person';
 
 const APPEARANCE = { active: 'success', expired: 'neutral', withdrawn: 'removed', 'not-yet': 'neutral' } as const;
 
 function Reviewer({ row }: { row: AssumptionRow }) {
-  return row.byAccount ? <User accountId={row.reviewer} /> : <Text>{row.reviewer}</Text>;
+  return row.byAccount ? <Person accountId={row.reviewer} /> : <Text>{row.reviewer}</Text>;
 }
 
 function Withdraw({ row, approvalId, onDone }: { row: AssumptionRow; approvalId: string; onDone: () => Promise<void> }) {
@@ -224,7 +224,7 @@ export function Assumptions({ review, onChanged }: { review: UpdateReview; onCha
           {a.withdrawal && (
             <Inline space="space.050" alignBlock="center" shouldWrap>
               <Text>Withdrawn {a.withdrawal.date}: {a.withdrawal.reason}</Text>
-              <User accountId={a.withdrawal.reviewer} />
+              <Person accountId={a.withdrawal.reviewer} />
             </Inline>
           )}
           {review.stored && review.canEdit && a.status === 'active' && (

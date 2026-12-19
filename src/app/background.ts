@@ -1,5 +1,8 @@
-// Forge functions that run without the page: the workflow rule and the daily check.
+// Forge functions that run without the page: the workflow rule and the daily check,
+// which also reports the stored accounts to Atlassian.
 
+import { privacy } from '@forge/api';
+import { reportAccounts } from '../privacy/accounts';
 import { workflowAnswer } from '../updates/gate';
 import { dailyCheck } from '../updates/watch';
 import { appDeps, schemaReady } from './deps';
@@ -16,9 +19,21 @@ export async function evidenceGate(args: { issue?: { id?: string | number } } | 
   }
 }
 
-/** Behind `scheduledTrigger`, once a day. */
+/** Behind `scheduledTrigger`, once a day. One half failing must not stop the other. */
 export async function dailyCheckTrigger(): Promise<void> {
   if (!(await schemaReady())) return;
-  const report = await dailyCheck(appDeps(undefined));
-  console.log(`Warrant daily check: ${report.checked} updates, ${report.commented.length} comments, ${report.failed.length} not checked.`);
+  const deps = appDeps(undefined);
+  try {
+    const report = await dailyCheck(deps);
+    console.log(`Warrant daily check: ${report.checked} updates, ${report.commented.length} comments, ${report.failed.length} not checked.`);
+  } catch (error) {
+    console.error('Warrant daily check failed:', error);
+  }
+  try {
+    const { reported, erased } = await reportAccounts(deps, privacy.reportPersonalData);
+    console.log(`Warrant account report: ${reported} reported, ${erased} erased.`);
+  } catch (error) {
+    // Atlassian's refusals arrive as a response, not as an error.
+    console.error('Warrant account report failed:', (error as { status?: number }).status ?? error);
+  }
 }

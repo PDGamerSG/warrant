@@ -14,11 +14,11 @@ import {
   Text,
   TextArea,
   Textfield,
-  User,
 } from '@forge/react';
 import { AUTHORITY_LABEL, type RecordView } from '../records/record-labels';
 import { AUTHORITY_STATUSES, type AssessmentAnswers, type AuthorityStatus, type YesNo } from '../records/types';
 import { api, message, type UpdateReview } from './api';
+import { Person } from './Person';
 
 type YesNoKey = 'changesFunctions' | 'changesApprovalParameter' | 'changesInformationPackage' | 'affectsType' | 'approvalSought';
 type Draft = Omit<AssessmentAnswers, YesNoKey> & Record<YesNoKey, YesNo | null>;
@@ -142,7 +142,7 @@ function RecordCard({
       )}
       <Inline space="space.100" alignBlock="center" shouldWrap>
         <Text>Saved {record.savedAt.slice(0, 16).replace('T', ' ')} UTC by</Text>
-        <User accountId={record.reviewer} />
+        <Person accountId={record.reviewer} />
       </Inline>
       <Inline space="space.100" alignBlock="center" shouldWrap>
         <Lozenge appearance={record.digestVerified ? 'success' : 'danger'}>
@@ -151,6 +151,12 @@ function RecordCard({
         <Text>SHA-256</Text>
         <Code>{record.digest.slice(0, 16)}</Code>
       </Inline>
+      {record.resealed && (
+        <Text>
+          The digest was renewed on {record.resealed.on}, because the ID of a closed Atlassian account was erased. Before that:{' '}
+          {record.resealed.from.slice(0, 16)}.
+        </Text>
+      )}
       {canPost && record.status !== 'superseded' && (
         <Inline space="space.100" shouldWrap>
           <Button onClick={() => void share('comment')} isDisabled={busy}>

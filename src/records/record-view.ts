@@ -3,8 +3,7 @@
 
 import { failedShares } from '../engine/effort';
 import { GROUP_LABEL } from '../engine/regulation';
-import { sealed } from './assessment';
-import { digestOf } from './digest';
+import { isIntact } from './assessment';
 import { AUTHORITY_LABEL, type RecordView } from './record-labels';
 import { rxswinMustChange } from './register';
 import type { AssessmentRecord, InputVector } from './types';
@@ -69,7 +68,8 @@ export function toRecordViews(records: AssessmentRecord[], { vector: now, catalo
         ...status(r, i === records.length - 1, now, result),
         summary: `${supported} of ${cases.length} cases keep their evidence`,
         digest: r.digest,
-        digestVerified: digestOf(sealed(r)) === r.digest,
+        digestVerified: isIntact(r),
+        resealed: r.resealed ?? null,
         attention: attention(r),
         scope: {
           approval: `${approval.regulation}, ${approval.series} series, Supplement ${approval.supplement} (${approval.sourceRef})`,

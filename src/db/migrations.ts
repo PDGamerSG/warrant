@@ -202,6 +202,15 @@ export const MIGRATIONS: ReadonlyArray<readonly [name: string, ddl: string]> = [
       checked_at DATETIME NOT NULL
     )`,
   ],
+  [
+    // When each stored account id was last reported to Atlassian (src/privacy/accounts.ts).
+    'v026_create_account_report',
+    `CREATE TABLE IF NOT EXISTS account_report (
+      account_id VARCHAR(128) NOT NULL PRIMARY KEY,
+      reported_at DATETIME NOT NULL
+    )`,
+  ],
+  ['v027_add_record_resealed', 'ALTER TABLE assessment_record ADD COLUMN IF NOT EXISTS resealed JSON NULL'],
 ];
 
 const last = MIGRATIONS[MIGRATIONS.length - 1];

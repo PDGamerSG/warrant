@@ -34,6 +34,9 @@ const kept = record.snapshot.cases.filter((c) => c.state.startsWith('carried-for
 console.log(`${record.id}, revision ${record.revision}, saved ${record.savedAt}`);
 console.log(`${kept} of ${record.snapshot.cases.length} cases keep their evidence`);
 console.log(`SHA-256 ${actual}`);
+if (file.renewedDigest) {
+  console.log(`Renewed on ${file.renewedDigest.on}, because the id of a closed account was erased. Before that: ${file.renewedDigest.from}`);
+}
 
 const problems = [
   ...(actual === file.digest ? [] : ['The record does not match the digest in the file: it was changed.']),

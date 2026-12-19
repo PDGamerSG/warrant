@@ -104,8 +104,10 @@ export interface AssessmentRecord {
   updateId: string;
   revision: number;
   vector: InputVector;
-  /** SHA-256 of the canonical JSON of everything else in the record. */
+  /** SHA-256 of the canonical JSON of everything else in the record, except `resealed`. */
   digest: string;
+  /** Set when the id of a closed account was erased: the day, and the digest before that. */
+  resealed?: { on: string; from: string };
   snapshot: EvidenceSnapshot;
   answers: AssessmentAnswers;
   reviewer: string;
