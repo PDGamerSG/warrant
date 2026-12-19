@@ -178,7 +178,11 @@ export class MemoryStore implements Store {
   }
 
   async listRecords(updateId: string): Promise<AssessmentRecord[]> {
-    return [...this.records.values()].filter((r) => r.updateId === updateId).map((r) => structuredClone(r));
+    const number = (id: string) => Number(id.slice(id.lastIndexOf('A') + 1));
+    return [...this.records.values()]
+      .filter((r) => r.updateId === updateId)
+      .sort((a, b) => number(a.id) - number(b.id))
+      .map((r) => structuredClone(r));
   }
 
   async insertRecord(record: AssessmentRecord, approvalId: string, assumptionChanges: number): Promise<boolean> {

@@ -20,3 +20,5 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm run check:mistakes
+      # SQL storage and migrations on a real TiDB, the database behind Forge SQL.
+      - run: npm run test:sql
