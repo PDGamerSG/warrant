@@ -30,7 +30,7 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 
 | Check | Result | Run it |
 |---|---|---|
-| Automated tests | 361 pass | `npm test` |
+| Automated tests | 365 pass | `npm test` |
 | Second implementation of the rule, compared on 10,000 random scenarios (220,000 case decisions) | 0 disagreements | `npx vitest run test/reference` |
 | Mistakes planted in the engine, one at a time | 23 of 23 caught by that comparison | `npm run check:mistakes` |
 | Speeds, tolerances, conditions and impact limits | checked against OJ L 2024/2497 on 19 December 2026 | [`regulation.ts`](src/engine/regulation.ts) |

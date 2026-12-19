@@ -24,6 +24,7 @@ import { readSchemaStatus, requestSchemaSetup } from '../setup/schema';
 import { confirmTasks, TASKABLE } from '../tasks/confirm';
 import { approvalEditor, openUpdate, reviewerFor, visibleUpdates, type Reviewer } from '../updates/access';
 import { createUpdate } from '../updates/create';
+import { knownUpdates } from '../updates/known';
 import { overview } from '../updates/overview';
 import { startOver } from '../updates/reset';
 import { loadReview } from '../updates/review';
@@ -136,25 +137,8 @@ resolver.define(
     const d = deps(context);
     const ready = await schemaReady();
     const stored = ready ? await d.store.listUpdates() : [];
-    const sampleLoaded = stored.some((u) => u.approvalId === SAMPLE_APPROVAL_ID);
     const visible = new Set((await visibleUpdates(d, stored)).map((u) => u.id));
-    // Until the sample is loaded its updates can be tried as a preview.
-    const preview = sampleLoaded ? [] : SAMPLE_UPDATES.map((u) => ({ id: u.id, summary: u.summary, approvalId: SAMPLE_APPROVAL_ID }));
-    return {
-      loaded: sampleLoaded,
-      updates: [
-        ...preview.map((u) => ({ ...u, stored: false, issueKey: null, currentRevision: 0 })),
-        ...stored.map((u) => ({
-          id: u.id,
-          // Updates stored before titles were kept take the sample's.
-          summary: u.summary || (SAMPLE_UPDATES.find((x) => x.id === u.id)?.summary ?? ''),
-          approvalId: u.approvalId,
-          stored: true,
-          issueKey: visible.has(u.id) ? u.issueKey : null,
-          currentRevision: u.currentRevision,
-        })),
-      ],
-    };
+    return { updates: knownUpdates(stored, visible) };
   }),
 );
 

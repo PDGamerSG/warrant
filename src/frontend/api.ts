@@ -12,6 +12,7 @@ import type { SchemaReport } from '../setup/schema';
 import type { TaskState } from '../store/types';
 import type { ConfirmResult } from '../tasks/confirm';
 import type { CreateUpdateOutcome } from '../updates/create';
+import type { KnownUpdate } from '../updates/known';
 import type { OverviewRow } from '../updates/overview';
 import type { ResetOutcome } from '../updates/reset';
 import type { SaveOutcome } from '../updates/revisions';
@@ -38,14 +39,7 @@ export interface ApprovalSummary {
   issueKey: string | null;
 }
 
-export interface UpdateSummary {
-  id: string;
-  summary: string;
-  approvalId: string;
-  stored: boolean;
-  issueKey: string | null;
-  currentRevision: number | null;
-}
+export type UpdateSummary = KnownUpdate;
 
 export interface TaskCell {
   issueKey: string;
@@ -86,7 +80,7 @@ export const api = {
   listSpaces: () => call<{ spaces: ProjectInfo[] } | Failure>('listSpaces'),
   getPreflight: (spaceId: string | null) => call<{ preflight: PreflightResult } | Failure>('getPreflight', { spaceId }),
   loadSample: (spaceId: string | null) => call<{ outcomes: LoadOutcome[] } | Failure>('loadSample', { spaceId }),
-  listUpdates: () => call<{ loaded: boolean; updates: UpdateSummary[] } | Failure>('listUpdates'),
+  listUpdates: () => call<{ updates: UpdateSummary[] } | Failure>('listUpdates'),
   getUpdateReview: (updateId: string) => call<UpdateReview | Failure>('getUpdateReview', { updateId }),
   getOverview: () => call<{ updates: OverviewRow[] } | Failure>('getOverview'),
   getHistory: (updateId: string) => call<{ entries: HistoryLine[] } | Failure>('getHistory', { updateId }),

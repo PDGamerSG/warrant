@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, Inline, SectionMessage, Spinner, Stack, Text } from '@forge/react';
+import { SAMPLE_APPROVAL_ID } from '../approvals/subjects';
 import type { PreflightResult } from '../jira/preflight';
 import type { LoadOutcome } from '../sample/loader';
 import { api, failed, message, type UpdateSummary } from './api';
@@ -43,8 +44,9 @@ export function SampleLoader({
     }
   }, [onLoaded, spaceId]);
 
-  const stored = updates.filter((u) => u.stored);
-  if (updates.length > 0 && stored.length === updates.length) return null;
+  const sample = updates.filter((u) => u.approvalId === SAMPLE_APPROVAL_ID);
+  const stored = sample.filter((u) => u.stored);
+  if (sample.length > 0 && stored.length === sample.length) return null;
 
   if (error && !preflight) {
     return (
