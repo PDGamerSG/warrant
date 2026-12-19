@@ -63,7 +63,8 @@ export function Register({ approvalId }: { approvalId: string }) {
                 content: (
                   <Stack>
                     <Text weight="medium">{r.build}</Text>
-                    <Text>{r.software.join('; ')}</Text>
+                    {r.changed.length > 0 && <Text>Changed: {r.changed.join('; ')}.</Text>}
+                    <Text>{r.changed.length > 0 ? `All: ${r.software.join('; ')}` : r.software.join('; ')}</Text>
                     {r.notes.map((n) => (
                       <Text key={n} weight="medium">
                         {n}

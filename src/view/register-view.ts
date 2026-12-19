@@ -1,6 +1,6 @@
 import type { Catalog } from '../approvals/catalog';
 import { AUTHORITY_LABEL } from '../records/record-labels';
-import { rxswinRegister } from '../records/register';
+import { rxswinRegister, type RegisterEntry } from '../records/register';
 import type { AssessmentRecord } from '../records/types';
 import { visibleUpdates, type AccessDeps } from '../updates/access';
 import { withUnit } from './format';
@@ -15,6 +15,8 @@ export interface RegisterRow {
   build: string;
   /** Every component with its version, then the braking values. */
   software: string[];
+  /** What differs from the approved software. */
+  changed: string[];
   integrityReference: string | null;
   notes: string[];
 }
@@ -25,10 +27,11 @@ export async function approvalRegister(deps: AccessDeps, catalog: Catalog): Prom
   const latest = (await Promise.all(updates.map(async (u) => (await deps.store.listRecords(u.id)).at(-1)))).filter(
     (r): r is AssessmentRecord => r !== undefined,
   );
-  const software = (parameters: Record<string, string | number>, components: Record<string, string>) => [
-    ...catalog.components.map((c) => `${c.label} ${components[c.key] ?? '—'}`),
-    ...catalog.parameters.map((p) => `${p.label} ${withUnit(parameters[p.key], p.unit)}`),
+  const items = (of: Pick<RegisterEntry, 'parameters' | 'components'>) => [
+    ...catalog.components.map((c) => ({ label: c.label, value: of.components[c.key] ?? '—' })),
+    ...catalog.parameters.map((p) => ({ label: p.label, value: withUnit(of.parameters[p.key], p.unit) })),
   ];
+  const approved = items(catalog.baseline);
   return rxswinRegister(catalog, latest).map((e) => ({
     rxswin: e.rxswin,
     source: e.source.kind === 'approval' ? 'Approval' : e.source.recordId,
@@ -36,7 +39,8 @@ export async function approvalRegister(deps: AccessDeps, catalog: Catalog): Prom
     since: e.source.kind === 'approval' ? null : e.source.savedAt.slice(0, 10),
     authority: e.source.kind === 'approval' ? 'Approved' : AUTHORITY_LABEL[e.source.authority],
     build: e.build,
-    software: software(e.parameters, e.components),
+    software: items(e).map((i) => `${i.label} ${i.value}`),
+    changed: items(e).flatMap((i, n) => (i.value === approved[n]!.value ? [] : [`${i.label} ${approved[n]!.value} to ${i.value}`])),
     integrityReference: e.integrityReference,
     notes: e.notes,
   }));

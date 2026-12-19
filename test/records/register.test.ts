@@ -85,6 +85,17 @@ describe('the RXSWIN register', () => {
     expect(await rows()).toHaveLength(2);
   });
 
+  it('names what differs from the approved software', async () => {
+    const f = await loaded();
+    await f.assess('U-102');
+    await f.assess('U-101', { rxswinAfter: 'R152-SAMPLE-0001' });
+    expect((await approvalRegister(f.deps, SAMPLE_CATALOG)).map((r) => r.changed)).toEqual([
+      [],
+      ['Brake threshold 1.2 s to 1.1 s'],
+      ['Media app 9.0.0 to 9.1.0', 'Display theme dark to light'],
+    ]);
+  });
+
   it('keeps the integrity reference optional', () => {
     const request = { updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-2' };
     const { integrityReference: _left, ...without } = ANSWERS;
