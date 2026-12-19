@@ -498,12 +498,13 @@ export class SqlStore implements Store {
     );
   }
 
-  async listHistory(updateId: string, sinceMs: number, limit: number): Promise<HistoryEntry[]> {
+  async listHistory(updateId: string, approvalId: string, sinceMs: number, limit: number): Promise<HistoryEntry[]> {
     // Entries written before updates were recorded name the update as their subject.
     const found = await rows(
       `SELECT at, actor, action, subject, update_id, detail FROM audit_log
-       WHERE (update_id = ? OR subject = ? OR subject LIKE ?) AND at >= ? ORDER BY at DESC LIMIT ${Math.trunc(limit)}`,
+       WHERE (update_id IN (?, ?) OR subject = ? OR subject LIKE ?) AND at >= ? ORDER BY at DESC LIMIT ${Math.trunc(limit)}`,
       updateId,
+      approvalId,
       updateId,
       `${updateId}-%`,
       dateTime(sinceMs),

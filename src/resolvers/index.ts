@@ -256,7 +256,7 @@ resolver.define(
     const update = await d.store.getUpdate(request.updateId);
     const catalog = update && (await loadCatalog(d.store, update.approvalId));
     if (!update || !catalog) return { entries: [] };
-    return { entries: toHistory(await d.store.listHistory(update.id, update.createdMs, 100), catalog) };
+    return { entries: toHistory(await d.store.listHistory(update.id, update.approvalId, update.createdMs, 100), catalog) };
   }),
 );
 

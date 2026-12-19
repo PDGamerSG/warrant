@@ -209,9 +209,9 @@ export class MemoryStore implements Store {
     this.auditLog.push({ ...entry, atMs: nowMs });
   }
 
-  async listHistory(updateId: string, sinceMs: number, limit: number): Promise<HistoryEntry[]> {
+  async listHistory(updateId: string, approvalId: string, sinceMs: number, limit: number): Promise<HistoryEntry[]> {
     return this.auditLog
-      .filter((e) => (e.updateId === updateId || e.subject === updateId || e.subject.startsWith(`${updateId}-`)) && e.atMs >= sinceMs)
+      .filter((e) => (e.updateId === updateId || e.updateId === approvalId || e.subject === updateId || e.subject.startsWith(`${updateId}-`)) && e.atMs >= sinceMs)
       .reverse()
       .slice(0, limit);
   }

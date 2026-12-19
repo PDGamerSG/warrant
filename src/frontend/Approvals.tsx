@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, DynamicTable, Heading, Inline, Link, SectionMessage, Select, Spinner, Stack, Strong, Text, Label } from '@forge/react';
+import { Button, DynamicTable, Heading, Inline, Label, Link, ModalTransition, SectionMessage, Select, Spinner, Stack, Strong, Text } from '@forge/react';
 import type { ApprovalView } from '../view/approval-view';
 import { api, failed, message, type ApprovalSummary } from './api';
+import { NewUpdate } from './NewUpdate';
 import { SetUpApproval } from './SetUpApproval';
 
 const VEHICLE = { M1: 'Passenger car (M1)', N1: 'Van (N1)' } as const;
@@ -43,11 +44,21 @@ function Details({ a }: { a: ApprovalView }) {
 }
 
 /** The approvals updates are assessed against: the sample, and the ones set up here. */
-export function Approvals({ spaceId, ready, onCreated }: { spaceId: string | null; ready: boolean; onCreated: () => void }) {
+export function Approvals({
+  spaceId,
+  ready,
+  onUpdate,
+}: {
+  spaceId: string | null;
+  ready: boolean;
+  /** Called with the id of an update created here. */
+  onUpdate: (updateId: string) => void;
+}) {
   const [approvals, setApprovals] = useState<ApprovalSummary[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [details, setDetails] = useState<ApprovalView | null>(null);
   const [adding, setAdding] = useState(false);
+  const [assessing, setAssessing] = useState(false);
   const [created, setCreated] = useState<{ id: string; issueKey: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,8 +102,9 @@ export function Approvals({ spaceId, ready, onCreated }: { spaceId: string | nul
         onCreated={(id, issueKey) => {
           setAdding(false);
           setCreated({ id, issueKey });
+          setDetails(null);
+          setSelected(null);
           void load(id);
-          onCreated();
         }}
       />
     );
@@ -146,11 +158,27 @@ export function Approvals({ spaceId, ready, onCreated }: { spaceId: string | nul
       )}
       {details && <Details a={details} />}
       <Inline space="space.100" alignBlock="center" shouldWrap>
-        <Button appearance="primary" onClick={() => setAdding(true)} isDisabled={!ready}>
+        <Button appearance={created ? 'primary' : 'default'} onClick={() => setAssessing(true)} isDisabled={!ready || !details}>
+          Assess a change
+        </Button>
+        <Button appearance={created ? 'default' : 'primary'} onClick={() => setAdding(true)} isDisabled={!ready}>
           Set up your own approval
         </Button>
         {!ready && <Text>Available once Warrant is ready.</Text>}
       </Inline>
+      <ModalTransition>
+        {assessing && selected && (
+          <NewUpdate
+            approvalId={selected}
+            spaceId={spaceId}
+            onClose={() => setAssessing(false)}
+            onCreated={(id) => {
+              setAssessing(false);
+              onUpdate(id);
+            }}
+          />
+        )}
+      </ModalTransition>
     </Stack>
   );
 }

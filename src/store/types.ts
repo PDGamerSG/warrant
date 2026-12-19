@@ -79,7 +79,7 @@ export interface AuditEntry {
   actor: string;
   action: string;
   subject: string;
-  /** The update it belongs to, if any; the history of an update is read by this. */
+  /** The update it belongs to, or the approval for what touches all of its updates. Histories are read by this. */
   updateId?: string;
   detail?: Record<string, unknown>;
 }
@@ -175,8 +175,8 @@ export interface Store {
   clear(approvalId: string): Promise<void>;
 
   audit(entry: AuditEntry, nowMs: number): Promise<void>;
-  /** What happened to an update since the given time, newest first. */
-  listHistory(updateId: string, sinceMs: number, limit: number): Promise<HistoryEntry[]>;
+  /** What happened to an update, and to its approval as a whole, since the given time. Newest first. */
+  listHistory(updateId: string, approvalId: string, sinceMs: number, limit: number): Promise<HistoryEntry[]>;
 
   getWatch(updateId: string): Promise<WatchState | null>;
   saveWatch(watch: WatchState, nowMs: number): Promise<void>;

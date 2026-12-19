@@ -2,7 +2,7 @@
 // workflow rule, the daily check and the posted assessment.
 
 import { describe, expect, it } from 'vitest';
-import { addAssumption } from '../../src/approvals/assumptions';
+import { addAssumption, withdrawAssumption } from '../../src/approvals/assumptions';
 import { exampleApproval } from '../../src/approvals/example';
 import { createApproval } from '../../src/approvals/setup';
 import { importRuns } from '../../src/evidence/import';
@@ -231,8 +231,10 @@ describe('the history of an update', () => {
     await confirmTasks(f.deps, PLAN, { updateId: 'U-102', revision: 3, caseIds: ['stat-ro-60', 'mov-mm-30'] });
     await f.assess();
     await postAssessment(f.deps, 'U-102', 'U-102-A1');
-    const lines = toHistory(await f.store.listHistory('U-102', 0, 50), SAMPLE_CATALOG);
+    await withdrawAssumption(f.deps, SAMPLE_CATALOG, { assumptionId: 'EQ-2', reason: 'Replaced by CS-18.' });
+    const lines = toHistory(await f.store.listHistory('U-102', 'sample-approval', 0, 50), SAMPLE_CATALOG);
     expect(lines.map((l) => l.text)).toEqual([
+      'Withdrew assumption EQ-2: Replaced by CS-18.',
       'Posted assessment U-102-A1 to Jira.',
       'Saved assessment U-102-A1 for revision 3.',
       'Confirmed re-test tasks: 2 created.',

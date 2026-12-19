@@ -56,6 +56,12 @@ function sentence(e: HistoryEntry, catalog: Catalog): string {
     }
     case 'resolution-recorded':
       return `Recorded why ${d.ref ?? e.subject} failed: ${d.kind === 'setup-fault' ? 'test-setup fault' : 'another cause'}.`;
+    case 'assumption-added': {
+      const p = catalog.parameters.find((x) => x.key === d.parameter);
+      return `Added assumption ${e.subject}: ${p?.label ?? d.parameter} ${d.lo}–${d.hi}${p?.unit ? ` ${p.unit}` : ''}.`;
+    }
+    case 'assumption-withdrawn':
+      return `Withdrew assumption ${e.subject}: ${d.reason}`;
     case 'assessment-saved':
       return `Saved assessment ${e.subject} for revision ${d.revision}.`;
     case 'assessment-posted':

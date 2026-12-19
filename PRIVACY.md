@@ -10,16 +10,18 @@ Warrant also creates Jira work items when you ask it to. Those belong to your Ji
 
 ## What is stored
 
+- **Approvals you set up:** the vehicle variant, the test plan, the software values, the test runs and the names you give in `declared_by`, and the account ID of the person who set it up.
+- **Assumptions:** the range, the cases, the basis, and the account IDs of the people who added or withdrew them.
 - **Software updates and revisions:** the changed values, the build, the Jira work item, and the Atlassian account ID of the person who saved each revision.
 - **Test results and resolutions:** the rows and notes people enter, and the account ID of the person who recorded a resolution.
 - **Assessments:** the answers, the evidence behind them, and the account ID of the person who saved them.
 - **A log of actions:** what was done, when, and by which account ID.
 
-Warrant does not store names, email addresses or profile pictures. Where a page shows a name, Jira supplies it at that moment. Please do not type personal details into notes; Warrant keeps notes as entered.
+Apart from names you type yourself, such as in `declared_by`, Warrant does not store names, email addresses or profile pictures. Where a page shows a name, Jira supplies it at that moment. Please do not type personal details into notes; Warrant keeps notes as entered.
 
 ## What it may read and write in Jira
 
-Warrant asks for `read:jira-work` and `write:jira-work`. It reads and changes work items as the person using it, within that person's permissions. One check runs as the app, to tell a deleted work item from one the person may not see.
+Warrant asks for `read:jira-work` and `write:jira-work`. It reads and changes work items as the person using it, within that person's permissions. Two things run as the app: a check that tells a deleted work item from one the person may not see, and a daily check that comments on an update's work item when an assumption behind it ends or is about to.
 
 ## Rovo
 
@@ -31,7 +33,8 @@ When something fails, the error message goes to the app's Forge log. The develop
 
 ## Deleting data
 
-- **Start over with a fresh sample** deletes updates, revisions, results, resolutions, task records and assessments. The Jira work items and the log of actions stay.
+- **Start over with a fresh sample** deletes the sample's updates, revisions, results, resolutions, assumptions, task records and assessments. Approvals you set up, the Jira work items and the log of actions stay.
+- **An approval you set up** cannot be deleted on its own yet. Uninstalling removes it.
 - **Uninstalling** removes Warrant's access to everything it stored. Atlassian deletes it after its [retention period](https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/), currently 28 days. Jira work items stay until you delete them.
 
 ## Questions

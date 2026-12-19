@@ -76,7 +76,17 @@ function Question({ name, children, value, onChange }: { name: YesNoKey; childre
 const STATUS_APPEARANCE = { current: 'success', 'out-of-date': 'warning', superseded: 'neutral' } as const;
 const STATUS_LABEL = { current: 'Current', 'out-of-date': 'Out of date', superseded: 'Superseded' } as const;
 
-function RecordCard({ record, updateId, canPost }: { record: RecordView; updateId: string; canPost: boolean }) {
+function RecordCard({
+  record,
+  updateId,
+  canPost,
+  onPosted,
+}: {
+  record: RecordView;
+  updateId: string;
+  canPost: boolean;
+  onPosted: () => Promise<void>;
+}) {
   const [posted, setPosted] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -85,6 +95,7 @@ function RecordCard({ record, updateId, canPost }: { record: RecordView; updateI
     try {
       const r = await api.postAssessment(updateId, record.id);
       setPosted(r.ok ? { ok: true, text: `Posted as a comment on ${r.issueKey}.` } : { ok: false, text: r.error });
+      if (r.ok) await onPosted();
     } catch (e) {
       setPosted({ ok: false, text: message(e) });
     } finally {
@@ -320,7 +331,7 @@ export function Assessment({
         {review.records.length === 0 ? (
           <Text>None yet.</Text>
         ) : (
-          review.records.map((r) => <RecordCard key={r.id} record={r} updateId={updateId} canPost={review.canEdit} />)
+          review.records.map((r) => <RecordCard key={r.id} record={r} updateId={updateId} canPost={review.canEdit} onPosted={onSaved} />)
         )}
       </Stack>
     </Stack>

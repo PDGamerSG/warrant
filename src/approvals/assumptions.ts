@@ -55,7 +55,7 @@ export async function addAssumption(deps: AssumptionDeps, catalog: Catalog, requ
   };
   await store.insertAssumption(catalog.approval.id, assumption, deps.nowMs());
   await store.audit(
-    { actor: deps.actor, action: 'assumption-added', subject: id, detail: { approvalId: catalog.approval.id, parameter: request.parameter, lo: request.lo, hi: request.hi } },
+    { actor: deps.actor, action: 'assumption-added', subject: id, updateId: catalog.approval.id, detail: { parameter: request.parameter, lo: request.lo, hi: request.hi } },
     deps.nowMs(),
   );
   return { ok: true, id };
@@ -75,7 +75,7 @@ export async function withdrawAssumption(
   const withdrawn = !found.withdrawnAt && (await store.insertWithdrawal(approvalId, { ...request, reviewer: deps.actor, date }));
   if (!withdrawn) return { ok: false, error: `${request.assumptionId} was withdrawn already.` };
   await store.audit(
-    { actor: deps.actor, action: 'assumption-withdrawn', subject: request.assumptionId, detail: { approvalId, reason: request.reason } },
+    { actor: deps.actor, action: 'assumption-withdrawn', subject: request.assumptionId, updateId: approvalId, detail: { reason: request.reason } },
     deps.nowMs(),
   );
   return { ok: true, id: request.assumptionId };

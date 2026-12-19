@@ -237,9 +237,9 @@ export function Assumptions({ review, onChanged }: { review: UpdateReview; onCha
           <Add
             review={review}
             onDone={async (id) => {
+              await onChanged();
               setAdding(false);
               setAdded(id);
-              await onChanged();
             }}
           />
         ) : (

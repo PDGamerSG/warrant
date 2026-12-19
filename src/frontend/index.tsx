@@ -92,7 +92,17 @@ function App() {
             }}
           />
         )}
-        {view === 'approvals' && <Approvals spaceId={inSpace ? null : picked} ready={ready} onCreated={() => void refresh()} />}
+        {view === 'approvals' && (
+          <Approvals
+            spaceId={inSpace ? null : picked}
+            ready={ready}
+            onUpdate={(id) => {
+              void refresh();
+              setChosen(id);
+              setView('update');
+            }}
+          />
+        )}
       </Stack>
     </Box>
   );

@@ -65,6 +65,8 @@ export function UpdatePanel({
   const [loading, setLoading] = useState(false);
   const [openCase, setOpenCase] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  /** Counts the reviews read, so that the history is read again with each. */
+  const [reads, setReads] = useState(0);
   // Only the newest request may change the page: a slow answer for another update is dropped.
   const latest = useRef(0);
 
@@ -82,6 +84,7 @@ export function UpdatePanel({
         setDeleted(result.deleted === true);
       } else {
         setReview(result);
+        setReads((n) => n + 1);
         setValue(null);
       }
     } catch (e) {
@@ -324,7 +327,7 @@ export function UpdatePanel({
             <TabPanel>
               <Box xcss={panel}>
                 {review.stored ? (
-                  <History updateId={selected} version={`${review.revision}-${review.evidence}-${review.assumptionsVersion}-${review.records.length}-${Object.keys(review.tasks).length}`} />
+                  <History updateId={selected} version={String(reads)} />
                 ) : (
                   <Text>The history starts when the sample is loaded.</Text>
                 )}

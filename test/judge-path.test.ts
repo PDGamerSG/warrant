@@ -1,6 +1,8 @@
 // The numbers in JUDGES.md, walked through in order on the same logic the app runs.
 
 import { describe, expect, it } from 'vitest';
+import { exampleApproval } from '../src/approvals/example';
+import { createApproval } from '../src/approvals/setup';
 import { runsNeeded } from '../src/engine/effort';
 import { importRuns } from '../src/evidence/import';
 import { exampleFailedRow } from '../src/evidence/run-row';
@@ -16,6 +18,8 @@ import { loadReview } from '../src/updates/review';
 import { saveRevision } from '../src/updates/revisions';
 import { editableParameters } from '../src/view/edits';
 import { segmentFor, toMapView } from '../src/view/map-view';
+import { toTestPlan } from '../src/view/test-plan';
+import { toUpdateView } from '../src/view/update-view';
 import { PLAN, fakeDeps } from './fakes/deps';
 
 describe('the judge path', () => {
@@ -96,5 +100,17 @@ describe('the judge path', () => {
       supportedCases: { preview: 5 },
       newRunsNeeded: { preview: 10 },
     });
+
+    // 6. Your own approval
+    const van = await createApproval(deps, PLAN, exampleApproval(), '2026-12-19', null);
+    if (!van.ok) throw new Error(van.errors.join(' '));
+    expect(van.check).toEqual({ cases: 22, runs: 44, complete: 22, warnings: [] });
+    const { catalog } = (await store.getApproval(van.approvalId))!;
+    expect(catalog.parameters.find((p) => p.label === 'Brake threshold, crossing')!.key).toBe('aeb.crossing_ttc_s');
+    const crossing = await createUpdate(deps, PLAN, catalog, { title: 'Earlier crossing brake', edits: { 'aeb.crossing_ttc_s': 1.1 }, components: {}, retryOf: null });
+    if (!crossing.ok) throw new Error(crossing.error);
+    const own = await review(crossing.updateId);
+    expect(toUpdateView(own.result, own.input).headline).toBe('10 of 22 cases keep their evidence: drive 24 new runs, not 44');
+    expect(toTestPlan(own.result, own.input).runs).toBe(24);
   });
 });

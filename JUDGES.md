@@ -1,6 +1,6 @@
 # Judge guide
 
-About five minutes. You need a Jira Cloud site where you can install apps. The numbers below are checked by [`test/judge-path.test.ts`](test/judge-path.test.ts).
+About five minutes for parts 1 to 5, two more for part 6. You need a Jira Cloud site where you can install apps. The numbers below are checked by [`test/judge-path.test.ts`](test/judge-path.test.ts).
 
 The installation link is in the Devpost submission. All test results in the app are fictional and labelled SAMPLE.
 
@@ -34,7 +34,7 @@ Choose **U-101**, an infotainment update. All 10 cases keep their evidence, and 
 ## 4. Act on it (two minutes)
 
 1. On U-102 at 1.1 s, open **Re-test tasks** and press **Create 5 tasks**. They appear in Jira.
-2. Open **Add a result**, fill in the sample failed run and import it: 12 km/h impact, limit 0. *Stationary car, 40 km/h, maximum mass* goes **on hold**, and the total rises to **11** new runs.
+2. Open **Add results**, fill in the sample failed run and add it: 12 km/h impact, limit 0. *Stationary car, 40 km/h, maximum mass* goes **on hold**, and the total rises to **11** new runs.
 3. Open its **Details** and record the cause. The hold ends, but the case still needs two runs: a run on the new value failed, so the assumption no longer carries it.
 4. Open **Assessment**, press **Fill in sample answers** and save. Then save another value: the assessment shows as out of date.
 5. Open any of the created work items. The **Warrant** panel shows the state of the update or case. In a narrow view, Jira folds it under **Apps**.
@@ -50,3 +50,17 @@ Needs Rovo on the site. Press **Ask the Warrant agent** on the page, or open the
 - Create the re-test tasks for U-102.
 
 For the last one, the agent shows the list and asks first. After your yes, Rovo shows its own review card, and the app accepts only the code from that list.
+
+## 6. Your own approval (two minutes)
+
+The sample is one approval. Any other is set up from two tables.
+
+1. Press **Approvals** at the top, then **Set up your own approval** and **Fill in an example van**. It is a fictional van with pedestrian and bicycle tests, whose crossing targets have a braking threshold of their own.
+2. Press **Check**: **22 of 22** cases have a complete pair of runs, 44 runs read. Change any cell first if you want to see what a mistake does.
+3. Press **Create approval**, then **Assess a change**. Set *Brake threshold, crossing* to **1.1** and create the update.
+4. **10 of 22 cases keep their evidence: drive 24 new runs, not 44.** The car-to-car cases keep theirs, because an engineer declared that this value is only read for crossing targets. The page names that engineer.
+5. Open **Re-test tasks**: the 24 runs in track order, and the sheet for the lab.
+
+**All updates** shows every update and its state. On sites that already have Jira's new dashboards, the same table is a widget.
+
+For a workflow, a Jira admin can add the rule *Braking-test evidence is complete (Warrant)* to a transition. Jira then refuses to close an update that still has open cases or no current assessment.

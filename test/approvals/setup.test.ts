@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { addAssumption, withdrawAssumption } from '../../src/approvals/assumptions';
 import { exampleApproval } from '../../src/approvals/example';
 import { checkApproval, createApproval, roundStep } from '../../src/approvals/setup';
 import { runsNeeded } from '../../src/engine/effort';
@@ -118,6 +119,27 @@ describe('an approval of your own', () => {
     expect(review.update.approvalId).toBe('A-1');
     expect(review.result.counts).toMatchObject({ 'carried-forward': 10, 'needs-evidence': 12 });
     expect(runsNeeded(review.result.cases)).toBe(24);
+  });
+
+  it('can carry the crossing cases with an assumption added to it, and loses them when it is withdrawn', async () => {
+    const { store, deps, catalog } = await withVan();
+    const update = await createUpdate(deps, PLAN, catalog, { title: 'Earlier crossing brake', edits: { 'aeb.crossing_ttc_s': 1.1 }, components: {}, retryOf: null });
+    if (!update.ok) throw new Error(update.error);
+    const supported = async () => {
+      const { counts } = (await loadReview(store, update.updateId, {}, '2026-12-19'))!.result;
+      return [counts['carried-forward'], counts['carried-forward-under-assumption']];
+    };
+    const added = await addAssumption(deps, catalog, {
+      parameter: 'aeb.crossing_ttc_s',
+      lo: 0.9,
+      hi: 1.2,
+      caseIds: catalog.approval.cases.map((c) => c.id),
+      basis: 'Study CS-31 (sample).',
+      expiresAt: null,
+    });
+    expect(await supported()).toEqual([10, 12]);
+    await withdrawAssumption(deps, catalog, { assumptionId: added.ok ? added.id : '', reason: 'Another camera version.' });
+    expect(await supported()).toEqual([10, 0]);
   });
 
   it('is left alone when the sample starts over', async () => {
