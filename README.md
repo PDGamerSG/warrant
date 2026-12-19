@@ -77,7 +77,7 @@ Decisions worth knowing:
 - **Jira's permissions are Warrant's permissions.** Whoever can open the update's issue sees the review. Whoever can edit it is the reviewer. Jira calls run as the signed-in user; one check runs as the app, to tell a deleted work item from one you may not see. An agent answer for a hidden update reads the same as for one that does not exist.
 - **No duplicate issues.** Each issue Warrant creates has an operation record written first and a marker set in the same request. If Jira's response is lost, Warrant looks for the marker before it tries again.
 - **No stale decisions.** A revision, a task confirmation and an assessment each name the version they were based on. The database rejects them if something newer exists.
-- **No data leaves Atlassian.** There are no external calls and no model calls in the app's own code. Scopes: `read:jira-work` and `write:jira-work`.
+- **No data leaves Atlassian.** There are no external calls and no model calls in the app's own code. Scopes: `read:jira-work` and `write:jira-work`. [PRIVACY.md](PRIVACY.md) lists what is stored.
 
 ## Limits
 

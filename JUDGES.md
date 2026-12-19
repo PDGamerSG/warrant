@@ -39,7 +39,7 @@ Choose **U-101**, an infotainment update. All 10 cases keep their evidence, and 
 4. Open **Assessment**, press **Fill in sample answers** and save. Then save another value: the assessment shows as out of date.
 5. Open any of the created work items. The **Warrant** panel shows the state of the update or case. In a narrow view, Jira folds it under **Apps**.
 
-**Start over with a fresh sample** at the bottom of the page removes what Warrant stored.
+**Start over with a fresh sample** at the bottom of the page removes the updates, results and assessments Warrant stored. The Jira work items stay.
 
 ## 5. Ask Rovo
 
