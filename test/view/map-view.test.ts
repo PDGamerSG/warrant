@@ -35,6 +35,14 @@ describe('map view', () => {
     expect(view.fewestText).toBe('Of the changed values, exactly 1.1 s needs the fewest new runs: 9.');
   });
 
+  it('says that it leaves out values with a case on hold', () => {
+    const failed = { ...input.evidence.runs[0]!, id: 'failed', buildId: input.revision.toBuild.id, impactSpeed: 30, date: '2026-11-30' };
+    const runs = [...input.evidence.runs, { ...failed, parameterSnapshot: input.revision.toBuild.parameters, componentSnapshot: input.revision.toBuild.components }];
+    const held = toMapView({ ...input, evidence: { ...input.evidence, runs } }, PARAMETER);
+    expect(segmentFor(held, 1.1)!.onHold).toBe(1);
+    expect(held.fewestText).toMatch(/^Of the changed values with no case on hold, /);
+  });
+
   it('gives the chart one bar per range, split by state', () => {
     expect(view.chart.filter((d) => d.range === '1.1')).toEqual([
       { range: '1.1', cases: 5, state: 'Keeps evidence' },

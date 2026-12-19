@@ -44,7 +44,7 @@ const SAMPLE: Draft = {
   changesApprovalParameter: 'yes',
   changesInformationPackage: 'yes',
   rxswinAfter: 'R152-SAMPLE-0002',
-  integrityReference: 'Sample: package checksum in SUMS record 88.',
+  integrityReference: 'Sample: package checksums in SUMS record 88',
   affectsType: 'yes',
   approvalSought: 'yes',
   rationale: 'Sample: the brake threshold is a value the approval rests on.',

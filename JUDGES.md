@@ -33,10 +33,10 @@ Choose **U-101**, an infotainment update. All 10 cases keep their evidence, and 
 
 ## 4. Act on it (two minutes)
 
-1. On U-102 at 1.1 s, open **Re-test tasks** and press **Create 5 tasks**. They appear in Jira.
+1. On U-102 at 1.1 s, open **Re-test tasks** and press **Create 5 tasks**. They appear in Jira. Below them: one study that covers five cases could save all **9** runs, and the runs in track order. **Attach the sheet for the lab** puts a file on the update's work item; **Add results** can read it back from there once it is filled in.
 2. Open **Add results**, fill in the sample failed run and add it: 12 km/h impact, limit 0. *Stationary car, 40 km/h, maximum mass* goes **on hold**, and the total rises to **11** new runs.
 3. Open its **Details** and record the cause. The hold ends, but the case still needs two runs: a run on the new value failed, so the assumption no longer carries it.
-4. Open **Assessment**, press **Fill in sample answers** and save. Then save another value: the assessment shows as out of date.
+4. Open **Assessment**, press **Fill in sample answers** and save. **Attach as a file** puts it on the Jira work item, where anyone can check that it was not changed. This repository has a script for that: `node scripts/verify-assessment.mjs U-102-A1.json`. Then save another value: the assessment shows as out of date.
 5. Open any of the created work items. The **Warrant** panel shows the state of the update or case. In a narrow view, Jira folds it under **Apps**.
 
 **Start over with a fresh sample** at the bottom of the page removes the updates, results and assessments Warrant stored. The Jira work items stay.
@@ -47,6 +47,7 @@ Needs Rovo on the site. Press **Ask the Warrant agent** on the page, or open the
 
 - Which braking cases still need runs for U-102?
 - What happens to U-102 if the brake threshold is 1.15 s?
+- How could we avoid some of these runs?
 - Create the re-test tasks for U-102.
 
 For the last one, the agent shows the list and asks first. After your yes, Rovo shows its own review card, and the app accepts only the code from that list.
@@ -60,6 +61,8 @@ The sample is one approval. Any other is set up from two tables.
 3. Press **Create approval**, then **Assess a change**. Set *Brake threshold, crossing* to **1.1** and create the update.
 4. **10 of 22 cases keep their evidence: drive 24 new runs, not 44.** The car-to-car cases keep theirs, because an engineer declared that this value is only read for crossing targets. The page names that engineer.
 5. Open **Re-test tasks**: the 24 runs in track order, and the sheet for the lab.
+
+Under **Approvals**, the **RXSWIN register** lists the software behind every RXSWIN before and after each update, as UN R156 asks (7.1.2.3). It is built from the approval and the saved assessments.
 
 **All updates** shows every update and its state. On sites that already have Jira's new dashboards, the same table is a widget.
 

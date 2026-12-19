@@ -91,7 +91,7 @@ export function toMapView(input: EvaluateInput, parameter: EditableParameter): M
     proposed: map.proposed,
     segments,
     fewestText: fewest
-      ? `Of the changed values, ${ranges} ${fewest.ranges.length > 1 ? 'need' : 'needs'} the fewest new runs: ${fewest.runsNeeded}.`
+      ? `Of the changed values${fewest.leavesOutHolds ? ' with no case on hold' : ''}, ${ranges} ${fewest.ranges.length > 1 ? 'need' : 'needs'} the fewest new runs: ${fewest.runsNeeded}.`
       : null,
     chart: segments.flatMap((s) =>
       [

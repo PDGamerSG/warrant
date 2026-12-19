@@ -49,7 +49,7 @@ describe('evidence map', () => {
     const map = evidenceMap(sample(), KEY, { lo: 0.8, hi: 1.4 });
     expect(map.proposed).toBe(1.1);
     expect(map.current).toBe(1.2);
-    expect(map.fewest).toEqual({ runsNeeded: 9, ranges: [{ from: 1.1, to: 1.1, includesFrom: true, includesTo: true }] });
+    expect(map.fewest).toEqual({ runsNeeded: 9, leavesOutHolds: false, ranges: [{ from: 1.1, to: 1.1, includesFrom: true, includesTo: true }] });
   });
 
   it('refuses a parameter without a numeric value', () => {

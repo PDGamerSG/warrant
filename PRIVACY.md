@@ -21,7 +21,7 @@ Apart from names you type yourself, such as in `declared_by`, Warrant does not s
 
 ## What it may read and write in Jira
 
-Warrant asks for `read:jira-work` and `write:jira-work`. It reads and changes work items as the person using it, within that person's permissions. Two things run as the app: a check that tells a deleted work item from one the person may not see, and a daily check that comments on an update's work item when an assumption behind it ends or is about to.
+Warrant asks for `read:jira-work` and `write:jira-work`. It reads and changes work items as the person using it, within that person's permissions. When someone asks for it, Warrant lists the text files attached to an update and its re-test tasks and reads the one they pick. It attaches a lab sheet or a saved assessment only when someone presses the button. The assessment file contains the account IDs of the people who saved it and who approved the assumptions behind it. Two things run as the app: a check that tells a deleted work item from one the person may not see, and a daily check that comments on an update's work item when an assumption behind it ends or is about to.
 
 ## Rovo
 

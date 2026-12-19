@@ -12,7 +12,7 @@ export function assessmentLines(updateId: string, r: RecordView): string[] {
   const { scope, notification, authority } = r;
   return [
     `UN R156 assessment ${r.id} of ${updateId}, revision ${r.revision}, saved ${r.savedAt.slice(0, 16).replace('T', ' ')} UTC.`,
-    `Scope: ${scope.approval}. ${scope.changes.join('; ')}. RXSWIN ${scope.rxswin} before, ${scope.rxswinAfter} after. Also considered: ${scope.otherSystems}`,
+    `Scope: ${scope.approval}. ${scope.changes.join('; ')}. RXSWIN ${scope.rxswin} before, ${scope.rxswinAfter} after${scope.integrityReference ? ` (integrity data: ${scope.integrityReference})` : ''}. Also considered: ${scope.otherSystems}`,
     `Evidence: ${r.summary}.`,
     `Notification: ${notification.affectsType ? 'affects the approved type' : 'does not affect the approved type'}; approval ${notification.approvalSought ? 'sought' : 'not sought'}. ${notification.rationale}`,
     `Authority: ${authority.label}${authority.reference ? ` (${authority.reference})` : ''}.`,

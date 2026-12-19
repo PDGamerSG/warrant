@@ -35,8 +35,8 @@ export interface EvidenceMap {
   /** Value the update proposes. */
   proposed: number;
   segments: MapSegment[];
-  /** The changed values in the range that need the fewest new runs, with no case on hold added. */
-  fewest: { runsNeeded: number; ranges: ValueRange[] } | null;
+  /** The changed values in the range that need the fewest new runs. Values with a case on hold are left out. */
+  fewest: { runsNeeded: number; leavesOutHolds: boolean; ranges: ValueRange[] } | null;
 }
 
 /** Evaluates the same update with one parameter set to another value. */
@@ -103,7 +103,8 @@ export function evidenceMap(input: EvaluateInput, parameter: string, range: { lo
     return out;
   }, []);
 
-  const changed = segments.filter((s) => !(s.from === s.to && s.from === current) && s.onHold === 0);
+  const other = segments.filter((s) => !(s.from === s.to && s.from === current));
+  const changed = other.filter((s) => s.onHold === 0);
   const least = changed.length > 0 ? Math.min(...changed.map((s) => s.runsNeeded)) : null;
   return {
     parameter,
@@ -116,6 +117,7 @@ export function evidenceMap(input: EvaluateInput, parameter: string, range: { lo
         ? null
         : {
             runsNeeded: least,
+            leavesOutHolds: changed.length < other.length,
             ranges: changed
               .filter((s) => s.runsNeeded === least)
               .map(({ from, to, includesFrom, includesTo }) => ({ from, to, includesFrom, includesTo })),

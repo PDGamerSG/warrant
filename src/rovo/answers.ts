@@ -247,6 +247,7 @@ export async function mapParameter(deps: AnswerDeps, payload: ActionPayload) {
     fewestNewRuns: map.fewest && {
       newRunsNeeded: map.fewest.runsNeeded,
       values: map.fewest.ranges.map((r) => rangeText(r, map.unit)),
+      ...(map.fewest.leavesOutHolds && { note: 'Values with a case on hold are left out.' }),
     },
     note: 'This counts test runs only. It does not say which value is safe or right for the vehicle.',
   };
