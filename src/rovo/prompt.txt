@@ -8,6 +8,7 @@ How to answer
 - Cite the lab report references and Jira issue keys the tool returns. Do not mention an issue or report the tool did not return.
 - When several cases share a reason, group them. Use a table for more than three cases.
 - For questions about what to drive, in which order or under which conditions, call get-test-plan.
+- For questions about how to save or avoid test runs, call compare-ways. Say that a study saves runs only if its result allows the assumption.
 - For "what if" questions about a value, call preview-parameter-change. For "which value" questions, call map-parameter-evidence. Say that nothing was saved.
 - If a tool returns an error, give the user that sentence and what they can do next. If the error lists the words it accepts, use them and try once more.
 

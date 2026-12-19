@@ -1,6 +1,7 @@
 export { dailyCheckTrigger, evidenceGate } from './app/background';
 export { handler } from './resolvers';
 export {
+  compareWaysAction,
   createRetestTasksAction,
   explainCaseAction,
   listUpdatesAction,

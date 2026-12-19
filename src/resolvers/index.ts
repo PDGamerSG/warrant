@@ -11,12 +11,13 @@ import { runsNeeded } from '../engine/effort';
 import { evaluateUpdate, type EvaluateInput } from '../engine/evaluate';
 import type { UpdateResult } from '../engine/types';
 import { importRuns, updateOfBuild } from '../evidence/import';
+import { attachSheet, readResultFile, resultFiles } from '../evidence/files';
 import { recordResolution } from '../evidence/resolve';
 import { exampleFailedRow, parseRunRows } from '../evidence/run-row';
 import { ForgeJira } from '../jira/forge-jira';
 import { runPreflight } from '../jira/preflight';
 import { saveAssessment } from '../records/assessment';
-import { postAssessment } from '../records/post';
+import { attachAssessment, postAssessment } from '../records/post';
 import { toRecordViews } from '../records/record-view';
 import { SAMPLE_CATALOG, SAMPLE_UPDATES, sampleInput } from '../sample/aeb-sample';
 import { loadSample } from '../sample/loader';
@@ -49,8 +50,10 @@ import {
   parseSaveRequest,
   parseWithdrawRequest,
 } from '../view/requests';
+import { approvalRegister } from '../view/register-view';
 import { toTestPlan } from '../view/test-plan';
 import { toUpdateView } from '../view/update-view';
+import { toWaysView } from '../view/ways-view';
 
 const resolver = new Resolver();
 
@@ -157,6 +160,7 @@ function pageOf(result: UpdateResult, input: EvaluateInput, catalog: Catalog) {
     maps: editableParameters(catalog.parameters, fromBuild, toBuild).map((p) => toMapView(input, p)),
     newRunsNeeded: runsNeeded(result.cases),
     plan: toTestPlan(result, input),
+    ways: toWaysView(input, result),
   };
 }
 
@@ -281,6 +285,16 @@ resolver.define(
   }),
 );
 
+resolver.define(
+  'getRegister',
+  guarded(async ({ payload, context }) => {
+    const d = deps(context);
+    if (!(await schemaReady())) return { rows: [] };
+    const opened = await openApproval(d, payload);
+    return 'error' in opened ? opened : { rows: await approvalRegister(d, opened.catalog) };
+  }),
+);
+
 resolver.define('getExampleApproval', async () => ({ draft: exampleApproval() }));
 
 resolver.define(
@@ -386,6 +400,37 @@ resolver.define(
   }),
 );
 
+/** Runs something for the reviewer of an update. */
+async function asReviewer<T extends { ok: boolean }>(
+  payload: unknown,
+  context: ViewerContext,
+  act: (d: ReturnType<typeof deps>, updateId: string) => Promise<T>,
+): Promise<T | { ok: false; error: string }> {
+  const request = parseReviewRequest(payload);
+  if (!request.ok) return request;
+  if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+  const d = deps(context);
+  const reviewer = await reviewerFor(d, request.updateId);
+  return reviewer.ok ? act(d, request.updateId) : reviewer;
+}
+
+const field = (payload: unknown, key: string): string => {
+  const v = (payload as Record<string, unknown> | undefined)?.[key];
+  return typeof v === 'string' ? v : '';
+};
+
+resolver.define('attachSheet', guarded(({ payload, context }) => asReviewer(payload, context, attachSheet)));
+
+resolver.define(
+  'listResultFiles',
+  guarded(({ payload, context }) => asReviewer(payload, context, async (d, id) => ({ ok: true as const, files: await resultFiles(d, id) }))),
+);
+
+resolver.define(
+  'readResultFile',
+  guarded(({ payload, context }) => asReviewer(payload, context, (d, id) => readResultFile(d, id, field(payload, 'fileId')))),
+);
+
 resolver.define(
   'recordResolution',
   guarded(async ({ payload, context }) => {
@@ -441,15 +486,12 @@ resolver.define(
 
 resolver.define(
   'postAssessment',
-  guarded(async ({ payload, context }) => {
-    const request = parseReviewRequest(payload);
-    const recordId = (payload as { recordId?: unknown } | undefined)?.recordId;
-    if (!request.ok || typeof recordId !== 'string') return { ok: false, error: 'Unknown assessment. Reload the page.' };
-    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
-    const d = deps(context);
-    const reviewer = await reviewerFor(d, request.updateId);
-    return reviewer.ok ? postAssessment(d, request.updateId, recordId) : reviewer;
-  }),
+  guarded(({ payload, context }) => asReviewer(payload, context, (d, id) => postAssessment(d, id, field(payload, 'recordId')))),
+);
+
+resolver.define(
+  'attachAssessment',
+  guarded(({ payload, context }) => asReviewer(payload, context, (d, id) => attachAssessment(d, id, field(payload, 'recordId')))),
 );
 
 resolver.define(

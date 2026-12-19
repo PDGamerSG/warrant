@@ -73,6 +73,7 @@ modules:
         - preview-parameter-change
         - map-parameter-evidence
         - get-test-plan
+        - compare-ways
         - plan-retest-tasks
         - create-retest-tasks
   rovo:skill:
@@ -87,6 +88,7 @@ modules:
           - preview-parameter-change
           - map-parameter-evidence
           - get-test-plan
+          - compare-ways
   rovo:mcp:
     - key: warrant-mcp
       name: Warrant
@@ -97,6 +99,7 @@ modules:
         - preview-parameter-change
         - map-parameter-evidence
         - get-test-plan
+        - compare-ways
   action:
     - key: list-updates
       name: List software updates
@@ -191,6 +194,19 @@ modules:
           type: string
           required: false
           description: The update id, such as U-102, or its Jira issue key.
+    - key: compare-ways
+      name: Compare ways to close the open cases
+      function: fn-compare-ways
+      actionVerb: GET
+      description: >-
+        Says what would save test runs for an update: one study over the changed value that covers named cases, or leaving
+        one of several changes out. Counts runs only. Saves nothing.
+      inputs:
+        update:
+          title: Update
+          type: string
+          required: false
+          description: The update id, such as U-102, or its Jira issue key.
     - key: plan-retest-tasks
       name: Plan re-test tasks
       function: fn-plan-tasks
@@ -279,6 +295,8 @@ modules:
       handler: index.mapParameterAction
     - key: fn-test-plan
       handler: index.testPlanAction
+    - key: fn-compare-ways
+      handler: index.compareWaysAction
     - key: fn-plan-tasks
       handler: index.planRetestTasksAction
     - key: fn-create-tasks

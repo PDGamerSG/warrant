@@ -20,6 +20,7 @@ import { editableParameters, parseEdits, type EditableParameter } from '../view/
 import { rangeText, withUnit } from '../view/format';
 import { toTestPlan } from '../view/test-plan';
 import { toUpdateView, type UpdateViewRow } from '../view/update-view';
+import { toWaysView } from '../view/ways-view';
 import { contextIssueKey, matchCases, matchParameter, numberFrom, updateNumber, words, type ActionPayload } from './inputs';
 
 export type AnswerDeps = CreateOnceDeps & { actor: string };
@@ -277,6 +278,30 @@ export async function getTestPlan(deps: AnswerDeps, payload: ActionPayload) {
       })),
     })),
     note: 'The order changes the load and the target as rarely as possible. The sheet for the lab is on the Warrant page, under Re-test tasks.',
+  };
+}
+
+/** What would save runs: one study over the changed value, or leaving one of several changes out. */
+export async function compareWays(deps: AnswerDeps, payload: ActionPayload) {
+  const found = await findReview(deps, payload);
+  if (failed(found)) return found;
+  const { review } = found;
+  const needed = runsNeeded(review.result.cases);
+  const ways = toWaysView(review.input, review.result);
+  return {
+    update: review.update.id,
+    issue: review.update.issueKey,
+    revision: review.revision.revision,
+    newRunsNeeded: needed,
+    studies: ways.studies.map((s) => ({
+      value: s.label,
+      range: s.range,
+      casesItWouldHaveToCover: s.cases,
+      runsSaved: s.runsSaved,
+      runsLeft: needed - s.runsSaved,
+    })),
+    leavingOneChangeOut: ways.without.map((w) => ({ change: w.label, newRunsNeeded: w.runsNeeded })),
+    note: 'A study saves runs only if its result lets a reviewer accept the assumption. These are counts of test work, not advice on what is right for the vehicle. Nothing was saved.',
   };
 }
 

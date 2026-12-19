@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MODELED_CASES } from '../../src/engine/regulation';
-import { explainCase, getUpdateEvidence, listUpdates, mapParameter, previewChange } from '../../src/rovo/answers';
+import { compareWays, explainCase, getUpdateEvidence, listUpdates, mapParameter, previewChange } from '../../src/rovo/answers';
 import { matchCases } from '../../src/rovo/inputs';
 import { loadSample } from '../../src/sample/loader';
 import { confirmTasks } from '../../src/tasks/confirm';
@@ -14,6 +14,31 @@ async function loaded() {
 type Loaded = Awaited<ReturnType<typeof loaded>>;
 const issueOf = async (f: Loaded, id: string) => (await f.store.getUpdate(id))!;
 const NOT_OPEN = { error: 'There is no update with that name that you can open in Jira.' };
+
+describe('ways to close the open cases', () => {
+  it('gives the same numbers as the page, and says what they are not', async () => {
+    const f = await loaded();
+    const answer = await compareWays(f.deps, { update: 'U-102' });
+    if ('error' in answer) throw new Error(answer.error);
+    expect(answer).toMatchObject({ update: 'U-102', revision: 2, newRunsNeeded: 9, leavingOneChangeOut: [] });
+    expect(answer.studies).toEqual([
+      {
+        value: 'Brake threshold',
+        range: '1.1 to 1.2 s',
+        casesItWouldHaveToCover: expect.arrayContaining(['Moving car, 60 km/h, maximum mass']) as string[],
+        runsSaved: 9,
+        runsLeft: 0,
+      },
+    ]);
+    expect(answer.note).toContain('not advice');
+  });
+
+  it('does not answer for an update the viewer cannot open', async () => {
+    const f = await loaded();
+    f.jira.hidden.add((await issueOf(f, 'U-102')).issueId);
+    expect(await compareWays(f.deps, { update: 'U-102' })).toEqual(NOT_OPEN);
+  });
+});
 
 describe('list updates', () => {
   it('gives each update with its revision and the open work', async () => {

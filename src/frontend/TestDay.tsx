@@ -1,10 +1,26 @@
 import React, { useState } from 'react';
 import { Button, DynamicTable, Heading, Inline, Label, Lozenge, Stack, Strong, Text, TextArea } from '@forge/react';
 import type { TestPlan } from '../view/test-plan';
+import { api, message } from './api';
 
 /** The runs to drive in track order, and the sheet the lab fills in. */
-export function TestDay({ plan }: { plan: TestPlan }) {
+export function TestDay({ plan, updateId, issueKey }: { plan: TestPlan; updateId: string; issueKey: string }) {
   const [sheet, setSheet] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+
+  const attach = async () => {
+    setBusy(true);
+    try {
+      const r = await api.attachSheet(updateId);
+      setSaid(r.ok ? `${r.name} is attached to ${r.issueKey}.` : r.error);
+    } catch (e) {
+      setSaid(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (plan.runs === 0) return null;
   return (
     <Stack space="space.200">
@@ -56,15 +72,21 @@ export function TestDay({ plan }: { plan: TestPlan }) {
           <Label labelFor="warrant-sheet">Sheet for the lab</Label>
           <Text>
             One row per run, with the build, the variant and the case filled in. Copy it into a spreadsheet; the lab fills the
-            rest. Then paste the whole sheet under Add results.
+            rest. Then paste the whole sheet under Add results, or attach it to the work item and pick it there.
           </Text>
           <TextArea id="warrant-sheet" name="sheet" isMonospaced isReadOnly minimumRows={8} value={plan.sheet} />
         </Stack>
       ) : (
-        <Inline>
-          <Button onClick={() => setSheet(true)}>Show the sheet for the lab</Button>
+        <Inline space="space.100" shouldWrap>
+          <Button onClick={() => void attach()} isDisabled={busy}>
+            {busy ? 'Attaching…' : `Attach the sheet for the lab to ${issueKey}`}
+          </Button>
+          <Button appearance="subtle" onClick={() => setSheet(true)}>
+            Show the sheet
+          </Button>
         </Inline>
       )}
+      {said && <Text>{said}</Text>}
     </Stack>
   );
 }

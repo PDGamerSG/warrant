@@ -1,6 +1,10 @@
 // The numbers in JUDGES.md, walked through in order on the same logic the app runs.
 
 import { describe, expect, it } from 'vitest';
+import { attachSheet, readResultFile, resultFiles } from '../src/evidence/files';
+import { attachAssessment } from '../src/records/post';
+import { approvalRegister } from '../src/view/register-view';
+import { toWaysView } from '../src/view/ways-view';
 import { exampleApproval } from '../src/approvals/example';
 import { createApproval } from '../src/approvals/setup';
 import { runsNeeded } from '../src/engine/effort';
@@ -62,6 +66,11 @@ describe('the judge path', () => {
     const before = jira.issues.length;
     await confirmTasks(deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: await taskable() });
     expect(jira.issues).toHaveLength(before + 5);
+    expect(toWaysView((await review()).input, (await review()).result).studies).toMatchObject([{ runsSaved: 9, cases: { length: 5 } }]);
+    expect(await attachSheet(deps, 'U-102')).toMatchObject({ ok: true, name: 'U-102-r2-lab-sheet.csv' });
+    const [sheet] = await resultFiles(deps, 'U-102');
+    const taken = await readResultFile(deps, 'U-102', sheet!.id);
+    expect(taken.ok && taken.text.trim().split('\n')).toHaveLength(10);
 
     const failed = await importRuns(
       deps,
@@ -92,6 +101,11 @@ describe('the judge path', () => {
       authorityReference: '',
     };
     expect(await saveAssessment(deps, { updateId: 'U-102', revision: 2, evidence: 2, assumptions: 'sample-2', answers })).toMatchObject({ ok: true });
+    expect((await approvalRegister(deps, SAMPLE_CATALOG)).map((r) => [r.rxswin, r.source])).toEqual([
+      ['R152-SAMPLE-0001', 'Approval'],
+      ['R152-SAMPLE-0002', 'U-102-A1'],
+    ]);
+    expect(await attachAssessment(deps, 'U-102', 'U-102-A1')).toMatchObject({ ok: true, name: 'U-102-A1.json' });
     expect(await saveRevision(deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } })).toEqual({ ok: true, revision: 3 });
     expect(toRecordViews(await store.listRecords('U-102'), await review())[0]!.status).toBe('out-of-date');
 

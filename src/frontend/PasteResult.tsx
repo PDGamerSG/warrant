@@ -3,6 +3,7 @@ import { Button, Heading, Inline, Label, List, ListItem, SectionMessage, Stack, 
 import type { ImportOutcome } from '../evidence/import';
 import { RUN_COLUMNS } from '../evidence/run-row';
 import { api, message } from './api';
+import { ResultFiles } from './ResultFiles';
 
 const CHECK_TEXT: Record<string, string> = {
   'impact-speed': 'impact speed',
@@ -61,6 +62,7 @@ export function PasteResult({
           </Button>
         </Inline>
       )}
+      <ResultFiles updateId={updateId} onText={setText} />
       <Label labelFor="warrant-paste">Result rows</Label>
       <TextArea
         id="warrant-paste"

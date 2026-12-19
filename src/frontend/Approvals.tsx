@@ -3,6 +3,7 @@ import { Button, DynamicTable, Heading, Inline, Label, Link, ModalTransition, Se
 import type { ApprovalView } from '../view/approval-view';
 import { api, failed, message, type ApprovalSummary } from './api';
 import { NewUpdate } from './NewUpdate';
+import { Register } from './Register';
 import { SetUpApproval } from './SetUpApproval';
 
 const VEHICLE = { M1: 'Passenger car (M1)', N1: 'Van (N1)' } as const;
@@ -157,6 +158,7 @@ export function Approvals({
         </Inline>
       )}
       {details && <Details a={details} />}
+      {details && ready && <Register approvalId={details.id} />}
       <Inline space="space.100" alignBlock="center" shouldWrap>
         <Button appearance={created ? 'primary' : 'default'} onClick={() => setAssessing(true)} isDisabled={!ready || !details}>
           Assess a change

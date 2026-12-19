@@ -1,6 +1,7 @@
 import { invoke } from '@forge/bridge';
 import type { AssumptionOutcome } from '../approvals/assumptions';
 import type { ApprovalCheck, ApprovalDraft, CreateApprovalOutcome } from '../approvals/setup';
+import type { ResultFile } from '../evidence/files';
 import type { ImportOutcome } from '../evidence/import';
 import type { ResolutionKind, ResolveOutcome } from '../evidence/resolve';
 import type { ProjectInfo } from '../jira/port';
@@ -22,8 +23,10 @@ import type { CaseDetail } from '../view/case-detail';
 import type { HistoryLine } from '../view/history';
 import type { IssueSummary } from '../view/issue-summary';
 import type { MapView } from '../view/map-view';
+import type { RegisterRow } from '../view/register-view';
 import type { TestPlan } from '../view/test-plan';
 import type { UpdateView } from '../view/update-view';
+import type { WaysView } from '../view/ways-view';
 
 // invoke() only wraps the body when metadata is requested, which these calls never do.
 async function call<T>(key: string, payload?: Record<string, unknown>): Promise<T> {
@@ -31,6 +34,7 @@ async function call<T>(key: string, payload?: Record<string, unknown>): Promise<
 }
 
 type Failure = { error: string; deleted?: boolean };
+type Outcome<T> = ({ ok: true } & T) | { ok: false; error: string };
 
 export interface ApprovalSummary {
   id: string;
@@ -66,6 +70,7 @@ export interface UpdateReview {
   maps: MapView[];
   newRunsNeeded: number;
   plan: TestPlan;
+  ways: WaysView;
   assumptions: AssumptionRow[];
   records: RecordView[];
   /** A failed stationary 40 km/h run on the current build, ready to paste. */
@@ -102,6 +107,12 @@ export const api = {
     const r = await call<ImportOutcome | Failure>('importRuns', { updateId, text });
     return 'error' in r ? { ok: false, errors: [r.error] } : r;
   },
+  attachSheet: (updateId: string) => call<Outcome<{ issueKey: string; name: string }>>('attachSheet', { updateId }),
+  listResultFiles: (updateId: string) => call<Outcome<{ files: ResultFile[] }>>('listResultFiles', { updateId }),
+  readResultFile: (updateId: string, fileId: string) => call<Outcome<{ text: string }>>('readResultFile', { updateId, fileId }),
+  attachAssessment: (updateId: string, recordId: string) =>
+    call<Outcome<{ issueKey: string; name: string }>>('attachAssessment', { updateId, recordId }),
+  getRegister: (approvalId: string) => call<{ rows: RegisterRow[] } | Failure>('getRegister', { approvalId }),
   recordResolution: (updateId: string, runId: string, kind: ResolutionKind, technicalServiceRef: string, note: string) =>
     call<ResolveOutcome>('recordResolution', { updateId, runId, kind, technicalServiceRef, note }),
   createUpdate: (request: {

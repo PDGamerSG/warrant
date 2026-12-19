@@ -3,6 +3,7 @@ import { Button, CheckboxGroup, Heading, Inline, SectionMessage, Stack, Text } f
 import type { TaskOutcome } from '../tasks/confirm';
 import { api, message, type UpdateReview } from './api';
 import { TestDay } from './TestDay';
+import { Ways } from './Ways';
 
 const OUTCOME_TEXT: Record<TaskOutcome['outcome'], string> = {
   created: 'created',
@@ -115,7 +116,8 @@ export function RetestTasks({
           ))}
         </SectionMessage>
       )}
-      <TestDay plan={review.plan} />
+      <Ways ways={review.ways} runs={review.newRunsNeeded} />
+      <TestDay plan={review.plan} updateId={updateId} issueKey={review.issueKey ?? updateId} />
     </Stack>
   );
 }

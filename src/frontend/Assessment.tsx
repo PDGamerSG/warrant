@@ -29,6 +29,7 @@ const EMPTY: Draft = {
   changesApprovalParameter: null,
   changesInformationPackage: null,
   rxswinAfter: '',
+  integrityReference: '',
   affectsType: null,
   approvalSought: null,
   rationale: '',
@@ -43,6 +44,7 @@ const SAMPLE: Draft = {
   changesApprovalParameter: 'yes',
   changesInformationPackage: 'yes',
   rxswinAfter: 'R152-SAMPLE-0002',
+  integrityReference: 'Sample: package checksum in SUMS record 88.',
   affectsType: 'yes',
   approvalSought: 'yes',
   rationale: 'Sample: the brake threshold is a value the approval rests on.',
@@ -90,11 +92,15 @@ function RecordCard({
   const [posted, setPosted] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const post = async () => {
+  const share = async (as: 'comment' | 'file') => {
     setBusy(true);
     try {
-      const r = await api.postAssessment(updateId, record.id);
-      setPosted(r.ok ? { ok: true, text: `Posted as a comment on ${r.issueKey}.` } : { ok: false, text: r.error });
+      const r = as === 'comment' ? await api.postAssessment(updateId, record.id) : await api.attachAssessment(updateId, record.id);
+      setPosted(
+        r.ok
+          ? { ok: true, text: as === 'comment' ? `Posted as a comment on ${r.issueKey}.` : `${record.id}.json is attached to ${r.issueKey}. Anyone can verify it without Warrant.` }
+          : { ok: false, text: r.error },
+      );
       if (r.ok) await onPosted();
     } catch (e) {
       setPosted({ ok: false, text: message(e) });
@@ -112,7 +118,7 @@ function RecordCard({
       </Inline>
       <Text>
         Scope: {record.scope.approval}. {record.scope.changes.join('; ')}. RXSWIN {record.scope.rxswin} before,{' '}
-        {record.scope.rxswinAfter} after. Functions {record.scope.changesFunctions ? 'changed' : 'unchanged'}, approval
+        {record.scope.rxswinAfter} after{record.scope.integrityReference ? ` (integrity data: ${record.scope.integrityReference})` : ''}. Functions {record.scope.changesFunctions ? 'changed' : 'unchanged'}, approval
         parameter {record.scope.changesApprovalParameter ? 'changed' : 'unchanged'}, information package{' '}
         {record.scope.changesInformationPackage ? 'to be updated' : 'unchanged'}. Also considered: {record.scope.otherSystems}
       </Text>
@@ -145,10 +151,13 @@ function RecordCard({
         <Text>SHA-256</Text>
         <Code>{record.digest.slice(0, 16)}</Code>
       </Inline>
-      {canPost && record.status !== 'superseded' && !posted?.ok && (
-        <Inline>
-          <Button onClick={() => void post()} isDisabled={busy}>
-            {busy ? 'Posting…' : 'Post to the Jira work item'}
+      {canPost && record.status !== 'superseded' && (
+        <Inline space="space.100" shouldWrap>
+          <Button onClick={() => void share('comment')} isDisabled={busy}>
+            Post to the Jira work item
+          </Button>
+          <Button onClick={() => void share('file')} isDisabled={busy}>
+            Attach as a file
           </Button>
         </Inline>
       )}
@@ -249,6 +258,14 @@ export function Assessment({
               value={draft.rxswinAfter}
               onChange={(e) => set({ rxswinAfter: String(e.target.value ?? '') })}
             />
+            <Label labelFor="warrant-integrity">Integrity data of the new software (optional)</Label>
+            <Textfield
+              id="warrant-integrity"
+              name="integrityReference"
+              placeholder="Checksum, or where it is kept"
+              value={draft.integrityReference}
+              onChange={(e) => set({ integrityReference: String(e.target.value ?? '') })}
+            />
             <Label labelFor="warrant-scope">What else did you look at, outside these cases?</Label>
             <TextArea
               id="warrant-scope"
@@ -322,7 +339,7 @@ export function Assessment({
       )}
 
       <Text>
-        Kept in your software update management system, not here: integrity data, target vehicles and their configuration,
+        Kept in your software update management system, not here: target vehicles and their configuration,
         installation conditions, safe execution, and verification of the update (R156 7.1.2).
       </Text>
 
