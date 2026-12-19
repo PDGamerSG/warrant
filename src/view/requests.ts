@@ -1,5 +1,6 @@
 // Validates save and confirm requests from the UI before they reach storage or Jira.
 
+import { changeText } from '../updates/describe';
 import { ALL_CASES } from '../engine/regulation';
 import { AUTHORITY_STATUSES, type AssessmentAnswers } from '../records/types';
 import type { NewUpdate } from '../updates/create';
@@ -155,11 +156,26 @@ export function parseApprovalId(payload: unknown): Parsed<{ approvalId: string }
   return isApprovalId(id) ? { ok: true, approvalId: id } : { ok: false, error: 'Unknown approval. Reload the page.' };
 }
 
+/** What changed, as a title of at most 120 characters. */
+function titleFor(catalog: Pick<Catalog, 'parameters' | 'components' | 'baseline'>, edits: Record<string, number>, components: Record<string, string>): string {
+  const { baseline } = catalog;
+  const all = [
+    ...Object.entries(edits).map(([k, v]) => changeText(catalog, k, baseline.parameters[k] ?? null, v)),
+    ...Object.entries(components).map(([k, v]) => changeText(catalog, k, baseline.components[k] ?? null, v)),
+  ];
+  for (let shown = all.length; shown > 0; shown--) {
+    const rest = all.length - shown;
+    const title = `${all.slice(0, shown).join('; ')}${rest > 0 ? ` and ${rest} more` : ''}`;
+    if (title.length <= 120) return title;
+  }
+  return `${all.length} changes to the approved software`;
+}
+
 /** A change to assess, checked against the approved software of its approval. */
 export function parseNewUpdateRequest(payload: unknown, catalog: Pick<Catalog, 'parameters' | 'components' | 'baseline'>): Parsed<NewUpdate> {
   const body = (payload ?? {}) as Record<'title' | 'edits' | 'components' | 'retryOf', unknown>;
-  const title = text(body.title, 200);
-  if (title.length < 5 || title.length > 120) return { ok: false, error: 'Give the update a title of 5 to 120 characters.' };
+  const given = text(body.title, 200);
+  if (given !== '' && (given.length < 5 || given.length > 120)) return { ok: false, error: 'Give the update a title of 5 to 120 characters.' };
   const parsed = parseEdits(body.edits, catalog.parameters);
   if (!parsed.ok) return parsed;
   const edits = Object.fromEntries(Object.entries(parsed.edits).filter(([k, v]) => catalog.baseline.parameters[k] !== v));
@@ -176,6 +192,7 @@ export function parseNewUpdateRequest(payload: unknown, catalog: Pick<Catalog, '
   if (Object.keys(edits).length === 0 && Object.keys(components).length === 0) {
     return { ok: false, error: 'Change at least one value from the approved software.' };
   }
+  const title = given || titleFor(catalog, edits, components);
   return { ok: true, title, edits, components, retryOf: isUpdateId(body.retryOf) ? body.retryOf : null };
 }
 

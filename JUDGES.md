@@ -6,7 +6,7 @@ The installation link is in the Devpost submission. All test results in the app 
 
 ## 1. Set up (one minute)
 
-1. Install Warrant. In Jira's sidebar choose **Apps**, then **Warrant**, and pick a space for its work items. Warrant is also a tab inside every space, sometimes under **More**. On a new site, create a space first.
+1. Install Warrant. In Jira's sidebar choose **Apps**, then **Warrant**, and pick a space for its work items. If the site has only one space, it is already chosen. Warrant is also a tab inside every space, sometimes under **More**. On a new site, create a space first.
 2. Right after installing, the page gets its database ready and continues by itself. You can already try values meanwhile.
 3. Press **Load sample**. Warrant creates two Jira work items for two software updates.
 
@@ -58,7 +58,7 @@ The sample is one approval. Any other is set up from two tables.
 
 1. Press **Approvals** at the top, then **Set up your own approval** and **Fill in an example van**. It is a fictional van with pedestrian and bicycle tests, whose crossing targets have a braking threshold of their own.
 2. Press **Check**: **22 of 22** cases have a complete pair of runs, 44 runs read. Change any cell first if you want to see what a mistake does.
-3. Press **Create approval**, then **Assess a change**. Set *Brake threshold, crossing* to **1.1** and create the update.
+3. Press **Create approval**, then **Assess a change**. Set *Brake threshold, crossing* to **1.1** and create the update. The title is optional.
 4. **10 of 22 cases keep their evidence: drive 24 new runs, not 44.** The car-to-car cases keep theirs, because an engineer declared that this value is only read for crossing targets. The page names that engineer.
 5. Open **Re-test tasks**: the 24 runs in track order, and the sheet for the lab.
 

@@ -108,7 +108,7 @@ export function NewUpdate({
             </Stack>
           )}
           <Stack space="space.050">
-            <Label labelFor="new-update-title">What is the update for?</Label>
+            <Label labelFor="new-update-title">What is the update for? (optional)</Label>
             <Textfield
               id="new-update-title"
               name="title"

@@ -45,6 +45,7 @@ export function UpdatePanel({
   onSelect: setSelected,
   ready,
   spaceId,
+  spaceMissing,
   onChanged,
 }: {
   updates: UpdateSummary[];
@@ -54,6 +55,8 @@ export function UpdatePanel({
   ready: boolean;
   /** The space picked on the Apps-menu page; null inside a space. */
   spaceId: string | null;
+  /** On the Apps-menu page, before a space is picked. */
+  spaceMissing: boolean;
   onChanged: () => void;
 }) {
   const [review, setReview] = useState<UpdateReview | null>(null);
@@ -213,7 +216,11 @@ export function UpdatePanel({
               ) : (
                 <Text>
                   This is a preview you can already try.{' '}
-                  {ready ? 'Load the sample above to save values and create tasks.' : 'Saving works once Warrant is ready.'}
+                  {!ready
+                    ? 'Saving works once Warrant is ready.'
+                    : spaceMissing
+                      ? 'To save values and create tasks, choose a Jira space at the top and load the sample.'
+                      : 'Load the sample above to save values and create tasks.'}
                 </Text>
               )}
             </Stack>

@@ -56,7 +56,7 @@ function App() {
     <Box xcss={pageStyle}>
       <Stack space="space.300">
         <Heading size="large">Which braking tests still count after this software change?</Heading>
-        {context && !inSpace && <SpacePicker value={picked} onChange={setPicked} />}
+        {context && !inSpace && <SpacePicker value={picked} issueKeys={updates.map((u) => u.issueKey)} onChange={setPicked} />}
         {context && (
           <SetupCard updates={updates} space={inSpace ? null : (picked ?? 'none')} onReady={onReady} onLoaded={() => void refresh()} />
         )}
@@ -81,6 +81,7 @@ function App() {
             onSelect={setChosen}
             ready={ready}
             spaceId={inSpace ? null : picked}
+            spaceMissing={!inSpace && picked === null}
             onChanged={() => void refresh()}
           />
         )}

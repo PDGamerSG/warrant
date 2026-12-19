@@ -79,6 +79,18 @@ describe('the new update form', () => {
     expect(parseNewUpdateRequest({ ...base, ...patch }, SAMPLE_CATALOG)).toEqual({ ok: false, error });
   });
 
+  it('names the update after its change when no title is given', () => {
+    const titled = (patch: object) => {
+      const r = parseNewUpdateRequest({ edits: { 'aeb.warn_lead_s': '2.2' }, ...patch }, SAMPLE_CATALOG);
+      return r.ok ? r.title : r.error;
+    };
+    expect(titled({ title: '  ' })).toBe('Warning lead time: 2 s to 2.2 s');
+    expect(titled({ components: { 'aeb-ctrl': '4.2.0' } })).toBe('Warning lead time: 2 s to 2.2 s; Braking controller: 4.1.0 to 4.2.0');
+    const many = titled({ edits: { 'aeb.warn_lead_s': '2.2', 'aeb.ttc_brake_s': '1.1', 'aeb.max_speed_kph': '80' }, components: { 'aeb-ctrl': '4.2.0' } });
+    expect(many.length).toBeLessThanOrEqual(120);
+    expect(many).toMatch(/ and \d more$/);
+  });
+
   it('ignores a controller version that is the approved one', () => {
     expect(parseNewUpdateRequest({ title: 'Earlier collision warning', edits: {}, components: { 'aeb-ctrl': '4.1.0' } }, SAMPLE_CATALOG)).toMatchObject({ ok: false });
   });
