@@ -94,6 +94,8 @@ export interface AssessRequest {
   /** The revision and evidence version the reviewer was looking at. */
   revision: number;
   evidence: number;
+  /** Version of the assumptions on the page. */
+  assumptions: string;
   answers: AssessmentAnswers;
 }
 
@@ -104,7 +106,7 @@ export type AssessOutcome =
 export async function saveAssessment(deps: AssessDeps, request: AssessRequest): Promise<AssessOutcome> {
   const { store } = deps;
   const review = await loadReview(store, request.updateId);
-  if (!review) return { ok: false, error: `${request.updateId} is not loaded. Load the sample first.` };
+  if (!review) return { ok: false, error: `${request.updateId} is not loaded.` };
 
   const stale: AssessOutcome = {
     ok: false,
@@ -112,7 +114,7 @@ export async function saveAssessment(deps: AssessDeps, request: AssessRequest): 
     error: `${request.updateId} or its evidence changed since you opened it. Reload, check the cases and assess again.`,
   };
   const { vector } = review;
-  if (vector.revision !== request.revision || vector.evidence !== request.evidence) return stale;
+  if (vector.revision !== request.revision || vector.evidence !== request.evidence || vector.assumptions !== request.assumptions) return stale;
 
   const records = await store.listRecords(request.updateId);
   const content: Omit<AssessmentRecord, 'digest'> = {
@@ -127,9 +129,10 @@ export async function saveAssessment(deps: AssessDeps, request: AssessRequest): 
     supersedesId: records[records.length - 1]?.id ?? null,
   };
   const record: AssessmentRecord = { ...content, digest: digestOf(content) };
-  if (!(await store.insertRecord(record))) return stale;
+  const changes = review.stored.assumptions.length + review.stored.withdrawals.length;
+  if (!(await store.insertRecord(record, review.update.approvalId, changes))) return stale;
   await store.audit(
-    { actor: deps.actor, action: 'assessment-saved', subject: record.id, detail: { revision: record.revision, digest: record.digest } },
+    { actor: deps.actor, action: 'assessment-saved', subject: record.id, updateId: request.updateId, detail: { revision: record.revision, digest: record.digest } },
     deps.nowMs(),
   );
   return { ok: true, record };

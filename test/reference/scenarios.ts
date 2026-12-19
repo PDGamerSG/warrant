@@ -123,11 +123,13 @@ export function scenario(seed: number): EvaluateInput {
     };
   };
 
+  const some = () => r.pick([['aeb'], ['aeb'], ['aeb'], ['aeb.car'], ['aeb.pedestrian', 'aeb.bicycle'], null]);
   const refs = runs.map((t) => t.source.ref);
   return {
     approval: { ...APPROVAL, cases: matrix },
-    parameters: PARAMETERS,
-    components: COMPONENTS,
+    // Now and then a value or a component is declared for some test groups only.
+    parameters: PARAMETERS.map((p) => (p.key === 'aeb.warn_lead_s' ? { ...p, influences: some() } : p)),
+    components: COMPONENTS.map((x) => (x.key === 'aeb-ctrl' ? { ...x, influences: some() } : x)),
     revision: { updateId: 'U', revision: 1, fromBuild: builds[0]!, toBuild: builds[3]! },
     evidence: {
       builds,

@@ -1,7 +1,8 @@
 // What the update, revision and task logic needs from storage. The Forge SQL
 // implementation is src/db/sql-store.ts; tests use an in-memory one.
 
-import type { Build, ParamValue, Resolution, TestRun } from '../engine/types';
+import type { Catalog, Withdrawal } from '../approvals/catalog';
+import type { Assumption, Build, ParamValue, Resolution, TestRun } from '../engine/types';
 import type { AssessmentRecord } from '../records/types';
 
 /** Exactly-once record for an issue Warrant creates in Jira. */
@@ -17,14 +18,28 @@ export interface OperationRecord {
   updatedMs: number;
 }
 
+/** An approval someone set up in Warrant. Its catalog never changes after that. */
+export interface StoredApproval {
+  id: string;
+  name: string;
+  /** The Jira issue whose permissions decide who sees and edits the approval. */
+  issueId: string;
+  issueKey: string;
+  catalog: Catalog;
+  createdBy: string;
+  createdMs: number;
+}
+
 export interface StoredUpdate {
   id: string;
+  approvalId: string;
   /** What the update is for, in a few words. */
   summary: string;
   issueId: string;
   issueKey: string;
   /** Highest saved revision. */
   currentRevision: number;
+  createdMs: number;
 }
 
 export interface StoredRevision {
@@ -64,12 +79,35 @@ export interface AuditEntry {
   actor: string;
   action: string;
   subject: string;
+  /** The update it belongs to, if any; the history of an update is read by this. */
+  updateId?: string;
   detail?: Record<string, unknown>;
 }
 
+export interface HistoryEntry extends AuditEntry {
+  atMs: number;
+}
+
+/** What the daily check saw last for an update. */
+export interface WatchState {
+  updateId: string;
+  /** The inputs people control. While it stays the same, a changed answer changed by itself. */
+  vector: string;
+  /** Case id to state. */
+  states: Record<string, string>;
+}
+
+/** The approved software a revision starts from. */
+export interface RevisionBase {
+  approvalId: string;
+  baselineBuildId: string;
+  lineage: string;
+  rxswin: string;
+}
+
 export interface Store {
-  /** Next value of a named counter; unique even under concurrent callers. */
-  nextSeq(name: string): Promise<number>;
+  /** Takes the next `count` values of a named counter and returns the last; unique even under concurrent callers. */
+  nextSeq(name: string, count?: number): Promise<number>;
 
   /** Inserts a pending operation for the subject, or returns the one that already exists. */
   claimOperation(subject: string, id: string, nowMs: number): Promise<{ record: OperationRecord; fresh: boolean }>;
@@ -79,10 +117,16 @@ export interface Store {
     nowMs: number,
   ): Promise<void>;
 
+  /** Returns false when an approval with that id exists. */
+  insertApproval(approval: StoredApproval): Promise<boolean>;
+  getApproval(id: string): Promise<StoredApproval | null>;
+  listApprovals(): Promise<Array<Omit<StoredApproval, 'catalog'>>>;
+
   getUpdate(id: string): Promise<StoredUpdate | null>;
+  /** Updates of every approval, by id. */
   listUpdates(): Promise<StoredUpdate[]>;
   /** Does nothing if the update already exists. */
-  insertUpdate(update: StoredUpdate, nowMs: number): Promise<void>;
+  insertUpdate(update: Omit<StoredUpdate, 'createdMs'>, nowMs: number): Promise<void>;
 
   getRevision(updateId: string, revision: number): Promise<StoredRevision | null>;
   /**
@@ -90,35 +134,50 @@ export interface Store {
    * unique (update, revision) key is the compare-and-set that keeps two saves from
    * both becoming revision n + 1.
    */
-  insertRevision(revision: StoredRevision): Promise<boolean>;
+  insertRevision(revision: StoredRevision, base: RevisionBase): Promise<boolean>;
 
   listTasks(updateId: string): Promise<TaskRecord[]>;
   /** Inserts or replaces the task for (updateId, caseId). */
   saveTask(task: TaskRecord, nowMs: number): Promise<void>;
 
-  /** Builds of every saved revision, for runs that name them. */
-  listBuilds(): Promise<Build[]>;
+  /** Builds of every saved revision of an approval's updates, for runs that name them. */
+  listBuilds(approvalId: string): Promise<Build[]>;
 
   /** Imported runs, oldest first. */
-  listRuns(): Promise<TestRun[]>;
+  listRuns(approvalId: string): Promise<TestRun[]>;
   /** Stores an imported run. Returns false when a run with that id already exists. */
-  insertRun(run: TestRun, evidenceSeq: number, nowMs: number): Promise<boolean>;
+  insertRun(approvalId: string, run: TestRun, evidenceSeq: number, nowMs: number): Promise<boolean>;
 
-  listResolutions(): Promise<Resolution[]>;
+  listResolutions(approvalId: string): Promise<Resolution[]>;
   /** Stores a resolution. Returns false when one with that id already exists; resolutions never change. */
-  insertResolution(resolution: Resolution, evidenceSeq: number): Promise<boolean>;
+  insertResolution(approvalId: string, resolution: Resolution, evidenceSeq: number): Promise<boolean>;
+
+  /** Assumptions people added, oldest first. */
+  listAssumptions(approvalId: string): Promise<Assumption[]>;
+  insertAssumption(approvalId: string, assumption: Assumption, nowMs: number): Promise<boolean>;
+  listWithdrawals(approvalId: string): Promise<Withdrawal[]>;
+  /** Ends an assumption, bundled or added. Returns false when it has ended already. */
+  insertWithdrawal(approvalId: string, withdrawal: Withdrawal): Promise<boolean>;
 
   /** Saved assessments of an update, oldest first. */
   listRecords(updateId: string): Promise<AssessmentRecord[]>;
   /**
-   * Stores an assessment in one statement that also checks its input vector: returns
-   * false when the update revision or the evidence is no longer the one assessed, or
-   * when the record id is taken.
+   * Stores an assessment in one statement that also checks its inputs: returns false
+   * when the update revision, the evidence or the assumptions are no longer the ones
+   * assessed, or when the record id is taken.
    */
-  insertRecord(record: AssessmentRecord): Promise<boolean>;
+  insertRecord(record: AssessmentRecord, approvalId: string, assumptionChanges: number): Promise<boolean>;
 
-  /** Removes every update, revision, task, run, resolution and assessment. Counters and the audit log stay. */
-  clear(): Promise<void>;
+  /**
+   * Removes an approval's updates, revisions, tasks, runs, resolutions, assumptions and
+   * assessments, and the approval itself. Counters and the audit log stay.
+   */
+  clear(approvalId: string): Promise<void>;
 
   audit(entry: AuditEntry, nowMs: number): Promise<void>;
+  /** What happened to an update since the given time, newest first. */
+  listHistory(updateId: string, sinceMs: number, limit: number): Promise<HistoryEntry[]>;
+
+  getWatch(updateId: string): Promise<WatchState | null>;
+  saveWatch(watch: WatchState, nowMs: number): Promise<void>;
 }

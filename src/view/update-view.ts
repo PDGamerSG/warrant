@@ -1,10 +1,10 @@
 // Turns an engine result into the rows and sentences the project page shows.
 // Wording follows the spec: plain counts, never "ship", "compliant" or "approved".
 
-import type { EvaluateInput } from '../engine/evaluate';
+import { influencesGroup, type EvaluateInput } from '../engine/evaluate';
 import { failedShares, runsNeeded } from '../engine/effort';
-import { GROUP_LABEL, caseLabel } from '../engine/regulation';
-import { AEB, type CaseResult, type CaseState, type NeedsEvidenceReason, type UpdateResult } from '../engine/types';
+import { ALL_GROUPS, GROUP_LABEL, caseLabel } from '../engine/regulation';
+import { type CaseResult, type CaseState, type NeedsEvidenceReason, type UpdateResult } from '../engine/types';
 import { withUnit } from './format';
 
 export const STATE_LABEL: Record<CaseState, string> = {
@@ -59,8 +59,8 @@ export interface UpdateView {
   failedRuns: { text: string; aboveLimit: boolean } | null;
   changes: Array<{ key: string; label: string; from: string; to: string }>;
   componentChanges: Array<{ key: string; label: string; from: string; to: string }>;
-  /** For changed items declared not to influence braking: who said so, when and why. */
-  declarations: Array<{ item: string; by: string; date: string; basis: string }>;
+  /** For changed items declared not to influence every braking test: who said so, when and why. */
+  declarations: Array<{ item: string; says: string; by: string; date: string; basis: string }>;
   rows: UpdateViewRow[];
 }
 
@@ -126,6 +126,14 @@ function failedRuns(result: UpdateResult): UpdateView['failedRuns'] {
   };
 }
 
+/** For each test group of the regulation: whether an item influences it. */
+const affected = (influences: string[] | null) => ALL_GROUPS.map((g) => influencesGroup(influences, g));
+
+function declaredScope(influences: string[] | null): string {
+  const groups = ALL_GROUPS.filter((_, i) => affected(influences)[i]).map((g) => GROUP_LABEL[g]);
+  return groups.length === 0 ? 'declared not to affect braking' : `declared to affect only ${groups.join(' and ')} tests`;
+}
+
 export function toUpdateView(result: UpdateResult, input: EvaluateInput): UpdateView {
   const units = new Map(input.parameters.map((p) => [p.key, p.unit]));
   const labels = new Map([...input.parameters, ...input.components].map((d) => [d.key, d.label]));
@@ -182,9 +190,10 @@ export function toUpdateView(result: UpdateResult, input: EvaluateInput): Update
     activationRangeChanged: result.activationRangeChanged,
     failedRuns: failedRuns(result),
     declarations: [...input.parameters, ...input.components]
-      .filter((d) => changed.has(d.key) && d.influences !== null && !d.influences.includes(AEB))
+      .filter((d) => changed.has(d.key) && !affected(d.influences).every(Boolean))
       .map((d) => ({
         item: d.label,
+        says: declaredScope(d.influences),
         by: d.declaration?.by ?? 'nobody on record',
         date: d.declaration?.date ?? '—',
         basis: d.declaration?.basis ?? 'No basis recorded.',

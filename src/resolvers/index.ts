@@ -1,36 +1,54 @@
 import { NeedsAuthenticationError } from '@forge/api';
 import Resolver from '@forge/resolver';
 import { appDeps, schemaReady } from '../app/deps';
+import { addAssumption, withdrawAssumption } from '../approvals/assumptions';
+import { NO_STORED_EVIDENCE, today, type Catalog } from '../approvals/catalog';
+import { exampleApproval } from '../approvals/example';
+import { loadCatalog } from '../approvals/load';
+import { checkApproval, createApproval } from '../approvals/setup';
+import { SAMPLE_APPROVAL_ID } from '../approvals/subjects';
 import { runsNeeded } from '../engine/effort';
-import { evaluateUpdate } from '../engine/evaluate';
-import { importRun } from '../evidence/import';
+import { evaluateUpdate, type EvaluateInput } from '../engine/evaluate';
+import type { UpdateResult } from '../engine/types';
+import { importRuns, updateOfBuild } from '../evidence/import';
 import { recordResolution } from '../evidence/resolve';
-import { exampleFailedRow, parseRunRow } from '../evidence/run-row';
+import { exampleFailedRow, parseRunRows } from '../evidence/run-row';
 import { ForgeJira } from '../jira/forge-jira';
 import { runPreflight } from '../jira/preflight';
 import { saveAssessment } from '../records/assessment';
+import { postAssessment } from '../records/post';
 import { toRecordViews } from '../records/record-view';
-import { BASELINE, SAMPLE_APPROVAL, SAMPLE_BUILDS, SAMPLE_UPDATES, sampleInput } from '../sample/aeb-sample';
+import { SAMPLE_CATALOG, SAMPLE_UPDATES, sampleInput } from '../sample/aeb-sample';
 import { loadSample } from '../sample/loader';
 import { readSchemaStatus, requestSchemaSetup } from '../setup/schema';
 import { confirmTasks, TASKABLE } from '../tasks/confirm';
-import { openUpdate, reviewerFor, updateOfBuild, type Reviewer } from '../updates/access';
+import { approvalEditor, openUpdate, reviewerFor, visibleUpdates, type Reviewer } from '../updates/access';
 import { createUpdate } from '../updates/create';
+import { overview } from '../updates/overview';
 import { startOver } from '../updates/reset';
-import { loadReview, storedEvidence } from '../updates/review';
+import { loadReview } from '../updates/review';
 import { saveRevision } from '../updates/revisions';
-import { editableParameters, parsePreviewRequest } from '../view/edits';
+import { toApprovalView } from '../view/approval-view';
+import { toAssumptionRows } from '../view/assumption-view';
+import { editableParameters, parseEdits } from '../view/edits';
 import { toCaseDetails } from '../view/case-detail';
+import { toHistory } from '../view/history';
 import { issueSummary } from '../view/issue-summary';
 import { toMapView } from '../view/map-view';
 import {
+  isApprovalId,
+  parseApprovalId,
   parseAssessmentRequest,
+  parseAssumptionRequest,
   parseConfirmRequest,
   parseImportRequest,
   parseNewUpdateRequest,
   parseResolveRequest,
+  parseReviewRequest,
   parseSaveRequest,
+  parseWithdrawRequest,
 } from '../view/requests';
+import { toTestPlan } from '../view/test-plan';
 import { toUpdateView } from '../view/update-view';
 
 const resolver = new Resolver();
@@ -59,9 +77,9 @@ async function issuePlan(id: string | null | undefined) {
 }
 
 /** Evidence on another update's build needs that update's permission too. */
-async function reviewerOfEvidence(d: ReturnType<typeof deps>, updateId: string, buildId: string | null): Promise<Reviewer> {
-  const owner = buildId ? updateOfBuild(buildId) : null;
-  for (const id of new Set([updateId, ...(owner ? [owner] : [])])) {
+async function reviewerOfEvidence(d: ReturnType<typeof deps>, updateId: string, buildIds: string[]): Promise<Reviewer> {
+  const owners = buildIds.map(updateOfBuild).filter((id): id is string => id !== null);
+  for (const id of new Set([updateId, ...owners])) {
     const reviewer = await reviewerFor(d, id);
     if (!reviewer.ok) return reviewer;
   }
@@ -116,74 +134,97 @@ resolver.define(
   'listUpdates',
   guarded(async ({ context }) => {
     const d = deps(context);
-    const stored = (await schemaReady()) ? await d.store.listUpdates() : [];
-    const visible = stored.length > 0 ? await d.jira.readIssues(stored.map((u) => u.issueId)) : new Map();
-    const known = stored.length > 0 ? stored : SAMPLE_UPDATES.map((u) => ({ ...u, issueId: '', issueKey: '', currentRevision: 0 }));
+    const ready = await schemaReady();
+    const stored = ready ? await d.store.listUpdates() : [];
+    const sampleLoaded = stored.some((u) => u.approvalId === SAMPLE_APPROVAL_ID);
+    const visible = new Set((await visibleUpdates(d, stored)).map((u) => u.id));
+    // Until the sample is loaded its updates can be tried as a preview.
+    const preview = sampleLoaded ? [] : SAMPLE_UPDATES.map((u) => ({ id: u.id, summary: u.summary, approvalId: SAMPLE_APPROVAL_ID }));
     return {
-      loaded: stored.length > 0,
-      updates: known.map((u) => ({
-        id: u.id,
-        // Updates stored before titles were kept take the sample's.
-        summary: u.summary || (SAMPLE_UPDATES.find((s) => s.id === u.id)?.summary ?? ''),
-        stored: stored.length > 0,
-        issueKey: visible.has(u.issueId) ? u.issueKey : null,
-        currentRevision: u.currentRevision,
-      })),
+      loaded: sampleLoaded,
+      updates: [
+        ...preview.map((u) => ({ ...u, stored: false, issueKey: null, currentRevision: 0 })),
+        ...stored.map((u) => ({
+          id: u.id,
+          // Updates stored before titles were kept take the sample's.
+          summary: u.summary || (SAMPLE_UPDATES.find((x) => x.id === u.id)?.summary ?? ''),
+          approvalId: u.approvalId,
+          stored: true,
+          issueKey: visible.has(u.id) ? u.issueKey : null,
+          currentRevision: u.currentRevision,
+        })),
+      ],
     };
   }),
 );
 
+/** What the page shows of a review, whether it is stored or the bundled preview. */
+function pageOf(result: UpdateResult, input: EvaluateInput, catalog: Catalog) {
+  const { fromBuild, toBuild } = input.revision;
+  return {
+    approval: {
+      id: catalog.approval.id,
+      name: catalog.approval.name,
+      sample: catalog.approval.id === SAMPLE_APPROVAL_ID,
+      runs: catalog.runs.filter((r) => r.buildId === catalog.baseline.id).length,
+    },
+    view: toUpdateView(result, input),
+    details: toCaseDetails(result, input),
+    maps: editableParameters(catalog.parameters, fromBuild, toBuild).map((p) => toMapView(input, p)),
+    newRunsNeeded: runsNeeded(result.cases),
+    plan: toTestPlan(result, input),
+  };
+}
+
 resolver.define(
   'getUpdateReview',
   guarded(async ({ payload, context }) => {
-    const request = parsePreviewRequest(payload);
+    const request = parseReviewRequest(payload);
     if (!request.ok) return { error: request.error };
+    const { updateId } = request;
     const ready = await schemaReady();
     const d = deps(context);
 
-    const access = ready ? await openUpdate(d, request.updateId) : { ok: true as const, canEdit: false };
+    const access = ready ? await openUpdate(d, updateId) : { ok: true as const, canEdit: false };
     if (!access.ok) return { error: access.error, ...(access.deleted && { deleted: true }) };
 
-    const review = ready ? await loadReview(d.store, request.updateId, request.edits) : null;
+    const review = ready ? await loadReview(d.store, updateId) : null;
     if (!review) {
-      if (!SAMPLE_UPDATES.some((u) => u.id === request.updateId)) return { error: `${request.updateId} does not exist.` };
-      const input = sampleInput(request.updateId, request.edits, ready ? await storedEvidence(d.store) : undefined);
+      if (!SAMPLE_UPDATES.some((u) => u.id === updateId)) return { error: `${updateId} does not exist.` };
+      const input = sampleInput(updateId);
       const result = evaluateUpdate(input);
       return {
         stored: false,
         canEdit: false,
-        view: toUpdateView(result, input),
-        details: toCaseDetails(result, input),
-        maps: editableParameters(input.revision.fromBuild, input.revision.toBuild).map((p) => toMapView(input, p)),
-        newRunsNeeded: runsNeeded(result.cases),
-        approvedController: BASELINE.components['aeb-ctrl'],
+        ...pageOf(result, input, SAMPLE_CATALOG),
+        assumptions: toAssumptionRows(SAMPLE_CATALOG, NO_STORED_EVIDENCE, result, input.asOf),
         records: [],
         tasks: {},
         taskable: [],
       };
     }
 
-    const [tasks, records] = await Promise.all([d.store.listTasks(request.updateId), d.store.listRecords(request.updateId)]);
+    const { result, input, catalog, stored, vector } = review;
+    const [tasks, records] = await Promise.all([d.store.listTasks(updateId), d.store.listRecords(updateId)]);
     const issues = tasks.length > 0 ? await d.jira.readIssues(tasks.map((t) => t.issueId)) : new Map();
-    const view = toUpdateView(review.result, review.input);
     return {
       stored: true,
       canEdit: access.canEdit,
       revision: review.revision.revision,
-      evidence: review.vector.evidence,
+      evidence: vector.evidence,
+      assumptionsVersion: vector.assumptions,
       buildId: review.revision.buildId,
       issueKey: review.update.issueKey,
-      view,
-      details: toCaseDetails(review.result, review.input),
-      maps: editableParameters(review.input.revision.fromBuild, review.input.revision.toBuild).map((p) => toMapView(review.input, p)),
-      newRunsNeeded: runsNeeded(review.result.cases),
-      approvedController: BASELINE.components['aeb-ctrl'],
-      records: toRecordViews(records, review.vector),
-      example: exampleFailedRow({
-        buildId: review.revision.buildId,
-        date: new Date().toISOString().slice(0, 10),
-        vehicleVariant: SAMPLE_APPROVAL.vehicleVariant,
-        testPlanRevision: SAMPLE_APPROVAL.testPlanRevision,
+      ...pageOf(result, input, catalog),
+      assumptions: toAssumptionRows(catalog, stored, result, input.asOf),
+      records: toRecordViews(records, review),
+      ...(catalog.approval.id === SAMPLE_APPROVAL_ID && {
+        example: exampleFailedRow({
+          buildId: review.revision.buildId,
+          date: today(),
+          vehicleVariant: catalog.approval.vehicleVariant,
+          testPlanRevision: catalog.approval.testPlanRevision,
+        }),
       }),
       tasks: Object.fromEntries(
         tasks
@@ -193,10 +234,123 @@ resolver.define(
             { issueKey: t.issueKey, state: t.state, targetRevision: t.target.revision, status: issues.get(t.issueId)?.status ?? '' },
           ]),
       ),
-      taskable: view.rows.filter((r) => TASKABLE.has(r.state)).map((r) => r.caseId),
+      taskable: result.cases.filter((c) => TASKABLE.has(c.state)).map((c) => c.caseId),
     };
   }),
 );
+
+resolver.define(
+  'getOverview',
+  guarded(async ({ context }) => ({ updates: (await schemaReady()) ? await overview(deps(context)) : [] })),
+);
+
+resolver.define(
+  'getHistory',
+  guarded(async ({ payload, context }) => {
+    const request = parseReviewRequest(payload);
+    if (!request.ok) return { error: request.error };
+    if (!(await schemaReady())) return { entries: [] };
+    const d = deps(context);
+    const access = await openUpdate(d, request.updateId);
+    if (!access.ok) return { error: access.error };
+    const update = await d.store.getUpdate(request.updateId);
+    const catalog = update && (await loadCatalog(d.store, update.approvalId));
+    if (!update || !catalog) return { entries: [] };
+    return { entries: toHistory(await d.store.listHistory(update.id, update.createdMs, 100), catalog) };
+  }),
+);
+
+/** The approval a request names, for someone who may open it. The sample is open to everyone. */
+async function openApproval(d: ReturnType<typeof deps>, payload: unknown): Promise<{ catalog: Catalog } | { error: string }> {
+  const request = parseApprovalId(payload);
+  if (!request.ok) return { error: request.error };
+  const { approvalId } = request;
+  if (approvalId !== SAMPLE_APPROVAL_ID) {
+    const approval = (await d.store.listApprovals()).find((a) => a.id === approvalId);
+    const visible = approval && (await d.jira.readIssues([approval.issueId])).has(approval.issueId);
+    if (!visible) return { error: `${approvalId} does not exist, or you cannot open its Jira work item.` };
+  }
+  const catalog = await loadCatalog(d.store, approvalId);
+  return catalog ? { catalog } : { error: `${approvalId} does not exist.` };
+}
+
+resolver.define(
+  'listApprovals',
+  guarded(async ({ context }) => {
+    const d = deps(context);
+    const own = (await schemaReady()) ? await d.store.listApprovals() : [];
+    const visible = own.length > 0 ? await d.jira.readIssues(own.map((a) => a.issueId)) : new Map();
+    return {
+      approvals: [
+        { id: SAMPLE_APPROVAL_ID, name: SAMPLE_CATALOG.approval.name, issueKey: null },
+        ...own.filter((a) => visible.has(a.issueId)).map(({ id, name, issueKey }) => ({ id, name, issueKey })),
+      ],
+    };
+  }),
+);
+
+resolver.define(
+  'getApproval',
+  guarded(async ({ payload, context }) => {
+    const opened = await openApproval(deps(context), payload);
+    return 'error' in opened ? opened : { approval: toApprovalView(opened.catalog) };
+  }),
+);
+
+resolver.define('getExampleApproval', async () => ({ draft: exampleApproval() }));
+
+resolver.define(
+  'checkApproval',
+  guarded(async ({ payload }) => {
+    const checked = checkApproval((payload as { draft?: unknown } | undefined)?.draft, today());
+    return checked.ok ? { ok: true, check: checked.check } : checked;
+  }),
+);
+
+resolver.define(
+  'createApproval',
+  guarded(async ({ payload, context }) => {
+    const { draft, retryOf } = (payload ?? {}) as { draft?: unknown; retryOf?: unknown };
+    if (!(await schemaReady())) return { ok: false, errors: ['The database is still being set up.'] };
+    const plan = await issuePlan(projectId(context, payload));
+    if ('error' in plan) return { ok: false, errors: [plan.error] };
+    return createApproval(deps(context), plan.plan, draft, today(), isApprovalId(retryOf) ? retryOf : null);
+  }),
+);
+
+resolver.define(
+  'addAssumption',
+  guarded(async ({ payload, context }) => {
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    const opened = await openApproval(d, payload);
+    if ('error' in opened) return { ok: false, error: opened.error };
+    const request = parseAssumptionRequest(payload, opened.catalog);
+    if (!request.ok) return request;
+    const editor = await approvalEditor(d, opened.catalog.approval.id);
+    return editor.ok ? addAssumption(d, opened.catalog, request) : editor;
+  }),
+);
+
+resolver.define(
+  'withdrawAssumption',
+  guarded(async ({ payload, context }) => {
+    const request = parseWithdrawRequest(payload);
+    if (!request.ok) return request;
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    const opened = await openApproval(d, payload);
+    if ('error' in opened) return { ok: false, error: opened.error };
+    const editor = await approvalEditor(d, opened.catalog.approval.id);
+    return editor.ok ? withdrawAssumption(d, opened.catalog, request) : editor;
+  }),
+);
+
+/** The catalog behind a stored update. */
+async function catalogOf(d: ReturnType<typeof deps>, updateId: string): Promise<Catalog | null> {
+  const update = await d.store.getUpdate(updateId);
+  return update && loadCatalog(d.store, update.approvalId);
+}
 
 resolver.define(
   'saveRevision',
@@ -207,7 +361,9 @@ resolver.define(
     const d = deps(context);
     const reviewer = await reviewerFor(d, request.updateId);
     if (!reviewer.ok) return reviewer;
-    return saveRevision({ store: d.store, nowMs: d.nowMs, actor: d.actor }, request);
+    const edits = parseEdits(request.edits, (await catalogOf(d, request.updateId))?.parameters ?? []);
+    if (!edits.ok) return edits;
+    return saveRevision(d, { ...request, edits: edits.edits });
   }),
 );
 
@@ -230,17 +386,19 @@ resolver.define(
 );
 
 resolver.define(
-  'importRun',
+  'importRuns',
   guarded(async ({ payload, context }) => {
     const request = parseImportRequest(payload);
     if (!request.ok) return { ok: false, errors: [request.error] };
     if (!(await schemaReady())) return { ok: false, errors: ['The database is still being set up.'] };
     const d = deps(context);
-    const builds = [...SAMPLE_BUILDS, ...(await d.store.listBuilds())];
-    const row = parseRunRow(request.text, { builds, today: new Date().toISOString().slice(0, 10) });
-    const reviewer = await reviewerOfEvidence(d, request.updateId, row.ok ? row.run.buildId : null);
+    const catalog = await catalogOf(d, request.updateId);
+    if (!catalog) return { ok: false, errors: [`${request.updateId} is not loaded.`] };
+    const builds = [...catalog.builds, ...(await d.store.listBuilds(catalog.approval.id))];
+    const rows = parseRunRows(request.text, { cases: catalog.approval.cases, builds, today: today() });
+    const reviewer = await reviewerOfEvidence(d, request.updateId, rows.ok ? rows.runs.map((r) => r.buildId) : []);
     if (!reviewer.ok) return { ok: false, errors: [reviewer.error] };
-    return importRun({ store: d.store, nowMs: d.nowMs, actor: d.actor }, request.text);
+    return importRuns(d, catalog, request.text);
   }),
 );
 
@@ -251,22 +409,27 @@ resolver.define(
     if (!request.ok) return { ok: false, error: request.error };
     if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
     const d = deps(context);
-    const run = (await d.store.listRuns()).find((r) => r.id === request.runId);
-    const reviewer = await reviewerOfEvidence(d, request.updateId, run?.buildId ?? null);
+    const catalog = await catalogOf(d, request.updateId);
+    if (!catalog) return { ok: false, error: `${request.updateId} is not loaded.` };
+    const run = (await d.store.listRuns(catalog.approval.id)).find((r) => r.id === request.runId);
+    const reviewer = await reviewerOfEvidence(d, request.updateId, run ? [run.buildId] : []);
     if (!reviewer.ok) return reviewer;
-    return recordResolution({ store: d.store, nowMs: d.nowMs, actor: d.actor }, request);
+    return recordResolution(d, catalog, request);
   }),
 );
 
 resolver.define(
   'createUpdate',
   guarded(async ({ payload, context }) => {
-    const request = parseNewUpdateRequest(payload);
-    if (!request.ok) return { ok: false, error: request.error };
     if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    const opened = await openApproval(d, payload);
+    if ('error' in opened) return { ok: false, error: opened.error };
+    const request = parseNewUpdateRequest(payload, opened.catalog);
+    if (!request.ok) return { ok: false, error: request.error };
     const plan = await issuePlan(projectId(context, payload));
     if ('error' in plan) return { ok: false, error: plan.error };
-    return createUpdate(deps(context), plan.plan, request);
+    return createUpdate(d, plan.plan, opened.catalog, request);
   }),
 );
 
@@ -287,8 +450,21 @@ resolver.define(
     const d = deps(context);
     const reviewer = await reviewerFor(d, request.updateId);
     if (!reviewer.ok) return reviewer;
-    const saved = await saveAssessment({ store: d.store, nowMs: d.nowMs, actor: d.actor }, request);
+    const saved = await saveAssessment(d, request);
     return saved.ok ? { ok: true, id: saved.record.id } : saved;
+  }),
+);
+
+resolver.define(
+  'postAssessment',
+  guarded(async ({ payload, context }) => {
+    const request = parseReviewRequest(payload);
+    const recordId = (payload as { recordId?: unknown } | undefined)?.recordId;
+    if (!request.ok || typeof recordId !== 'string') return { ok: false, error: 'Unknown assessment. Reload the page.' };
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    const reviewer = await reviewerFor(d, request.updateId);
+    return reviewer.ok ? postAssessment(d, request.updateId, recordId) : reviewer;
   }),
 );
 
@@ -300,7 +476,7 @@ resolver.define(
     const d = deps(context);
     const summary = await issueSummary(d.store, String(id));
     // A re-test task may be visible to someone who cannot open the update it belongs to.
-    if (summary && !(await openUpdate(d, summary.updateId)).ok) return { summary: null };
+    if (summary && summary.kind !== 'approval' && !(await openUpdate(d, summary.updateId)).ok) return { summary: null };
     return { summary };
   }),
 );

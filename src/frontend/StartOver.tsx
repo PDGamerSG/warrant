@@ -29,8 +29,8 @@ export function StartOver({ onDone }: { onDone: () => void }) {
         <SectionMessage appearance="warning" title="Start over?">
           <Stack space="space.100">
             <Text>
-              This removes every update, revision, result and assessment Warrant stored on this site, for everyone. The Jira
-              work items stay. You can load the sample again afterwards.
+              This removes the sample's updates, revisions, results, assumptions and assessments on this site, for everyone. The
+              Jira work items and approvals you set up yourself stay. You can load the sample again afterwards.
             </Text>
             <Inline space="space.100">
               <Button appearance="danger" onClick={() => void reset()} isDisabled={busy}>

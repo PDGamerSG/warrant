@@ -1,8 +1,8 @@
-// Parses one pasted test-result row into a run. This only checks the format and
+// Parses pasted test-result rows into runs. This only checks the format and
 // value ranges; whether the run counts for a case is the engine's decision.
 
-import { MODELED_CASES } from '../engine/regulation';
-import type { Build, CheckId, LoadState, MeasuredSetup, TestRun } from '../engine/types';
+import type { Build, CheckId, LoadState, MeasuredSetup, TestCase, TestRun } from '../engine/types';
+import { csvLine, isRealDate, parseTable } from './table';
 
 export const RUN_COLUMNS = [
   'case',
@@ -52,95 +52,58 @@ const NUMBERS: Partial<Record<Column, [number, number]>> = {
 };
 
 const SOURCE_REF = /^[A-Za-z0-9][A-Za-z0-9._-]{2,59}$/;
-const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export interface ParseContext {
+  /** The cases of the approval. */
+  cases: TestCase[];
   /** Builds a run may name; the run takes its parameter and component snapshot from the build. */
   builds: Build[];
   /** Today as YYYY-MM-DD; later run dates are rejected. */
   today: string;
 }
 
-export type ParsedRun = { ok: true; run: TestRun } | { ok: false; errors: string[] };
+type ParsedRun = { ok: true; run: TestRun } | { ok: false; errors: string[] };
+export type ParsedRuns = { ok: true; runs: TestRun[] } | { ok: false; errors: string[] };
 
 /** Run ids come from the lab report reference, so the same row imports once. */
 export const runIdFor = (sourceRef: string) => `run-${sourceRef}`;
 
-/** Splits one CSV or TSV line. CSV fields may be quoted; "" inside quotes is a quote. */
-function splitLine(line: string): string[] {
-  if (line.includes('\t')) return line.split('\t');
-  const out: string[] = [];
-  let field = '';
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (quoted) {
-      if (ch === '"' && line[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (ch === '"') quoted = false;
-      else field += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') {
-      out.push(field);
-      field = '';
-    } else field += ch;
+/** Most rows one paste may hold: more than a full test programme of one approval. */
+export const MAX_ROWS = 100;
+
+/**
+ * Reads one or more pasted rows. Either every row is usable, or nothing is returned
+ * but the list of what to correct, each with its row when there are several.
+ */
+export function parseRunRows(text: string, ctx: ParseContext): ParsedRuns {
+  const table = parseTable(text, RUN_COLUMNS, { max: MAX_ROWS, empty: 'Paste at least one result row.' });
+  if (!table.ok) return table;
+
+  const many = table.rows.length > 1;
+  const errors: string[] = [];
+  const runs: TestRun[] = [];
+  const seen = new Map<string, number>();
+  for (const row of table.rows) {
+    const parsed = toRun(row.value, ctx);
+    const at = many ? `Row ${row.line}, ` : '';
+    if (!parsed.ok) {
+      errors.push(...parsed.errors.map((e) => `${at}${e}`));
+      continue;
+    }
+    const before = seen.get(parsed.run.source.ref);
+    if (before !== undefined) errors.push(`Rows ${before} and ${row.line} have the same source, ${parsed.run.source.ref}. Each run needs its own.`);
+    seen.set(parsed.run.source.ref, row.line);
+    runs.push(parsed.run);
   }
-  out.push(field);
-  return out;
-}
-
-function isRealDate(s: string): boolean {
-  const m = DATE.exec(s);
-  if (!m) return false;
-  const d = new Date(`${s}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
-}
-
-export function parseRunRow(text: string, ctx: ParseContext): ParsedRun {
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-  if (lines.length === 0) return { ok: false, errors: ['Paste one result row.'] };
-
-  const first = splitLine(lines[0]!).map((v) => v.trim());
-  const hasHeader = first[0]?.toLowerCase() === 'case';
-  const dataLines = hasHeader ? lines.slice(1) : lines;
-  if (dataLines.length !== 1) {
-    return { ok: false, errors: [dataLines.length === 0 ? 'Paste one result row.' : `Paste one result row; found ${dataLines.length}.`] };
-  }
-
-  const header = hasHeader ? first.map((h) => h.toLowerCase()) : [...RUN_COLUMNS];
-  if (hasHeader) {
-    const errors = [
-      ...RUN_COLUMNS.filter((c) => !header.includes(c)).map((c) => `Missing column: ${c}.`),
-      ...header.filter((h) => !(RUN_COLUMNS as readonly string[]).includes(h)).map((h) => `Unknown column: ${h}.`),
-    ];
-    if (errors.length > 0) return { ok: false, errors };
-  }
-
-  const cells = splitLine(dataLines[0]!).map((v) => v.trim());
-  if (cells.length !== header.length) {
-    return {
-      ok: false,
-      errors: [
-        hasHeader
-          ? `Expected ${header.length} values to match the header, found ${cells.length}.`
-          : `Expected ${RUN_COLUMNS.length} values in the documented order, found ${cells.length}.`,
-      ],
-    };
-  }
-  const value = (c: Column) => cells[header.indexOf(c)] ?? '';
-  return toRun(value, ctx);
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, runs };
 }
 
 function toRun(value: (c: Column) => string, ctx: ParseContext): ParsedRun {
   const errors: string[] = [];
 
   const caseId = value('case');
-  const testCase = MODELED_CASES.find((c) => c.id === caseId);
-  if (!testCase) errors.push(`case: ${caseId || '(empty)'} is not a modeled case.`);
+  const testCase = ctx.cases.find((c) => c.id === caseId);
+  if (!testCase) errors.push(`case: ${caseId || '(empty)'} is not a case of this approval.`);
 
   const buildId = value('build');
   const b = ctx.builds.find((x) => x.id === buildId);
@@ -240,8 +203,6 @@ function toRun(value: (c: Column) => string, ctx: ParseContext): ParsedRun {
   };
 }
 
-const csvField = (v: string) => (/[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-
 /**
  * A header and one row for the demo: stationary 40 km/h at maximum mass on the given
  * build, every boolean check passed, but a 12 km/h impact where the limit is 0.
@@ -277,5 +238,5 @@ export function exampleFailedRow(opts: {
     // Numbered after the build, so each new revision can take its own sample run.
     source: `SAMPLE-LAB-${/\d+$/.exec(opts.buildId)?.[0] ?? '0101'}`,
   };
-  return `${RUN_COLUMNS.join(',')}\n${RUN_COLUMNS.map((c) => csvField(row[c])).join(',')}`;
+  return `${RUN_COLUMNS.join(',')}\n${csvLine(RUN_COLUMNS.map((c) => row[c]))}`;
 }

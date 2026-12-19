@@ -1,25 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateUpdate, type EvaluateInput } from '../../src/engine/evaluate';
 import type { Resolution, TestRun } from '../../src/engine/types';
-import { exampleFailedRow, parseRunRow } from '../../src/evidence/run-row';
-import { SAMPLE_APPROVAL, sampleInput, type StoredEvidence } from '../../src/sample/aeb-sample';
+import { exampleFailedRow, parseRunRows } from '../../src/evidence/run-row';
+import { MODELED_CASES } from '../../src/engine/regulation';
+import { NO_STORED_EVIDENCE as NONE } from '../../src/approvals/catalog';
+import { SAMPLE_APPROVAL, sampleInput } from '../../src/sample/aeb-sample';
 import { toCaseDetails } from '../../src/view/case-detail';
-
-const NONE: StoredEvidence = { builds: [], runs: [], resolutions: [] };
 
 function failedRunOnTarget(): TestRun {
   const target = sampleInput('U-102').revision.toBuild;
-  const parsed = parseRunRow(
+  const parsed = parseRunRows(
     exampleFailedRow({
       buildId: target.id,
       date: '2026-12-01',
       vehicleVariant: SAMPLE_APPROVAL.vehicleVariant,
       testPlanRevision: SAMPLE_APPROVAL.testPlanRevision,
     }),
-    { builds: [target], today: '2026-12-01' },
+    { cases: MODELED_CASES, builds: [target], today: '2026-12-01' },
   );
   if (!parsed.ok) throw new Error(parsed.errors.join(' '));
-  return parsed.run;
+  return parsed.runs[0]!;
 }
 
 const RESOLUTION: Resolution = {

@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { checkResults } from '../../src/engine/evaluate';
 import { MODELED_CASES } from '../../src/engine/regulation';
-import { RUN_COLUMNS, exampleFailedRow, parseRunRow } from '../../src/evidence/run-row';
+import { RUN_COLUMNS, exampleFailedRow, parseRunRows } from '../../src/evidence/run-row';
 import { build } from '../helpers';
 
 const target = build('U-102-b1003', { 'aeb.ttc_brake_s': 0.9 });
-const ctx = { builds: [target], today: '2026-12-07' };
+const ctx = { cases: MODELED_CASES, builds: [target], today: '2026-12-07' };
+/** The only row of a paste, or the errors. */
+const parseRunRow = (text: string, c: typeof ctx) => {
+  const r = parseRunRows(text, c);
+  return r.ok ? { ok: true as const, run: r.runs[0]! } : r;
+};
 const VARIANT = 'Sample hatchback, 1.5 L, LHD';
 
 const values: Record<string, string> = {
@@ -81,9 +86,18 @@ describe('pasted result row', () => {
     ]);
   });
 
-  it('asks for exactly one row', () => {
-    expect(errorsOf('  ')).toEqual(['Paste one result row.']);
-    expect(errorsOf(`${csv()}\n${csv({}, false)}`)).toEqual(['Paste one result row; found 2.']);
+  it('asks for a row, and for a lab reference of its own in each', () => {
+    expect(errorsOf('  ')).toEqual(['Paste at least one result row.']);
+    expect(errorsOf(csv().split('\n')[0]!)).toEqual(['Paste at least one result row.']);
+    expect(errorsOf(`${csv()}\n${csv({}, false)}`)).toEqual(['Rows 1 and 2 have the same source, SAMPLE-LAB-0101. Each run needs its own.']);
+  });
+
+  it('reads many rows and names the row of an error', () => {
+    const two = parseRunRows(`${csv()}\n${csv({ source: 'SAMPLE-LAB-0102' }, false)}`, ctx);
+    expect(two.ok && two.runs.map((r) => r.source.ref)).toEqual(['SAMPLE-LAB-0101', 'SAMPLE-LAB-0102']);
+    expect(errorsOf(`${csv()}\n${csv({ source: 'SAMPLE-LAB-0102', load: 'empty' }, false)}`)).toEqual([
+      'Row 2, load: expected max-mass or running-order, got "empty".',
+    ]);
   });
 
   it('names missing and unknown header columns', () => {
@@ -102,7 +116,7 @@ describe('pasted result row', () => {
       csv({ case: 'stat-mm-45', build: 'B-unknown', subject_kph: 'fast', warning_modes: 'ok', date: '2026-13-01', source: 'bad ref!' }),
     );
     expect(errors).toEqual([
-      'case: stat-mm-45 is not a modeled case.',
+      'case: stat-mm-45 is not a case of this approval.',
       'build: B-unknown is not a build Warrant knows.',
       'subject_kph: expected a number from 0 to 200, got "fast".',
       'warning_modes: expected pass or fail, got "ok".',

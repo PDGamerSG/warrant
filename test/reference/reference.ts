@@ -77,7 +77,8 @@ export function referenceCase(input: EvaluateInput, caseId: string): Expected {
 
   const touchesAeb = (declared: { key: string; influences: string[] | null }[], key: string) => {
     const d = declared.find((x) => x.key === key);
-    return !d || d.influences === null || d.influences.indexOf('aeb') >= 0;
+        const group = isBicycle(c) ? 'bicycle' : isPedestrian(c) ? 'pedestrian' : 'car';
+    return !d || d.influences === null || d.influences.some((f) => f === 'aeb' || f === `aeb.${group}`);
   };
 
   // Steps 1 and 2

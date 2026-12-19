@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { importRun } from '../../src/evidence/import';
+import { importRuns } from '../../src/evidence/import';
 import { recordResolution } from '../../src/evidence/resolve';
 import { exampleFailedRow } from '../../src/evidence/run-row';
-import { SAMPLE_APPROVAL } from '../../src/sample/aeb-sample';
+import { SAMPLE_APPROVAL, SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
 import { loadReview } from '../../src/updates/review';
 import { saveRevision } from '../../src/updates/revisions';
@@ -33,49 +33,45 @@ const caseState = async (store: Parameters<typeof loadReview>[0], caseId: string
 describe('importing a pasted run', () => {
   it('stores a failed run on the current build and puts the case on hold', async () => {
     const { store, deps, buildId } = await loaded();
-    const outcome = await importRun(deps, example(buildId));
+    const outcome = await importRuns(deps, SAMPLE_CATALOG, example(buildId));
     expect(outcome).toEqual({
       ok: true,
-      run: { id: 'run-SAMPLE-LAB-1003', caseId: 'stat-mm-40', buildId, ref: 'SAMPLE-LAB-1003' },
-      failedChecks: ['impact-speed'],
+      imported: [{ id: 'run-SAMPLE-LAB-1003', caseId: 'stat-mm-40', buildId, ref: 'SAMPLE-LAB-1003', failedChecks: ['impact-speed'] }],
+      alreadyThere: [],
     });
     const mm40 = await caseState(store, 'stat-mm-40');
     expect(mm40.state).toBe('on-hold');
     expect(mm40.citedEvidence).toEqual(['run-SAMPLE-LAB-1003']);
     // The older passes are still there; the failure decides.
     expect(mm40.considered.filter((e) => e.passed)).toHaveLength(2);
-    expect(store.auditLog.at(-1)).toMatchObject({ action: 'run-imported', subject: 'run-SAMPLE-LAB-1003', actor: 'reviewer-1' });
+    expect(store.auditLog.at(-1)).toMatchObject({ action: 'results-added', subject: 'U-102', updateId: 'U-102', actor: 'reviewer-1' });
   });
 
   it('imports the same row once', async () => {
     const { store, deps, buildId } = await loaded();
-    await importRun(deps, example(buildId));
-    const again = await importRun(deps, example(buildId));
-    expect(again).toEqual({
-      ok: false,
-      duplicate: true,
-      errors: ['SAMPLE-LAB-1003 is already imported. Nothing changed.'],
-    });
-    expect(await store.listRuns()).toHaveLength(1);
+    await importRuns(deps, SAMPLE_CATALOG, example(buildId));
+    const again = await importRuns(deps, SAMPLE_CATALOG, example(buildId));
+    expect(again).toEqual({ ok: true, imported: [], alreadyThere: ['SAMPLE-LAB-1003'] });
+    expect(await store.listRuns('sample-approval')).toHaveLength(1);
   });
 
   it('refuses a lab reference the sample approval already holds', async () => {
     const { deps, buildId } = await loaded();
-    const outcome = await importRun(deps, example(buildId, { source: 'SAMPLE-LAB-0001' }));
-    expect(outcome).toMatchObject({ ok: false, duplicate: true });
+    const outcome = await importRuns(deps, SAMPLE_CATALOG, example(buildId, { source: 'SAMPLE-LAB-0001' }));
+    expect(outcome).toEqual({ ok: true, imported: [], alreadyThere: ['SAMPLE-LAB-0001'] });
   });
 
   it('passes format errors through and stores nothing', async () => {
     const { store, deps } = await loaded();
-    const outcome = await importRun(deps, example('B-unknown'));
+    const outcome = await importRuns(deps, SAMPLE_CATALOG, example('B-unknown'));
     expect(outcome).toEqual({ ok: false, errors: ['build: B-unknown is not a build Warrant knows.'] });
-    expect(await store.listRuns()).toHaveLength(0);
+    expect(await store.listRuns('sample-approval')).toHaveLength(0);
   });
 
   it('accepts runs on builds of earlier revisions, which a later revision still sees', async () => {
     const { store, deps, buildId } = await loaded();
     await saveRevision(deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } });
-    expect((await importRun(deps, example(buildId))).ok).toBe(true);
+    expect((await importRuns(deps, SAMPLE_CATALOG, example(buildId))).ok).toBe(true);
     const mm40 = await caseState(store, 'stat-mm-40');
     // The run was on 1.1 s; the revision is 0.9 s, so the failure is history and does not hold the case.
     expect(mm40.state).toBe('needs-evidence');
@@ -83,11 +79,32 @@ describe('importing a pasted run', () => {
   });
 });
 
+describe('pasting many results at once', () => {
+  it('keeps their order, adds the new ones and names the ones it had', async () => {
+    const { store, deps, buildId } = await loaded();
+    const [header, row] = example(buildId).split('\n') as [string, string];
+    const named = (n: number) => row.replace(/SAMPLE-LAB-\d+/, `LAB-${String(n).padStart(3, '0')}`);
+    await importRuns(deps, SAMPLE_CATALOG, [header, named(2)].join('\n'));
+    const outcome = await importRuns(deps, SAMPLE_CATALOG, [header, ...Array.from({ length: 12 }, (_, i) => named(i + 1))].join('\n'));
+    expect(outcome.ok && [outcome.imported.length, outcome.alreadyThere]).toEqual([11, ['LAB-002']]);
+    expect((await store.listRuns('sample-approval')).map((r) => r.source.ref).slice(0, 4)).toEqual(['LAB-002', 'LAB-001', 'LAB-003', 'LAB-004']);
+    expect(store.auditLog.filter((e) => e.action === 'results-added')).toHaveLength(2);
+  });
+
+  it('stores nothing when one row is wrong', async () => {
+    const { store, deps, buildId } = await loaded();
+    const [header, row] = example(buildId).split('\n') as [string, string];
+    const outcome = await importRuns(deps, SAMPLE_CATALOG, [header, row, row.replace('stat-mm-40', 'stat-mm-99')].join('\n'));
+    expect(outcome).toEqual({ ok: false, errors: ['Row 2, case: stat-mm-99 is not a case of this approval.'] });
+    expect(await store.listRuns('sample-approval')).toHaveLength(0);
+  });
+});
+
 describe('resolving a failed run', () => {
   it('releases the hold, and the case then needs two runs of its own', async () => {
     const { store, deps, buildId } = await loaded();
-    await importRun(deps, example(buildId));
-    const outcome = await recordResolution(deps, {
+    await importRuns(deps, SAMPLE_CATALOG, example(buildId));
+    const outcome = await recordResolution(deps, SAMPLE_CATALOG, {
       runId: 'run-SAMPLE-LAB-1003',
       kind: 'setup-fault', technicalServiceRef: 'TS-2026-014',
       note: 'Soft target shifted 0.4 m before the run; root cause logged with the Technical Service.',
@@ -101,10 +118,10 @@ describe('resolving a failed run', () => {
 
   it('keeps the first resolution; a second one is refused', async () => {
     const { deps, buildId } = await loaded();
-    await importRun(deps, example(buildId));
+    await importRuns(deps, SAMPLE_CATALOG, example(buildId));
     const request = { runId: 'run-SAMPLE-LAB-1003', kind: 'setup-fault' as const, technicalServiceRef: 'TS-2026-014', note: 'Target shifted before the run.' };
-    await recordResolution(deps, request);
-    expect(await recordResolution(deps, { ...request, kind: 'accepted-explanation' })).toEqual({
+    await recordResolution(deps, SAMPLE_CATALOG, request);
+    expect(await recordResolution(deps, SAMPLE_CATALOG, { ...request, kind: 'accepted-explanation' })).toEqual({
       ok: false,
       error: 'SAMPLE-LAB-1003 already has a resolution. Resolutions cannot be changed.',
     });
@@ -112,13 +129,13 @@ describe('resolving a failed run', () => {
 
   it('only resolves an imported run that failed a check', async () => {
     const { deps, buildId } = await loaded();
-    expect(await recordResolution(deps, { runId: 'run-NOPE', kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target shifted before the run.' })).toEqual({
+    expect(await recordResolution(deps, SAMPLE_CATALOG, { runId: 'run-NOPE', kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target shifted before the run.' })).toEqual({
       ok: false,
-      error: 'run-NOPE is not an imported run.',
+      error: 'run-NOPE is not a run of this approval.',
     });
     const passing = example(buildId, { source: 'SAMPLE-LAB-0102' }).replace(',12,pass', ',0,pass');
-    await importRun(deps, passing);
-    expect(await recordResolution(deps, { runId: 'run-SAMPLE-LAB-0102', kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target shifted before the run.' })).toEqual({
+    await importRuns(deps, SAMPLE_CATALOG, passing);
+    expect(await recordResolution(deps, SAMPLE_CATALOG, { runId: 'run-SAMPLE-LAB-0102', kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target shifted before the run.' })).toEqual({
       ok: false,
       error: 'SAMPLE-LAB-0102 passed every check; only a failed run needs a resolution.',
     });
@@ -138,8 +155,8 @@ describe('the sample failed run offered on the page', () => {
         testPlanRevision: SAMPLE_APPROVAL.testPlanRevision,
       });
     };
-    expect((await importRun(f.deps, await row())).ok).toBe(true);
+    expect((await importRuns(f.deps, SAMPLE_CATALOG, await row())).ok).toBe(true);
     await saveRevision(f.deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } });
-    expect((await importRun(f.deps, await row())).ok).toBe(true);
+    expect((await importRuns(f.deps, SAMPLE_CATALOG, await row())).ok).toBe(true);
   });
 });

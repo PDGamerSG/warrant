@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateUpdate } from '../../src/engine/evaluate';
 import { applyChange } from '../../src/engine/revision';
-import { SAMPLE, sampleInput } from '../../src/sample/aeb-sample';
+import { SAMPLE_CATALOG, sampleInput } from '../../src/sample/aeb-sample';
 import type { CaseState, UpdateResult } from '../../src/engine/types';
 
 const states = (r: UpdateResult): Record<string, CaseState> =>
@@ -9,7 +9,7 @@ const states = (r: UpdateResult): Record<string, CaseState> =>
 
 describe('revision builds', () => {
   it('apply parameter and component changes to the from-build', () => {
-    const from = SAMPLE.builds[0]!;
+    const from = SAMPLE_CATALOG.baseline;
     const to = applyChange(from, { parameters: { 'aeb.ttc_brake_s': 1.1 }, components: {} }, 'X', 99);
     expect(to).toMatchObject({ id: 'X', seq: 99, lineage: from.lineage });
     expect(to.parameters['aeb.ttc_brake_s']).toBe(1.1);
@@ -54,7 +54,7 @@ describe('AEB sample approval', () => {
   });
 
   it('labels every run as sample data with a lab report reference', () => {
-    for (const run of SAMPLE.runs) {
+    for (const run of SAMPLE_CATALOG.runs) {
       expect(run.source.ref).toMatch(/^SAMPLE-LAB-/);
     }
   });

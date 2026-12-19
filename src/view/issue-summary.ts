@@ -2,14 +2,23 @@
 // issue, or the case a re-test task is for.
 
 import { runsNeeded } from '../engine/effort';
-import { MODELED_CASES, caseLabel } from '../engine/regulation';
 import type { CaseState } from '../engine/types';
+import type { RecordView } from '../records/record-labels';
 import { toRecordViews } from '../records/record-view';
 import type { Store } from '../store/types';
 import { loadReview } from '../updates/review';
 import { toUpdateView } from './update-view';
 
 export type IssueSummary =
+  | {
+      kind: 'approval';
+      approvalId: string;
+      name: string;
+      cases: number;
+      runs: number;
+      /** Ids of the updates assessed against it. */
+      updates: string[];
+    }
   | {
       kind: 'update';
       updateId: string;
@@ -20,6 +29,8 @@ export type IssueSummary =
       newRunsNeeded: number;
       open: Array<{ caseId: string; caseLabel: string; state: CaseState; stateLabel: string }>;
       assessment: string;
+      /** Null while none is saved. */
+      assessmentStatus: RecordView['status'] | null;
     }
   | {
       kind: 'task';
@@ -44,7 +55,7 @@ export async function issueSummary(store: Store, issueId: string): Promise<Issue
     if (!review) return null;
     const view = toUpdateView(review.result, review.input);
     const open = view.rows.filter((r) => !r.state.startsWith('carried-forward'));
-    const [latest] = toRecordViews(await store.listRecords(own.id), review.vector);
+    const [latest] = toRecordViews(await store.listRecords(own.id), review);
     return {
       kind: 'update',
       updateId: own.id,
@@ -54,7 +65,21 @@ export async function issueSummary(store: Store, issueId: string): Promise<Issue
       total: view.rows.length,
       newRunsNeeded: runsNeeded(review.result.cases),
       open: open.map(({ caseId, caseLabel: label, state, stateLabel }) => ({ caseId, caseLabel: label, state, stateLabel })),
+      assessmentStatus: latest?.status ?? null,
       assessment: latest ? `${latest.id}: ${latest.statusText}` : 'No assessment saved yet.',
+    };
+  }
+
+  const approval = (await store.listApprovals()).find((a) => a.issueId === issueId);
+  if (approval) {
+    const { catalog } = (await store.getApproval(approval.id))!;
+    return {
+      kind: 'approval',
+      approvalId: approval.id,
+      name: approval.name,
+      cases: catalog.approval.cases.length,
+      runs: catalog.runs.length,
+      updates: updates.filter((u) => u.approvalId === approval.id).map((u) => u.id),
     };
   }
 
@@ -64,8 +89,7 @@ export async function issueSummary(store: Store, issueId: string): Promise<Issue
     const review = await loadReview(store, update.id);
     if (!review) return null;
     const row = toUpdateView(review.result, review.input).rows.find((r) => r.caseId === task.caseId);
-    const testCase = MODELED_CASES.find((c) => c.id === task.caseId);
-    if (!row || !testCase) return null;
+    if (!row) return null;
     return {
       kind: 'task',
       updateId: update.id,
@@ -73,7 +97,7 @@ export async function issueSummary(store: Store, issueId: string): Promise<Issue
       revision: review.revision.revision,
       targetRevision: task.target.revision,
       caseId: task.caseId,
-      caseLabel: caseLabel(testCase),
+      caseLabel: row.caseLabel,
       state: row.state,
       stateLabel: row.stateLabel,
       why: row.why,

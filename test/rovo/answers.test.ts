@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MODELED_CASES } from '../../src/engine/regulation';
 import { explainCase, getUpdateEvidence, listUpdates, mapParameter, previewChange } from '../../src/rovo/answers';
 import { matchCases } from '../../src/rovo/inputs';
 import { loadSample } from '../../src/sample/loader';
@@ -115,7 +116,7 @@ describe('matching a case from words', () => {
     ['moving target 60 fully laden', ['mov-mm-60']],
     ['stationary 50', []],
   ])('%s', (words, ids) => {
-    expect(matchCases(words).map((c) => c.id)).toEqual(ids);
+    expect(matchCases(words, MODELED_CASES).map((c) => c.id)).toEqual(ids);
   });
 });
 

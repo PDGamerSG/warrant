@@ -19,11 +19,14 @@ import {
   Text,
   xcss,
 } from '@forge/react';
+import { SAMPLE_APPROVAL_ID } from '../approvals/subjects';
 import { segmentFor } from '../view/map-view';
 import { api, failed, message, type UpdateReview, type UpdateSummary } from './api';
 import { Assessment } from './Assessment';
+import { Assumptions } from './Assumptions';
 import { CaseTable, PreviewTable } from './CaseTable';
 import { EvidenceDrawer } from './EvidenceDrawer';
+import { History } from './History';
 import { ModeledCases } from './ModeledCases';
 import { NewUpdate } from './NewUpdate';
 import { PasteResult } from './PasteResult';
@@ -38,20 +41,21 @@ const grow = xcss({ flexGrow: 1, minWidth: '320px' });
 
 export function UpdatePanel({
   updates,
-  initialUpdate,
+  selected,
+  onSelect: setSelected,
   ready,
   spaceId,
   onChanged,
 }: {
   updates: UpdateSummary[];
-  initialUpdate: string;
+  selected: string;
+  onSelect: (updateId: string) => void;
   /** Whether the database can be used. */
   ready: boolean;
   /** The space picked on the Apps-menu page; null inside a space. */
   spaceId: string | null;
   onChanged: () => void;
 }) {
-  const [selected, setSelected] = useState(initialUpdate);
   const [review, setReview] = useState<UpdateReview | null>(null);
   const [parameter, setParameter] = useState<string | null>(null);
   const [value, setValue] = useState<string | null>(null);
@@ -70,7 +74,7 @@ export function UpdatePanel({
     setError(null);
     setDeleted(false);
     try {
-      const result = await api.getUpdateReview(updateId, {});
+      const result = await api.getUpdateReview(updateId);
       if (mine !== latest.current) return;
       if (failed(result)) {
         setReview(null);
@@ -137,7 +141,7 @@ export function UpdatePanel({
   const openRow = openCase ? review?.view.rows.find((r) => r.caseId === openCase) : undefined;
   const openDetail = openCase ? review?.details[openCase] : undefined;
   const labelOf = (id: string) => review?.view.rows.find((r) => r.caseId === id)?.caseLabel ?? id;
-  const total = review?.view.rows.length ?? 10;
+  const total = review?.view.rows.length ?? 0;
   const kept = review?.view.rows.filter((r) => r.state.startsWith('carried-forward')).length ?? 0;
   const held = review?.view.rows.filter((r) => r.state === 'on-hold').length ?? 0;
   const shown =
@@ -195,7 +199,7 @@ export function UpdatePanel({
                   ? changes.map((c) => `${c.label} ${c.from} to ${c.to}`).join(' · ')
                   : 'No change from the approved software'}
                 {'. Approved on '}
-                {total * 2} test runs.
+                {review.approval.runs} test runs{review.approval.sample ? '' : ` (${review.approval.id}, ${review.approval.name})`}.
               </Text>
               {review.stored ? (
                 <Text>
@@ -220,7 +224,7 @@ export function UpdatePanel({
           </Stack>
 
           {review.view.declarations.map((d) => (
-            <SectionMessage key={d.item} appearance="information" title={`${d.item}: declared not to affect braking`}>
+            <SectionMessage key={d.item} appearance="information" title={`${d.item}: ${d.says}`}>
               <Text>
                 By {d.by} on {d.date}. {d.basis} The answer above rests on this.
               </Text>
@@ -265,9 +269,11 @@ export function UpdatePanel({
             <TabList>
               <Tab>Cases</Tab>
               <Tab>Re-test tasks</Tab>
-              <Tab>Add a result</Tab>
+              <Tab>Add results</Tab>
+              <Tab>Assumptions</Tab>
               <Tab>Assessment</Tab>
               <Tab>All values</Tab>
+              <Tab>History</Tab>
               <Tab>Help</Tab>
             </TabList>
             <TabPanel>
@@ -300,6 +306,11 @@ export function UpdatePanel({
             </TabPanel>
             <TabPanel>
               <Box xcss={panel}>
+                <Assumptions key={review.approval.id} review={review} onChanged={() => refresh(selected)} />
+              </Box>
+            </TabPanel>
+            <TabPanel>
+              <Box xcss={panel}>
                 {review.stored ? (
                   <Assessment key={selected} review={review} updateId={selected} onSaved={() => refresh(selected)} />
                 ) : (
@@ -312,19 +323,35 @@ export function UpdatePanel({
             </TabPanel>
             <TabPanel>
               <Box xcss={panel}>
-                <ModeledCases />
+                {review.stored ? (
+                  <History updateId={selected} version={`${review.revision}-${review.evidence}-${review.assumptionsVersion}-${review.records.length}-${Object.keys(review.tasks).length}`} />
+                ) : (
+                  <Text>The history starts when the sample is loaded.</Text>
+                )}
+              </Box>
+            </TabPanel>
+            <TabPanel>
+              <Box xcss={panel}>
+                <ModeledCases caseIds={review.view.rows.map((row) => row.caseId)} />
               </Box>
             </TabPanel>
           </Tabs>
 
-          <Text>
-            <Strong>Sample data.</Strong> The approval, the lab reports and the runs are fictional. The cases and the limits
-            come from UN R152. Warrant supports the reviewer's decision; it does not approve anything.
-          </Text>
+          {review.approval.sample ? (
+            <Text>
+              <Strong>Sample data.</Strong> The approval, the lab reports and the runs are fictional. The cases and the limits
+              come from UN R152. Warrant supports the reviewer's decision; it does not approve anything.
+            </Text>
+          ) : (
+            <Text>
+              Assessed against {review.approval.name}. The cases and the limits come from UN R152. Warrant supports the reviewer's
+              decision; it does not approve anything.
+            </Text>
+          )}
         </Stack>
       )}
 
-      {(review?.stored || deleted) && (
+      {current?.approvalId === SAMPLE_APPROVAL_ID && (review?.stored || deleted) && (
         <StartOver
           onDone={() => {
             loadedKey.current = '';
@@ -338,8 +365,7 @@ export function UpdatePanel({
       <ModalTransition>
         {adding && review && (
           <NewUpdate
-            values={[...maps].sort((a, b) => a.label.localeCompare(b.label))}
-            controller={review.approvedController}
+            approvalId={review.approval.id}
             spaceId={spaceId}
             onClose={() => setAdding(false)}
             onCreated={(updateId) => {

@@ -1,6 +1,7 @@
 // JiraPort on Forge. Calls run as the signed-in user, so Jira applies that user's
-// permissions to each read and write. The one exception is existing(), which asks as
-// the app whether an issue is still there, to tell "deleted" from "no access".
+// permissions to each read and write. Two things run as the app: existing(), which asks
+// whether an issue is still there, to tell "deleted" from "no access", and the comments
+// of the daily check, when no user is present.
 
 import api, { NeedsAuthenticationError, route } from '@forge/api';
 import { adf } from './issues';
@@ -100,8 +101,8 @@ export class ForgeJira implements JiraPort {
     return (page.issues ?? []).map((i) => ({ id: i.id, key: i.key }));
   }
 
-  async addComment(issueId: string, text: string): Promise<void> {
-    await call('POST', route`/rest/api/3/issue/${issueId}/comment`, { body: adf([text]) });
+  async addComment(issueId: string, text: string | string[], as: 'user' | 'app' = 'user'): Promise<void> {
+    await call('POST', route`/rest/api/3/issue/${issueId}/comment`, { body: adf([text].flat()) }, as);
   }
 
   async readIssues(ids: string[]): Promise<Map<string, IssueView>> {

@@ -25,6 +25,7 @@ describe('the Warrant panel on an issue', () => {
       newRunsNeeded: 9,
       open: expect.arrayContaining([{ caseId: 'stat-ro-60', caseLabel: 'Stationary car, 60 km/h, running order', state: 'needs-evidence', stateLabel: 'Needs new runs' }]),
       assessment: 'No assessment saved yet.',
+      assessmentStatus: null,
     });
   });
 
@@ -34,6 +35,7 @@ describe('the Warrant panel on an issue', () => {
       updateId: 'U-102',
       revision: 2,
       evidence: 0,
+      assumptions: 'sample-2',
       answers: {
         otherSystems: 'None beyond AEB.',
         changesFunctions: 'no',

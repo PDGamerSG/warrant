@@ -59,6 +59,8 @@ export interface CaseDetail {
     range: string;
     basis: string;
     reviewer: string;
+    /** True when `reviewer` is a Jira account id. */
+    byAccount: boolean;
     approvedAt: string;
     caseIds: string[];
   };
@@ -246,6 +248,7 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
         range: `${a.lo}–${a.hi}${unit ? ` ${unit}` : ''}`,
         basis: a.basis,
         reviewer: a.reviewer,
+        byAccount: a.byAccount === true,
         approvedAt: a.approvedAt,
         caseIds: a.caseIds,
       },

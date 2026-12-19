@@ -5,8 +5,13 @@ describe('schema migrations', () => {
   it('have unique, ordered names', () => {
     const names = MIGRATIONS.map(([name]) => name);
     expect(new Set(names).size).toBe(names.length);
-    names.forEach((name, i) => expect(name.startsWith(`v${String(i + 1).padStart(3, '0')}_`)).toBe(true));
+    // Numbers only grow. Gaps are tables an earlier version created and nothing used.
+    for (const name of names) expect(name).toMatch(/^v\d{3}_/);
+    expect([...names].sort()).toEqual(names);
   });
+
+  it('fit into one minute of Forge SQL, which allows 25 schema statements', () => {
+    expect(MIGRATIONS.length).toBeLessThanOrEqual(20);  });
 
   it('are idempotent DDL, one statement each', () => {
     for (const [name, ddl] of MIGRATIONS) {

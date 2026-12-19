@@ -5,7 +5,7 @@
 // needs is marked and commented, never deleted, and reopens if needed again.
 // Closing a task in Jira changes nothing here; only accepted evidence changes a case.
 
-import { MODELED_CASES } from '../engine/regulation';
+import { operationSubject } from '../approvals/subjects';
 import type { CaseResult, CaseState } from '../engine/types';
 import { createIssueOnce, type CreateOnceDeps } from '../jira/create-once';
 import { taskIssueBody } from '../jira/issues';
@@ -116,9 +116,9 @@ export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: 
         return { caseId: row.caseId, outcome: reopened ? 'reopened' : 'retargeted', issueKey: existing.issueKey };
       }
 
-      const testCase = MODELED_CASES.find((c) => c.id === row.caseId);
+      const testCase = input.approval.cases.find((c) => c.id === row.caseId);
       const created = await createIssueOnce(deps, {
-        subject: `task:${update.id}:${row.caseId}${known ? `:after-${known.issueId}` : ''}`,
+        subject: operationSubject('task', update.approvalId, `${update.id}:${row.caseId}${known ? `:after-${known.issueId}` : ''}`),
         projectId: plan.projectId,
         body: () =>
           taskIssueBody(plan, {
@@ -165,6 +165,7 @@ export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: 
       actor: deps.actor,
       action: 'tasks-confirmed',
       subject: update.id,
+      updateId: update.id,
       detail: { revision: revision.revision, outcomes: outcomes.map((o) => `${o.caseId}:${o.outcome}`) },
     },
     deps.nowMs(),

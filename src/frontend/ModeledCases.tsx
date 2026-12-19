@@ -1,18 +1,19 @@
 import React from 'react';
 import { DynamicTable, Heading, Stack, Strong, Text } from '@forge/react';
-import { MODELED_CASES, R152_SOURCE, closingSpeed, impactSpeedLimit } from '../engine/regulation';
+import { R152_SOURCE, SCENARIO_LABEL, casesFor, limitFor } from '../engine/regulation';
 import type { TestCase } from '../engine/types';
 
 const speed = (s: { nominal: number; plus: number; minus: number }) =>
   `${s.nominal} km/h (+${s.plus}/−${s.minus})`;
 
 function limitAtNominal(c: TestCase): string {
-  const closing = closingSpeed(c.subjectSpeed.nominal, c.targetSpeed ? c.targetSpeed.nominal : null);
-  const limit = impactSpeedLimit(closing, c.load);
-  return limit === null ? '—' : `${limit} km/h at ${closing} km/h closing`;
+  const limit = limitFor(c, { subjectSpeed: c.subjectSpeed.nominal, targetSpeed: c.targetSpeed?.nominal ?? null });
+  return limit === null ? '—' : limit === 0 ? 'no impact' : `${limit} km/h`;
 }
 
-export function ModeledCases() {
+/** The words on the page, and the cases of the approval on it. */
+export function ModeledCases({ caseIds }: { caseIds: string[] }) {
+  const cases = [...casesFor('M1', ['car', 'pedestrian', 'bicycle']), ...casesFor('N1', ['car', 'pedestrian', 'bicycle'])].filter((c) => caseIds.includes(c.id));
   const head = {
     cells: [
       { key: 'scenario', content: 'Scenario' },
@@ -23,10 +24,10 @@ export function ModeledCases() {
       { key: 'para', content: 'Paragraphs' },
     ],
   };
-  const rows = MODELED_CASES.map((c) => ({
+  const rows = cases.map((c) => ({
     key: c.id,
     cells: [
-      { key: 'scenario', content: c.scenario === 'stationary-car' ? 'Stationary car' : 'Moving car' },
+      { key: 'scenario', content: SCENARIO_LABEL[c.scenario] },
       { key: 'load', content: c.load === 'max-mass' ? 'Maximum mass' : 'Mass in running order' },
       { key: 'subject', content: speed(c.subjectSpeed) },
       { key: 'target', content: c.targetSpeed ? speed(c.targetSpeed) : 'Stationary' },
@@ -40,7 +41,7 @@ export function ModeledCases() {
         <Heading size="small">Words used here</Heading>
         <Text>
           <Strong>Case:</Strong> one test the regulation asks for: a target, a speed and how heavily the car is loaded.
-          Each case needs two passing runs, so ten cases make twenty runs.
+          Each case needs two passing runs.
         </Text>
         <Text>
           <Strong>Maximum mass and running order:</Strong> the car fully loaded, and the car ready to drive with almost
@@ -61,13 +62,14 @@ export function ModeledCases() {
         </Text>
       </Stack>
       <Stack space="space.050">
-        <Heading size="small">The ten cases</Heading>
+        <Heading size="small">The {cases.length} cases of this approval</Heading>
         <Text>
-          Car-to-car tests for passenger cars from {R152_SOURCE}, the edition the sample approval was granted to. A run passes
-          only if every check does: impact speed, warning timing, warning modes, braking demand and activation.
+          From {R152_SOURCE}. A run passes only if every check does: impact speed, warning timing, warning modes, braking
+          demand and activation. Warrant also models the pedestrian and bicycle tests and the tests for vans, 44 cases in all,
+          for approvals you set up yourself.
         </Text>
       </Stack>
-      <DynamicTable head={head} rows={rows} />
+      <DynamicTable label="Cases of this approval" head={head} rows={rows} />
     </Stack>
   );
 }

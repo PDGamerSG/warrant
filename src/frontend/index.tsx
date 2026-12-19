@@ -1,12 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import ForgeReconciler, { Box, Heading, SectionMessage, Stack, Text, useProductContext, xcss } from '@forge/react';
+import ForgeReconciler, { Box, Button, ButtonGroup, Heading, SectionMessage, Stack, Text, useProductContext, xcss } from '@forge/react';
 import { updateFromLocation } from '../view/location';
 import { api, failed, type UpdateSummary } from './api';
+import { Approvals } from './Approvals';
+import { Overview } from './Overview';
 import { SetupCard } from './SetupCard';
 import { SpacePicker } from './SpacePicker';
 import { UpdatePanel } from './UpdatePanel';
 
 const pageStyle = xcss({ maxWidth: '1200px', padding: 'space.200' });
+
+type View = 'update' | 'all' | 'approvals';
+const VIEWS: Array<[View, string]> = [
+  ['update', 'One update'],
+  ['all', 'All updates'],
+  ['approvals', 'Approvals'],
+];
 
 function App() {
   const [updates, setUpdates] = useState<UpdateSummary[]>([]);
@@ -16,6 +25,9 @@ function App() {
   const location = extension?.location;
   const inSpace = Boolean(extension?.project?.id);
   const [picked, setPicked] = useState<string | null>(null);
+  const [view, setView] = useState<View>('update');
+  const [chosen, setChosen] = useState<string | null>(null);
+  const selected = chosen ?? updateFromLocation(location);
 
   const refresh = useCallback(async () => {
     try {
@@ -53,9 +65,34 @@ function App() {
             <Text>{error}</Text>
           </SectionMessage>
         )}
-        {updates.length > 0 && context && (
-          <UpdatePanel updates={updates} initialUpdate={updateFromLocation(location)} ready={ready} spaceId={inSpace ? null : picked} onChanged={() => void refresh()} />
+        {context && (
+          <ButtonGroup label="Warrant pages">
+            {VIEWS.map(([key, label]) => (
+              <Button key={key} isSelected={view === key} onClick={() => setView(key)}>
+                {label}
+              </Button>
+            ))}
+          </ButtonGroup>
         )}
+        {view === 'update' && updates.length > 0 && context && (
+          <UpdatePanel
+            updates={updates}
+            selected={selected}
+            onSelect={setChosen}
+            ready={ready}
+            spaceId={inSpace ? null : picked}
+            onChanged={() => void refresh()}
+          />
+        )}
+        {view === 'all' && (
+          <Overview
+            onOpen={(id) => {
+              setChosen(id);
+              setView('update');
+            }}
+          />
+        )}
+        {view === 'approvals' && <Approvals spaceId={inSpace ? null : picked} ready={ready} onCreated={() => void refresh()} />}
       </Stack>
     </Box>
   );

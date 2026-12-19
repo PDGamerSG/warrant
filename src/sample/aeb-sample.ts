@@ -1,6 +1,7 @@
 // Fictional sample approval for demos and tests. Every test result here is
 // invented and labelled SAMPLE; only the case matrix comes from UN R152.
 
+import { NO_STORED_EVIDENCE, catalogInput, type Catalog, type CatalogParameter, type StoredEvidence } from '../approvals/catalog';
 import type { EvaluateInput } from '../engine/evaluate';
 import { MODELED_CASES } from '../engine/regulation';
 import { applyChange, type BuildChange } from '../engine/revision';
@@ -10,9 +11,7 @@ import type {
   Build,
   CheckId,
   ComponentDef,
-  ParameterDef,
   ParamValue,
-  Resolution,
   TestCase,
   TestRun,
 } from '../engine/types';
@@ -33,10 +32,29 @@ export const SAMPLE_APPROVAL: Approval = {
 
 const REVIEWED = { by: 'System engineer (sample)', date: '2026-02-03' };
 
-export const SAMPLE_PARAMETERS: ParameterDef[] = [
-  { key: 'aeb.ttc_brake_s', label: 'Brake threshold', unit: 's', influences: ['aeb'] },
-  { key: 'aeb.warn_lead_s', label: 'Warning lead time', unit: 's', influences: ['aeb'] },
-  { key: 'aeb.max_speed_kph', label: 'Highest active speed', unit: 'km/h', influences: ['aeb'], boundsActivation: true },
+export const SAMPLE_PARAMETERS: CatalogParameter[] = [
+  {
+    key: 'aeb.ttc_brake_s',
+    label: 'Brake threshold',
+    unit: 's',
+    influences: ['aeb'],
+    tryable: { lo: 0.6, hi: 1.8, step: 0.05, meaning: 'seconds before impact at which emergency braking starts' },
+  },
+  {
+    key: 'aeb.warn_lead_s',
+    label: 'Warning lead time',
+    unit: 's',
+    influences: ['aeb'],
+    tryable: { lo: 1, hi: 3, step: 0.1, meaning: 'seconds before impact at which the driver is warned' },
+  },
+  {
+    key: 'aeb.max_speed_kph',
+    label: 'Highest active speed',
+    unit: 'km/h',
+    influences: ['aeb'],
+    boundsActivation: true,
+    tryable: { lo: 40, hi: 130, step: 5, meaning: 'speed up to which emergency braking is active' },
+  },
   { key: 'ivi.theme', label: 'Display theme', unit: '', influences: ['infotainment'], declaration: { ...REVIEWED, basis: 'Interface review IR-31 (sample): not read by any braking function.' } },
 ];
 
@@ -150,7 +168,6 @@ export const SAMPLE_ASSUMPTIONS: Assumption[] = [
 export interface SampleUpdate {
   id: string;
   summary: string;
-  fromBuildId: string;
   /** The current revision's change from the from-build. */
   change: BuildChange;
   /** Earlier revisions, oldest first, loaded before the current one. */
@@ -161,52 +178,27 @@ export const SAMPLE_UPDATES: SampleUpdate[] = [
   {
     id: 'U-101',
     summary: 'Infotainment theme and media app update',
-    fromBuildId: BASELINE.id,
     change: { parameters: { 'ivi.theme': 'light' }, components: { 'ivi-app': '9.1.0' } },
   },
   {
     id: 'U-102',
     summary: 'AEB brake threshold change',
-    fromBuildId: BASELINE.id,
     change: { parameters: { 'aeb.ttc_brake_s': 1.1 }, components: {} },
     // Revision 1 proposed 1.15 s; the calibration study moved it to 1.1 s.
     history: [{ parameters: { 'aeb.ttc_brake_s': 1.15 }, components: {} }],
   },
 ];
 
-export const SAMPLE = {
+export const SAMPLE_CATALOG: Catalog = {
   approval: SAMPLE_APPROVAL,
   parameters: SAMPLE_PARAMETERS,
   components: SAMPLE_COMPONENTS,
+  baseline: BASELINE,
   builds: SAMPLE_BUILDS,
   runs: SAMPLE_RUNS,
   assumptions: SAMPLE_ASSUMPTIONS,
-  updates: SAMPLE_UPDATES,
+  version: SAMPLE_ASSUMPTIONS_VERSION,
 };
-
-/** Evidence Warrant stored beside the bundled sample: revision builds, imported runs and resolutions. */
-export interface StoredEvidence {
-  builds: Build[];
-  runs: TestRun[];
-  resolutions: Resolution[];
-}
-
-const NO_STORED_EVIDENCE: StoredEvidence = { builds: [], runs: [], resolutions: [] };
-
-/** Assumptions expire and can be withdrawn, so an evaluation uses the current date. */
-const today = () => new Date().toISOString().slice(0, 10);
-
-function evidenceFor(target: Build, stored: StoredEvidence): EvaluateInput['evidence'] {
-  const builds = new Map<string, Build>();
-  for (const b of [...SAMPLE_BUILDS, ...stored.builds, target]) builds.set(b.id, b);
-  return {
-    builds: [...builds.values()],
-    runs: [...SAMPLE_RUNS, ...stored.runs],
-    reports: [],
-    assumptions: SAMPLE_ASSUMPTIONS,
-    resolutions: stored.resolutions,
-  };
-}
 
 /** Engine input for a sample update, optionally with edited parameter values. */
 export function sampleInput(
@@ -216,57 +208,11 @@ export function sampleInput(
 ): EvaluateInput {
   const update = SAMPLE_UPDATES.find((u) => u.id === updateId);
   if (!update) throw new Error(`Unknown sample update ${updateId}`);
-  const from = SAMPLE_BUILDS.find((b) => b.id === update.fromBuildId);
-  if (!from) throw new Error(`Unknown build ${update.fromBuildId}`);
   const change: BuildChange = {
     parameters: { ...update.change.parameters, ...parameterEdits },
     components: update.change.components,
   };
-  const to = applyChange(from, change, `${updateId}-target`, 1000);
-  return {
-    approval: SAMPLE_APPROVAL,
-    parameters: SAMPLE_PARAMETERS,
-    components: SAMPLE_COMPONENTS,
-    revision: { updateId, revision: 1, fromBuild: from, toBuild: to },
-    evidence: evidenceFor(to, stored),
-    access: { appCannotRead: new Set(), viewerCannotRead: new Set() },
-    asOf: today(),
-  };
-}
-
-/** A stored revision's target build, as the engine needs it. */
-export interface RevisionBuild {
-  revision: number;
-  buildId: string;
-  buildSeq: number;
-  parameters: Record<string, ParamValue>;
-  components: Record<string, string>;
-}
-
-/** Engine input for a stored revision of an update, optionally with draft edits on top. */
-export function revisionInput(
-  updateId: string,
-  stored: RevisionBuild,
-  draftEdits: Record<string, ParamValue> = {},
-  storedEvidence: StoredEvidence = NO_STORED_EVIDENCE,
-): EvaluateInput {
-  const from = BASELINE;
-  const isDraft = Object.keys(draftEdits).length > 0;
-  const to: Build = {
-    id: isDraft ? `${stored.buildId}-draft` : stored.buildId,
-    seq: stored.buildSeq,
-    lineage: from.lineage,
-    rxswin: from.rxswin,
-    parameters: { ...stored.parameters, ...draftEdits },
-    components: { ...stored.components },
-  };
-  return {
-    approval: SAMPLE_APPROVAL,
-    parameters: SAMPLE_PARAMETERS,
-    components: SAMPLE_COMPONENTS,
-    revision: { updateId, revision: stored.revision, fromBuild: from, toBuild: to },
-    evidence: evidenceFor(to, storedEvidence),
-    access: { appCannotRead: new Set(), viewerCannotRead: new Set() },
-    asOf: today(),
-  };
+  const to = applyChange(BASELINE, change, `${updateId}-target`, 1000);
+  const revision = { revision: 1, buildId: to.id, buildSeq: to.seq, parameters: to.parameters, components: to.components };
+  return catalogInput(SAMPLE_CATALOG, updateId, revision, {}, stored);
 }

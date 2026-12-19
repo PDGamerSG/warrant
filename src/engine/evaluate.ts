@@ -2,7 +2,7 @@
 // existing approval evidence still supports the target build.
 // Pure and deterministic: same input, same output.
 
-import { conditionsFor, groupOfCase, limitFor } from './regulation';
+import { ALL_GROUPS, conditionsFor, groupOfCase, limitFor } from './regulation';
 import {
   AEB,
   type AccessView,
@@ -23,6 +23,7 @@ import {
   type RunCounts,
   type Resolution,
   type TestCase,
+  type TestGroup,
   type TestRun,
   type UpdateResult,
   type UpdateRevision,
@@ -81,18 +82,22 @@ const REASON_ORDER: NeedsEvidenceReason[] = [
 
 export function evaluateUpdate(input: EvaluateInput): UpdateResult {
   const { revision, approval } = input;
-  const influences = influenceLookup(input.parameters, input.components);
   const target = revision.toBuild;
+  const lookups = Object.fromEntries(ALL_GROUPS.map((g) => [g, influenceLookup(input.parameters, input.components, g)])) as Record<
+    TestGroup,
+    Influences
+  >;
 
   const changedParameters = changedKeys(revision.fromBuild.parameters, target.parameters);
   const changedComponents = changedKeys(revision.fromBuild.components, target.components);
-  const noImpactIdentified =
-    !changedParameters.some(influences.parameter) && !changedComponents.some(influences.component);
+  const noImpactIdentified = approval.cases
+    .map((c) => lookups[groupOfCase(c)])
+    .every((influences) => !changedParameters.some(influences.parameter) && !changedComponents.some(influences.component));
   const activationRangeChanged = changedParameters.some(
     (k) => input.parameters.find((p) => p.key === k)?.boundsActivation === true,
   );
 
-  const cases = approval.cases.map((c) => evaluateCase(c, input, influences));
+  const cases = approval.cases.map((c) => evaluateCase(c, input, lookups[groupOfCase(c)]));
   const counts = Object.fromEntries(STATES.map((s) => [s, 0])) as Record<CaseState, number>;
   for (const c of cases) counts[c.state] += 1;
   const hidden = counts['evidence-restricted'] + counts['unable-to-verify'] > 0;
@@ -127,14 +132,16 @@ interface Influences {
   component: (key: string) => boolean;
 }
 
-/** Undeclared items, and items declared with no list, influence every function. */
-function influenceLookup(parameters: ParameterDef[], components: ComponentDef[]): Influences {
+/** Whether an item influences a test group. Undeclared items, and items declared with no list, influence everything. */
+export const influencesGroup = (list: string[] | null | undefined, group: TestGroup): boolean =>
+  list == null || list.includes(AEB) || list.includes(`${AEB}.${group}`);
+
+function influenceLookup(parameters: ParameterDef[], components: ComponentDef[], group: TestGroup): Influences {
   const p = new Map(parameters.map((d) => [d.key, d.influences]));
   const c = new Map(components.map((d) => [d.key, d.influences]));
-  const affects = (list: string[] | null | undefined) => list == null || list.includes(AEB);
   return {
-    parameter: (key) => affects(p.get(key)),
-    component: (key) => affects(c.get(key)),
+    parameter: (key) => influencesGroup(p.get(key), group),
+    component: (key) => influencesGroup(c.get(key), group),
   };
 }
 

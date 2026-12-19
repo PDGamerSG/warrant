@@ -2,13 +2,13 @@
 
 import { describe, expect, it } from 'vitest';
 import { runsNeeded } from '../src/engine/effort';
-import { importRun } from '../src/evidence/import';
+import { importRuns } from '../src/evidence/import';
 import { exampleFailedRow } from '../src/evidence/run-row';
 import { recordResolution } from '../src/evidence/resolve';
 import { saveAssessment } from '../src/records/assessment';
 import { toRecordViews } from '../src/records/record-view';
 import { previewChange } from '../src/rovo/answers';
-import { SAMPLE_APPROVAL } from '../src/sample/aeb-sample';
+import { SAMPLE_APPROVAL, SAMPLE_CATALOG } from '../src/sample/aeb-sample';
 import { loadSample } from '../src/sample/loader';
 import { confirmTasks, TASKABLE } from '../src/tasks/confirm';
 import { createUpdate } from '../src/updates/create';
@@ -44,12 +44,12 @@ describe('the judge path', () => {
     expect((await review()).result.runCounts).toEqual({ car: { performed: 23, failed: 0 } });
 
     // 3. Try other values
-    const values = (r: Awaited<ReturnType<typeof review>>) => editableParameters(r.input.revision.fromBuild, r.input.revision.toBuild);
+    const values = (r: Awaited<ReturnType<typeof review>>) => editableParameters(r.catalog.parameters, r.input.revision.fromBuild, r.input.revision.toBuild);
     const [brake, warning] = values(first);
     expect([brake!.label, warning!.label]).toEqual(['Brake threshold', 'Warning lead time']);
     expect(segmentFor(toMapView(first.input, brake!), 0.9)).toMatchObject({ supported: 0, runsNeeded: 20 });
     expect(segmentFor(toMapView(first.input, warning!), 2.2)).toMatchObject({ supported: 0 });
-    expect(await createUpdate(deps, PLAN, { title: 'Earlier warning', edits: { 'aeb.warn_lead_s': 2.2 }, controllerVersion: null, retryOf: null })).toMatchObject({
+    expect(await createUpdate(deps, PLAN, SAMPLE_CATALOG, { title: 'Earlier warning', edits: { 'aeb.warn_lead_s': 2.2 }, components: {}, retryOf: null })).toMatchObject({
       updateId: 'U-103',
     });
     expect((await review('U-103')).result.counts['carried-forward-under-assumption']).toBe(10);
@@ -59,8 +59,9 @@ describe('the judge path', () => {
     await confirmTasks(deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: await taskable() });
     expect(jira.issues).toHaveLength(before + 5);
 
-    const failed = await importRun(
+    const failed = await importRuns(
       deps,
+      SAMPLE_CATALOG,
       exampleFailedRow({
         buildId: first.revision.buildId,
         date: '2026-12-01',
@@ -71,7 +72,7 @@ describe('the judge path', () => {
     if (!failed.ok) throw new Error('the sample row should import');
     expect((await stateOf('stat-mm-40')).state).toBe('on-hold');
     expect(runsNeeded((await review()).result.cases)).toBe(11);
-    await recordResolution(deps, { runId: failed.run.id, kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted before the run.' });
+    await recordResolution(deps, SAMPLE_CATALOG, { runId: failed.imported[0]!.id, kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted before the run.' });
     expect(await stateOf('stat-mm-40')).toMatchObject({ state: 'needs-evidence', reason: 'failed-on-new-values', runsNeeded: 2 });
 
     const answers = {
@@ -86,9 +87,9 @@ describe('the judge path', () => {
       authorityStatus: 'notified-pending' as const,
       authorityReference: '',
     };
-    expect(await saveAssessment(deps, { updateId: 'U-102', revision: 2, evidence: 2, answers })).toMatchObject({ ok: true });
+    expect(await saveAssessment(deps, { updateId: 'U-102', revision: 2, evidence: 2, assumptions: 'sample-2', answers })).toMatchObject({ ok: true });
     expect(await saveRevision(deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } })).toEqual({ ok: true, revision: 3 });
-    expect(toRecordViews(await store.listRecords('U-102'), (await review()).vector)[0]!.status).toBe('out-of-date');
+    expect(toRecordViews(await store.listRecords('U-102'), await review())[0]!.status).toBe('out-of-date');
 
     // 5. Ask Rovo
     expect(await previewChange(deps, { update: 'U-102', value: '1.15 s' })).toMatchObject({

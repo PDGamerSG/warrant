@@ -6,7 +6,8 @@ import { createIssueOnce, type CreateOnceDeps } from '../jira/create-once';
 import { updateIssueBody } from '../jira/issues';
 import type { IssuePlan } from '../jira/preflight';
 import { changeLines } from '../updates/describe';
-import { SAMPLE_APPROVAL, SAMPLE_BUILDS, SAMPLE_UPDATES } from './aeb-sample';
+import { revisionBase } from '../approvals/load';
+import { BASELINE, SAMPLE_APPROVAL, SAMPLE_CATALOG, SAMPLE_UPDATES } from './aeb-sample';
 
 export interface LoaderDeps extends CreateOnceDeps {
   actor: string;
@@ -33,7 +34,8 @@ export async function loadSample(deps: LoaderDeps, plan: IssuePlan): Promise<Loa
           updateId: update.id,
           summary: update.summary,
           approvalName: SAMPLE_APPROVAL.name,
-          changes: changeLines(update.change),
+          changes: changeLines(SAMPLE_CATALOG, update.change),
+          sample: true,
         }),
     });
     if (created.state === 'pending-resolution') {
@@ -41,31 +43,39 @@ export async function loadSample(deps: LoaderDeps, plan: IssuePlan): Promise<Loa
       continue;
     }
 
-    const from = SAMPLE_BUILDS.find((b) => b.id === update.fromBuildId);
-    if (!from) throw new Error(`Unknown build ${update.fromBuildId}`);
     const changes = [...(update.history ?? []), update.change];
     for (const [index, change] of changes.entries()) {
       const revision = index + 1;
       if (await deps.store.getRevision(update.id, revision)) continue;
       const seq = 1000 + (await deps.store.nextSeq('build'));
-      const build = applyChange(from, change, `${update.id}-b${seq}`, seq);
-      await deps.store.insertRevision({
-        updateId: update.id,
-        revision,
-        buildId: build.id,
-        buildSeq: seq,
-        parameters: build.parameters,
-        components: build.components,
-        createdBy: deps.actor,
-        createdMs: deps.nowMs(),
-      });
+      const build = applyChange(BASELINE, change, `${update.id}-b${seq}`, seq);
+      await deps.store.insertRevision(
+        {
+          updateId: update.id,
+          revision,
+          buildId: build.id,
+          buildSeq: seq,
+          parameters: build.parameters,
+          components: build.components,
+          createdBy: deps.actor,
+          createdMs: deps.nowMs(),
+        },
+        revisionBase(SAMPLE_CATALOG),
+      );
     }
     await deps.store.insertUpdate(
-      { id: update.id, summary: update.summary, issueId: created.issue.id, issueKey: created.issue.key, currentRevision: changes.length },
+      {
+        id: update.id,
+        approvalId: SAMPLE_APPROVAL.id,
+        summary: update.summary,
+        issueId: created.issue.id,
+        issueKey: created.issue.key,
+        currentRevision: changes.length,
+      },
       deps.nowMs(),
     );
     await deps.store.audit(
-      { actor: deps.actor, action: 'sample-update-loaded', subject: update.id, detail: { issueKey: created.issue.key } },
+      { actor: deps.actor, action: 'sample-update-loaded', subject: update.id, updateId: update.id, detail: { issueKey: created.issue.key } },
       deps.nowMs(),
     );
     outcomes.push({ updateId: update.id, state: 'loaded', issueKey: created.issue.key });

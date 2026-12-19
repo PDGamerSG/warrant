@@ -2,21 +2,11 @@
 
 import { SqlStore } from '../db/sql-store';
 import { ForgeJira } from '../jira/forge-jira';
-import { SAMPLE_APPROVAL, SAMPLE_BUILDS } from '../sample/aeb-sample';
 import { readSchemaStatus } from '../setup/schema';
-
-function store() {
-  return new SqlStore({
-    approvalId: SAMPLE_APPROVAL.id,
-    baselineBuildId: SAMPLE_BUILDS[0]!.id,
-    lineage: SAMPLE_APPROVAL.baselineLineage,
-    rxswin: SAMPLE_APPROVAL.rxswin,
-  });
-}
 
 export function appDeps(accountId: string | undefined) {
   return {
-    store: store(),
+    store: new SqlStore(),
     jira: new ForgeJira(),
     nowMs: () => Date.now(),
     newId: () => crypto.randomUUID(),

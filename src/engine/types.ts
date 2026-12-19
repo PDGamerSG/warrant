@@ -9,7 +9,10 @@ export type TestGroup = 'car' | 'pedestrian' | 'bicycle';
 export type VehicleCategory = 'M1' | 'N1';
 export type LoadState = 'max-mass' | 'running-order';
 
-/** Function identifier used by parameter and component influence declarations. */
+/**
+ * Function identifier used by influence declarations. "aeb" means every test group;
+ * "aeb.pedestrian" and the like mean that group only.
+ */
 export const AEB = 'aeb';
 
 export type CheckId =
@@ -50,6 +53,8 @@ export interface Approval {
   baselineLineage: string;
   rxswin: string;
   cases: TestCase[];
+  /** The number on the approval certificate, when the manufacturer stores it. */
+  approvalNumber?: string;
 }
 
 export type ParamValue = number | string;
@@ -168,7 +173,9 @@ export interface Assumption {
   /** Versions of every influencing component. One left out makes the assumption unusable. */
   baselineComponents: Record<string, string>;
   basis: string;
+  /** A name, or the Jira account id of the reviewer when `byAccount` is set. */
   reviewer: string;
+  byAccount?: boolean;
   approvedAt: string;
   expiresAt?: string;
   withdrawnAt?: string;

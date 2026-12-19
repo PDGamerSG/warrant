@@ -7,7 +7,7 @@ describe('save request', () => {
       ok: true,
       updateId: 'U-102',
       baseRevision: 2,
-      edits: { 'aeb.ttc_brake_s': 0.9 },
+      edits: { 'aeb.ttc_brake_s': '0.9' },
     });
   });
 
@@ -25,12 +25,6 @@ describe('save request', () => {
     });
   });
 
-  it('applies the same value checks as the preview', () => {
-    expect(parseSaveRequest({ updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 9 } })).toMatchObject({
-      ok: false,
-      error: 'Brake threshold must be a number between 0.6 and 1.8 s.',
-    });
-  });
 });
 
 describe('confirm request', () => {
@@ -69,9 +63,9 @@ describe('import request', () => {
   });
 
   it('asks for text and bounds its size', () => {
-    expect(parseImportRequest({ updateId: 'U-102', text: '   ' })).toEqual({ ok: false, error: 'Paste a result row.' });
-    expect(parseImportRequest({ updateId: 'U-102' })).toEqual({ ok: false, error: 'Paste a result row.' });
-    expect(parseImportRequest({ updateId: 'U-102', text: 'x'.repeat(4001) })).toEqual({ ok: false, error: 'That is too long for one result row.' });
+    expect(parseImportRequest({ updateId: 'U-102', text: '   ' })).toEqual({ ok: false, error: 'Paste at least one result row.' });
+    expect(parseImportRequest({ updateId: 'U-102' })).toEqual({ ok: false, error: 'Paste at least one result row.' });
+    expect(parseImportRequest({ updateId: 'U-102', text: 'x'.repeat(40_001) })).toEqual({ ok: false, error: 'That is too long. Paste at most 100 rows at once.' });
   });
 });
 
@@ -123,7 +117,7 @@ describe('assessment requests', () => {
     authorityStatus: 'not-notified',
     authorityReference: '',
   };
-  const request = { updateId: 'U-102', revision: 2, evidence: 0, answers };
+  const request = { updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-2', answers };
 
   it('accepts complete answers and trims text', () => {
     expect(parseAssessmentRequest({ ...request, answers: { ...answers, rationale: '  No approval-relevant value changed. ' } })).toEqual({

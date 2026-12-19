@@ -76,7 +76,22 @@ function Question({ name, children, value, onChange }: { name: YesNoKey; childre
 const STATUS_APPEARANCE = { current: 'success', 'out-of-date': 'warning', superseded: 'neutral' } as const;
 const STATUS_LABEL = { current: 'Current', 'out-of-date': 'Out of date', superseded: 'Superseded' } as const;
 
-function RecordCard({ record }: { record: RecordView }) {
+function RecordCard({ record, updateId, canPost }: { record: RecordView; updateId: string; canPost: boolean }) {
+  const [posted, setPosted] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const post = async () => {
+    setBusy(true);
+    try {
+      const r = await api.postAssessment(updateId, record.id);
+      setPosted(r.ok ? { ok: true, text: `Posted as a comment on ${r.issueKey}.` } : { ok: false, text: r.error });
+    } catch (e) {
+      setPosted({ ok: false, text: message(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Stack space="space.050">
       <Inline space="space.100" alignBlock="center" shouldWrap>
@@ -119,6 +134,14 @@ function RecordCard({ record }: { record: RecordView }) {
         <Text>SHA-256</Text>
         <Code>{record.digest.slice(0, 16)}</Code>
       </Inline>
+      {canPost && record.status !== 'superseded' && !posted?.ok && (
+        <Inline>
+          <Button onClick={() => void post()} isDisabled={busy}>
+            {busy ? 'Posting…' : 'Post to the Jira work item'}
+          </Button>
+        </Inline>
+      )}
+      {posted && <Text>{posted.text}</Text>}
     </Stack>
   );
 }
@@ -140,7 +163,7 @@ export function Assessment({
   const latest = review.records[0];
 
   const save = async () => {
-    if (review.revision === undefined || review.evidence === undefined) return;
+    if (review.revision === undefined || review.evidence === undefined || !review.assumptionsVersion) return;
     const { changesFunctions, changesApprovalParameter, changesInformationPackage, affectsType, approvalSought } = draft;
     if (!changesFunctions || !changesApprovalParameter || !changesInformationPackage || !affectsType || !approvalSought) {
       setError('Answer every yes-or-no question.');
@@ -151,7 +174,7 @@ export function Assessment({
     setSavedId(null);
     try {
       const answers = { ...draft, changesFunctions, changesApprovalParameter, changesInformationPackage, affectsType, approvalSought };
-      const result = await api.saveAssessment(updateId, review.revision, review.evidence, answers);
+      const result = await api.saveAssessment(updateId, review.revision, review.evidence, review.assumptionsVersion, answers);
       if (result.ok) {
         setSavedId(result.id);
         setDraft(EMPTY);
@@ -187,9 +210,11 @@ export function Assessment({
 
       {review.canEdit ? (
         <Stack space="space.200">
-          <Inline>
-            <Button onClick={() => setDraft(SAMPLE)}>Fill in sample answers</Button>
-          </Inline>
+          {review.approval.sample && (
+            <Inline>
+              <Button onClick={() => setDraft(SAMPLE)}>Fill in sample answers</Button>
+            </Inline>
+          )}
           <Stack space="space.100">
             <Heading size="xsmall">1. Scope</Heading>
             <Text>
@@ -213,7 +238,7 @@ export function Assessment({
               value={draft.rxswinAfter}
               onChange={(e) => set({ rxswinAfter: String(e.target.value ?? '') })}
             />
-            <Label labelFor="warrant-scope">What else did you look at, outside the ten cases?</Label>
+            <Label labelFor="warrant-scope">What else did you look at, outside these cases?</Label>
             <TextArea
               id="warrant-scope"
               name="otherSystems"
@@ -295,7 +320,7 @@ export function Assessment({
         {review.records.length === 0 ? (
           <Text>None yet.</Text>
         ) : (
-          review.records.map((r) => <RecordCard key={r.id} record={r} />)
+          review.records.map((r) => <RecordCard key={r.id} record={r} updateId={updateId} canPost={review.canEdit} />)
         )}
       </Stack>
     </Stack>

@@ -7,9 +7,11 @@ import { sealed } from './assessment';
 import { digestOf } from './digest';
 import { AUTHORITY_LABEL, type RecordView } from './record-labels';
 import type { AssessmentRecord, InputVector } from './types';
+import type { UpdateResult } from '../engine/types';
 import { changeText } from '../updates/describe';
+import type { Review } from '../updates/review';
 
-function status(record: AssessmentRecord, isLatest: boolean, now: InputVector): Pick<RecordView, 'status' | 'statusText'> {
+function status(record: AssessmentRecord, isLatest: boolean, now: InputVector, result: UpdateResult): Pick<RecordView, 'status' | 'statusText'> {
   if (!isLatest) return { status: 'superseded', statusText: 'A later assessment replaced this one.' };
   const was = record.vector;
   if (was.revision !== now.revision) {
@@ -20,6 +22,11 @@ function status(record: AssessmentRecord, isLatest: boolean, now: InputVector): 
   }
   if (was.assumptions !== now.assumptions || was.profile !== now.profile) {
     return { status: 'out-of-date', statusText: 'The assumptions or the regulation profile changed.' };
+  }
+  // The inputs are the same, but an assumption can start or expire by date alone.
+  const states = new Map(result.cases.map((c) => [c.caseId, c.state]));
+  if (record.snapshot.cases.some((c) => states.get(c.caseId) !== c.state)) {
+    return { status: 'out-of-date', statusText: 'An assumption started or expired after this assessment.' };
   }
   return { status: 'current', statusText: 'Matches the current revision and evidence.' };
 }
@@ -49,7 +56,7 @@ function attention({ snapshot, answers }: AssessmentRecord): string[] {
 }
 
 /** Newest first. */
-export function toRecordViews(records: AssessmentRecord[], now: InputVector): RecordView[] {
+export function toRecordViews(records: AssessmentRecord[], { vector: now, catalog, result }: Pick<Review, 'vector' | 'catalog' | 'result'>): RecordView[] {
   return records
     .map((r, i): RecordView => {
       const { approval, update, cases } = r.snapshot;
@@ -57,7 +64,7 @@ export function toRecordViews(records: AssessmentRecord[], now: InputVector): Re
       return {
         id: r.id,
         revision: r.revision,
-        ...status(r, i === records.length - 1, now),
+        ...status(r, i === records.length - 1, now, result),
         summary: `${supported} of ${cases.length} cases keep their evidence`,
         digest: r.digest,
         digestVerified: digestOf(sealed(r)) === r.digest,
@@ -69,7 +76,7 @@ export function toRecordViews(records: AssessmentRecord[], now: InputVector): Re
           changesFunctions: r.answers.changesFunctions === 'yes',
           changesApprovalParameter: r.answers.changesApprovalParameter === 'yes',
           changesInformationPackage: r.answers.changesInformationPackage === 'yes',
-          changes: update.changes.map((c) => changeText(c.key, c.from, c.to)),
+          changes: update.changes.map((c) => changeText(catalog, c.key, c.from, c.to)),
           otherSystems: r.answers.otherSystems,
         },
         notification: {

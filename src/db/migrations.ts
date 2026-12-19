@@ -4,61 +4,6 @@
 
 export const MIGRATIONS: ReadonlyArray<readonly [name: string, ddl: string]> = [
   [
-    'v001_create_approval',
-    `CREATE TABLE IF NOT EXISTS approval (
-      id VARCHAR(64) NOT NULL PRIMARY KEY,
-      name VARCHAR(255) NOT NULL,
-      regulation VARCHAR(32) NOT NULL,
-      series VARCHAR(8) NOT NULL,
-      supplement INT NOT NULL,
-      source_ref VARCHAR(255) NOT NULL,
-      vehicle_variant VARCHAR(128) NOT NULL,
-      test_plan_revision VARCHAR(64) NOT NULL,
-      baseline_lineage VARCHAR(128) NOT NULL,
-      baseline_build_id VARCHAR(64) NOT NULL,
-      rxswin VARCHAR(128) NOT NULL,
-      created_at DATETIME NOT NULL
-    )`,
-  ],
-  [
-    'v002_create_test_case',
-    `CREATE TABLE IF NOT EXISTS test_case (
-      id VARCHAR(64) NOT NULL,
-      approval_id VARCHAR(64) NOT NULL,
-      scenario VARCHAR(32) NOT NULL,
-      load_state VARCHAR(32) NOT NULL,
-      subject_nominal DECIMAL(5,1) NOT NULL,
-      subject_plus DECIMAL(4,1) NOT NULL,
-      subject_minus DECIMAL(4,1) NOT NULL,
-      target_nominal DECIMAL(5,1) NULL,
-      target_plus DECIMAL(4,1) NULL,
-      target_minus DECIMAL(4,1) NULL,
-      paragraphs VARCHAR(255) NOT NULL,
-      check_ids JSON NOT NULL,
-      PRIMARY KEY (approval_id, id)
-    )`,
-  ],
-  [
-    'v003_create_parameter_def',
-    `CREATE TABLE IF NOT EXISTS parameter_def (
-      approval_id VARCHAR(64) NOT NULL,
-      param_key VARCHAR(128) NOT NULL,
-      unit VARCHAR(32) NOT NULL,
-      influences JSON NULL,
-      bounds_activation BOOLEAN NOT NULL DEFAULT FALSE,
-      PRIMARY KEY (approval_id, param_key)
-    )`,
-  ],
-  [
-    'v004_create_component_def',
-    `CREATE TABLE IF NOT EXISTS component_def (
-      approval_id VARCHAR(64) NOT NULL,
-      component_key VARCHAR(128) NOT NULL,
-      influences JSON NULL,
-      PRIMARY KEY (approval_id, component_key)
-    )`,
-  ],
-  [
     'v005_create_build',
     `CREATE TABLE IF NOT EXISTS sw_build (
       id VARCHAR(64) NOT NULL PRIMARY KEY,
@@ -124,41 +69,6 @@ export const MIGRATIONS: ReadonlyArray<readonly [name: string, ddl: string]> = [
     )`,
   ],
   [
-    'v009_create_test_report',
-    `CREATE TABLE IF NOT EXISTS test_report (
-      id VARCHAR(64) NOT NULL PRIMARY KEY,
-      approval_id VARCHAR(64) NOT NULL,
-      case_id VARCHAR(64) NOT NULL,
-      build_id VARCHAR(64) NOT NULL,
-      vehicle_variant VARCHAR(128) NOT NULL,
-      test_plan_revision VARCHAR(64) NOT NULL,
-      passed BOOLEAN NOT NULL,
-      report_date DATE NOT NULL,
-      source_ref VARCHAR(255) NOT NULL,
-      source_issue_id VARCHAR(32) NULL,
-      evidence_seq BIGINT NOT NULL,
-      KEY idx_report_case (approval_id, case_id)
-    )`,
-  ],
-  [
-    'v010_create_assumption',
-    `CREATE TABLE IF NOT EXISTS assumption (
-      id VARCHAR(64) NOT NULL PRIMARY KEY,
-      approval_id VARCHAR(64) NOT NULL,
-      param_key VARCHAR(128) NOT NULL,
-      lo DECIMAL(12,4) NOT NULL,
-      hi DECIMAL(12,4) NOT NULL,
-      case_ids JSON NOT NULL,
-      baseline JSON NOT NULL,
-      basis TEXT NOT NULL,
-      reviewer VARCHAR(128) NOT NULL,
-      approved_at DATE NOT NULL,
-      expires_at DATE NULL,
-      withdrawn_at DATE NULL,
-      assumption_seq BIGINT NOT NULL
-    )`,
-  ],
-  [
     'v011_create_resolution',
     `CREATE TABLE IF NOT EXISTS resolution (
       id VARCHAR(64) NOT NULL PRIMARY KEY,
@@ -169,22 +79,6 @@ export const MIGRATIONS: ReadonlyArray<readonly [name: string, ddl: string]> = [
       resolved_at DATETIME NOT NULL,
       evidence_seq BIGINT NOT NULL,
       KEY idx_resolution_evidence (evidence_id)
-    )`,
-  ],
-  [
-    'v012_create_evaluation',
-    `CREATE TABLE IF NOT EXISTS evaluation (
-      id VARCHAR(64) NOT NULL PRIMARY KEY,
-      update_id VARCHAR(64) NOT NULL,
-      revision INT NOT NULL,
-      update_seq BIGINT NOT NULL,
-      evidence_seq BIGINT NOT NULL,
-      assumption_seq BIGINT NOT NULL,
-      profile_seq BIGINT NOT NULL,
-      result JSON NOT NULL,
-      computed_at DATETIME NOT NULL,
-      published BOOLEAN NOT NULL DEFAULT FALSE,
-      KEY idx_evaluation_update (update_id, revision)
     )`,
   ],
   [
@@ -258,6 +152,56 @@ export const MIGRATIONS: ReadonlyArray<readonly [name: string, ddl: string]> = [
     'ALTER TABLE resolution ADD COLUMN IF NOT EXISTS technical_service_ref VARCHAR(255) NULL',
   ],
   ['v019_add_update_summary', 'ALTER TABLE software_update ADD COLUMN IF NOT EXISTS summary VARCHAR(255) NULL'],
+  [
+    // One approval set up by a reviewer: its whole catalog as one document, never edited.
+    'v020_create_approval_document',
+    `CREATE TABLE IF NOT EXISTS approval_document (
+      id VARCHAR(64) NOT NULL PRIMARY KEY,
+      name VARCHAR(255) NOT NULL,
+      issue_id VARCHAR(32) NOT NULL,
+      issue_key VARCHAR(64) NOT NULL,
+      document JSON NOT NULL,
+      created_by VARCHAR(128) NOT NULL,
+      created_at DATETIME NOT NULL
+    )`,
+  ],
+  [
+    'v021_add_resolution_approval',
+    "ALTER TABLE resolution ADD COLUMN IF NOT EXISTS approval_id VARCHAR(64) NOT NULL DEFAULT 'sample-approval'",
+  ],
+  [
+    'v022_create_assumption_entry',
+    `CREATE TABLE IF NOT EXISTS assumption_entry (
+      id VARCHAR(64) NOT NULL PRIMARY KEY,
+      approval_id VARCHAR(64) NOT NULL,
+      document JSON NOT NULL,
+      created_by VARCHAR(128) NOT NULL,
+      created_at DATETIME NOT NULL,
+      KEY idx_assumption_approval (approval_id)
+    )`,
+  ],
+  [
+    'v023_create_assumption_withdrawal',
+    `CREATE TABLE IF NOT EXISTS assumption_withdrawal (
+      assumption_id VARCHAR(64) NOT NULL PRIMARY KEY,
+      approval_id VARCHAR(64) NOT NULL,
+      reason TEXT NOT NULL,
+      reviewer VARCHAR(128) NOT NULL,
+      withdrawn_on DATE NOT NULL,
+      KEY idx_withdrawal_approval (approval_id)
+    )`,
+  ],
+  ['v024_add_audit_update', 'ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS update_id VARCHAR(64) NULL'],
+  [
+    // What the daily check saw last, so it speaks up only when an answer changed by itself.
+    'v025_create_watch_state',
+    `CREATE TABLE IF NOT EXISTS watch_state (
+      update_id VARCHAR(64) NOT NULL PRIMARY KEY,
+      vector VARCHAR(255) NOT NULL,
+      states JSON NOT NULL,
+      checked_at DATETIME NOT NULL
+    )`,
+  ],
 ];
 
 const last = MIGRATIONS[MIGRATIONS.length - 1];

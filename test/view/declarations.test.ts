@@ -8,8 +8,8 @@ describe('why a change does not matter to braking', () => {
     const input = sampleInput('U-101');
     const view = toUpdateView(evaluateUpdate(input), input);
     expect(view.declarations).toEqual([
-      { item: 'Display theme', by: 'System engineer (sample)', date: '2026-02-03', basis: 'Interface review IR-31 (sample): not read by any braking function.' },
-      { item: 'Media app', by: 'System engineer (sample)', date: '2026-02-03', basis: 'Interface review IR-31 (sample): no signal to the braking controller.' },
+      { item: 'Display theme', says: 'declared not to affect braking', by: 'System engineer (sample)', date: '2026-02-03', basis: 'Interface review IR-31 (sample): not read by any braking function.' },
+      { item: 'Media app', says: 'declared not to affect braking', by: 'System engineer (sample)', date: '2026-02-03', basis: 'Interface review IR-31 (sample): no signal to the braking controller.' },
     ]);
   });
 

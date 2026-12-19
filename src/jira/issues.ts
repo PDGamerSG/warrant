@@ -1,11 +1,14 @@
 // Fields and properties of the issues Warrant creates. Plain text only, as
 // Atlassian Document Format paragraphs.
 
+import type { Catalog } from '../approvals/catalog';
+import type { ApprovalCheck } from '../approvals/setup';
 import type { CreateIssueBody } from './port';
 import type { IssuePlan } from './preflight';
 
 export const UPDATE_PROPERTY = 'warrant-update';
 export const TASK_PROPERTY = 'warrant-task';
+export const APPROVAL_PROPERTY = 'warrant-approval';
 
 export function adf(lines: string[]) {
   return {
@@ -30,6 +33,8 @@ export interface UpdateIssueInput {
   summary: string;
   approvalName: string;
   changes: string[];
+  /** True for the bundled sample, whose results are invented. */
+  sample: boolean;
 }
 
 export function updateIssueBody(plan: IssuePlan, u: UpdateIssueInput): CreateIssueBody {
@@ -41,11 +46,35 @@ export function updateIssueBody(plan: IssuePlan, u: UpdateIssueInput): CreateIss
         `Software update tracked by Warrant against ${u.approvalName}.`,
         ...u.changes.map((c) => `Change: ${c}.`),
         'Open Warrant in this space to see which UN R152 test cases keep their evidence and which need new runs.',
-        'Sample data: every test result behind this update is fictional.',
+        ...(u.sample ? ['Sample data: every test result behind this update is fictional.'] : []),
       ],
       'warrant-update',
     ),
     properties: [{ key: UPDATE_PROPERTY, value: { updateId: u.updateId } }],
+  };
+}
+
+export interface ApprovalIssueInput {
+  approvalId: string;
+  catalog: Catalog;
+  check: ApprovalCheck;
+}
+
+export function approvalIssueBody(plan: IssuePlan, { approvalId, catalog, check }: ApprovalIssueInput): CreateIssueBody {
+  const { approval, baseline } = catalog;
+  return {
+    fields: baseFields(
+      plan,
+      `${approvalId} · ${approval.name}`,
+      [
+        `Approval tracked by Warrant: ${approval.regulation}, ${approval.series} series, Supplement ${approval.supplement}${approval.approvalNumber ? `, number ${approval.approvalNumber}` : ''}.`,
+        `Vehicle: ${approval.vehicleVariant}. Test plan: ${approval.testPlanRevision}. RXSWIN: ${approval.rxswin}. Approved software: ${baseline.id}.`,
+        `${check.cases} test cases, ${check.runs} runs, ${check.complete} cases with a complete pair of runs.`,
+        'Whoever can open this work item can see the approval and its runs in Warrant. Whoever can edit it can add or withdraw assumptions.',
+      ],
+      'warrant-approval',
+    ),
+    properties: [{ key: APPROVAL_PROPERTY, value: { approvalId } }],
   };
 }
 

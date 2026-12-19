@@ -2,18 +2,24 @@
 // unique key is the compare-and-set for operations and revisions.
 
 import { sql, type UpdateQueryResponse } from '@forge/sql';
-import type { Build, CheckResult, MeasuredSetup, ParamValue, Resolution, TestRun } from '../engine/types';
+import type { Catalog, Withdrawal } from '../approvals/catalog';
+import { operationPatterns } from '../approvals/subjects';
+import type { Assumption, Build, CheckResult, MeasuredSetup, ParamValue, Resolution, TestRun } from '../engine/types';
 import type { AssessmentAnswers, AssessmentRecord, EvidenceSnapshot, InputVector } from '../records/types';
 import type {
   AuditEntry,
+  HistoryEntry,
   OperationRecord,
   OperationState,
+  RevisionBase,
   Store,
+  StoredApproval,
   StoredRevision,
   StoredUpdate,
   TaskRecord,
   TaskState,
   TaskTarget,
+  WatchState,
 } from '../store/types';
 
 type Row = Record<string, unknown>;
@@ -48,31 +54,22 @@ type ScopeAnswers = Pick<
 /** The n in `U-102-A<n>`. */
 const recordNumber = (id: string): number => Number(id.slice(id.lastIndexOf('A') + 1));
 
-export interface SqlStoreOptions {
-  approvalId: string;
-  baselineBuildId: string;
-  lineage: string;
-  rxswin: string;
-}
-
 export class SqlStore implements Store {
-  constructor(private readonly options: SqlStoreOptions) {}
-
-  async nextSeq(name: string): Promise<number> {
+  async nextSeq(name: string, count = 1): Promise<number> {
     for (let attempt = 0; attempt < 20; attempt++) {
       const [row] = await rows('SELECT value FROM sequence_counter WHERE name = ?', name);
       if (!row) {
-        if ((await affected('INSERT IGNORE INTO sequence_counter (name, value) VALUES (?, 1)', name)) === 1) return 1;
+        if ((await affected('INSERT IGNORE INTO sequence_counter (name, value) VALUES (?, ?)', name, count)) === 1) return count;
         continue;
       }
       const current = Number(row.value);
       const won = await affected(
         'UPDATE sequence_counter SET value = ? WHERE name = ? AND value = ?',
-        current + 1,
+        current + count,
         name,
         current,
       );
-      if (won === 1) return current + 1;
+      if (won === 1) return current + count;
     }
     throw new Error(`Could not take the next ${name} number; try again.`);
   }
@@ -117,14 +114,52 @@ export class SqlStore implements Store {
   private toUpdate(row: Row): StoredUpdate {
     return {
       id: str(row.id),
+      approvalId: str(row.approval_id),
       summary: str(row.summary),
       issueId: str(row.issue_id),
       issueKey: str(row.issue_key),
       currentRevision: Number(row.current_revision ?? 0),
+      createdMs: parseDateTime(row.created_at),
     };
   }
 
-  private static readonly UPDATE_SELECT = `SELECT u.id, u.summary, u.issue_id, u.issue_key,
+  private toApproval(row: Row): Omit<StoredApproval, 'catalog'> {
+    return {
+      id: str(row.id),
+      name: str(row.name),
+      issueId: str(row.issue_id),
+      issueKey: str(row.issue_key),
+      createdBy: str(row.created_by),
+      createdMs: parseDateTime(row.created_at),
+    };
+  }
+
+  async insertApproval(a: StoredApproval): Promise<boolean> {
+    const inserted = await affected(
+      `INSERT IGNORE INTO approval_document (id, name, issue_id, issue_key, document, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      a.id,
+      a.name,
+      a.issueId,
+      a.issueKey,
+      JSON.stringify(a.catalog),
+      a.createdBy,
+      dateTime(a.createdMs),
+    );
+    return inserted === 1;
+  }
+
+  async getApproval(id: string): Promise<StoredApproval | null> {
+    const [row] = await rows('SELECT * FROM approval_document WHERE id = ?', id);
+    return row ? { ...this.toApproval(row), catalog: json<Catalog>(row.document) } : null;
+  }
+
+  async listApprovals(): Promise<Array<Omit<StoredApproval, 'catalog'>>> {
+    const found = await rows('SELECT id, name, issue_id, issue_key, created_by, created_at FROM approval_document ORDER BY created_at, id');
+    return found.map((r) => this.toApproval(r));
+  }
+
+  private static readonly UPDATE_SELECT = `SELECT u.id, u.approval_id, u.summary, u.issue_id, u.issue_key, u.created_at,
       COALESCE((SELECT MAX(r.revision) FROM update_revision r WHERE r.update_id = u.id), 0) AS current_revision
     FROM software_update u`;
 
@@ -134,17 +169,15 @@ export class SqlStore implements Store {
   }
 
   async listUpdates(): Promise<StoredUpdate[]> {
-    return (await rows(`${SqlStore.UPDATE_SELECT} WHERE u.approval_id = ? ORDER BY u.id`, this.options.approvalId)).map(
-      (r) => this.toUpdate(r),
-    );
+    return (await rows(`${SqlStore.UPDATE_SELECT} ORDER BY u.id`)).map((r) => this.toUpdate(r));
   }
 
-  async insertUpdate(update: StoredUpdate, nowMs: number): Promise<void> {
+  async insertUpdate(update: Omit<StoredUpdate, 'createdMs'>, nowMs: number): Promise<void> {
     await affected(
       `INSERT IGNORE INTO software_update (id, approval_id, summary, issue_id, issue_key, current_revision, created_by_app, created_at)
        VALUES (?, ?, ?, ?, ?, ?, TRUE, ?)`,
       update.id,
-      this.options.approvalId,
+      update.approvalId,
       update.summary,
       update.issueId,
       update.issueKey,
@@ -174,18 +207,18 @@ export class SqlStore implements Store {
     };
   }
 
-  async insertRevision(revision: StoredRevision): Promise<boolean> {
+  async insertRevision(revision: StoredRevision, base: RevisionBase): Promise<boolean> {
     const at = dateTime(revision.createdMs);
     // The build id is unique per attempt, so a losing save leaves only an unused build row.
     await affected(
       `INSERT IGNORE INTO sw_build (id, approval_id, seq, lineage, version_label, rxswin, parameters, components, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       revision.buildId,
-      this.options.approvalId,
+      base.approvalId,
       revision.buildSeq,
-      this.options.lineage,
+      base.lineage,
       `${revision.updateId} revision ${revision.revision}`,
-      this.options.rxswin,
+      base.rxswin,
       JSON.stringify(revision.parameters),
       JSON.stringify(revision.components),
       at,
@@ -197,7 +230,7 @@ export class SqlStore implements Store {
       revision.updateId,
       revision.revision,
       revision.buildSeq,
-      this.options.baselineBuildId,
+      base.baselineBuildId,
       revision.buildId,
       revision.createdBy,
       at,
@@ -242,9 +275,9 @@ export class SqlStore implements Store {
     );
   }
 
-  async listBuilds(): Promise<Build[]> {
+  async listBuilds(approvalId: string): Promise<Build[]> {
     return (
-      await rows('SELECT id, seq, lineage, rxswin, parameters, components FROM sw_build WHERE approval_id = ?', this.options.approvalId)
+      await rows('SELECT id, seq, lineage, rxswin, parameters, components FROM sw_build WHERE approval_id = ?', approvalId)
     ).map((r) => ({
       id: str(r.id),
       seq: Number(r.seq),
@@ -255,9 +288,9 @@ export class SqlStore implements Store {
     }));
   }
 
-  async listRuns(): Promise<TestRun[]> {
+  async listRuns(approvalId: string): Promise<TestRun[]> {
     return (
-      await rows('SELECT * FROM test_run WHERE approval_id = ? ORDER BY evidence_seq', this.options.approvalId)
+      await rows('SELECT * FROM test_run WHERE approval_id = ? ORDER BY evidence_seq', approvalId)
     ).map((r) => ({
       id: str(r.id),
       caseId: str(r.case_id),
@@ -274,14 +307,14 @@ export class SqlStore implements Store {
     }));
   }
 
-  async insertRun(run: TestRun, evidenceSeq: number, nowMs: number): Promise<boolean> {
+  async insertRun(approvalId: string, run: TestRun, evidenceSeq: number, nowMs: number): Promise<boolean> {
     const inserted = await affected(
       `INSERT IGNORE INTO test_run (id, approval_id, case_id, build_id, vehicle_variant, test_plan_revision,
          parameter_snapshot, component_snapshot, setup, impact_speed, check_results, run_date, source_ref,
          source_issue_id, evidence_seq, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       run.id,
-      this.options.approvalId,
+      approvalId,
       run.caseId,
       run.buildId,
       run.vehicleVariant,
@@ -300,8 +333,8 @@ export class SqlStore implements Store {
     return inserted === 1;
   }
 
-  async listResolutions(): Promise<Resolution[]> {
-    return (await rows('SELECT * FROM resolution ORDER BY evidence_seq')).map((r) => ({
+  async listResolutions(approvalId: string): Promise<Resolution[]> {
+    return (await rows('SELECT * FROM resolution WHERE approval_id = ? ORDER BY evidence_seq', approvalId)).map((r) => ({
       id: str(r.id),
       evidenceId: str(r.evidence_id),
       kind: str(r.kind) as Resolution['kind'],
@@ -312,11 +345,12 @@ export class SqlStore implements Store {
     }));
   }
 
-  async insertResolution(resolution: Resolution, evidenceSeq: number): Promise<boolean> {
+  async insertResolution(approvalId: string, resolution: Resolution, evidenceSeq: number): Promise<boolean> {
     const inserted = await affected(
-      `INSERT IGNORE INTO resolution (id, evidence_id, kind, technical_service_ref, note, reviewer, resolved_at, evidence_seq)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT IGNORE INTO resolution (id, approval_id, evidence_id, kind, technical_service_ref, note, reviewer, resolved_at, evidence_seq)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       resolution.id,
+      approvalId,
       resolution.evidenceId,
       resolution.kind,
       resolution.technicalServiceRef,
@@ -324,6 +358,44 @@ export class SqlStore implements Store {
       resolution.reviewer,
       dateTime(Date.parse(resolution.resolvedAt)),
       evidenceSeq,
+    );
+    return inserted === 1;
+  }
+
+  async listAssumptions(approvalId: string): Promise<Assumption[]> {
+    const found = await rows('SELECT document FROM assumption_entry WHERE approval_id = ? ORDER BY created_at, id', approvalId);
+    return found.map((r) => json<Assumption>(r.document));
+  }
+
+  async insertAssumption(approvalId: string, assumption: Assumption, nowMs: number): Promise<boolean> {
+    const inserted = await affected(
+      'INSERT IGNORE INTO assumption_entry (id, approval_id, document, created_by, created_at) VALUES (?, ?, ?, ?, ?)',
+      assumption.id,
+      approvalId,
+      JSON.stringify(assumption),
+      assumption.reviewer,
+      dateTime(nowMs),
+    );
+    return inserted === 1;
+  }
+
+  async listWithdrawals(approvalId: string): Promise<Withdrawal[]> {
+    return (await rows('SELECT * FROM assumption_withdrawal WHERE approval_id = ?', approvalId)).map((r) => ({
+      assumptionId: str(r.assumption_id),
+      reason: str(r.reason),
+      reviewer: str(r.reviewer),
+      date: dateOnly(r.withdrawn_on),
+    }));
+  }
+
+  async insertWithdrawal(approvalId: string, w: Withdrawal): Promise<boolean> {
+    const inserted = await affected(
+      'INSERT IGNORE INTO assumption_withdrawal (assumption_id, approval_id, reason, reviewer, withdrawn_on) VALUES (?, ?, ?, ?, ?)',
+      w.assumptionId,
+      approvalId,
+      w.reason,
+      w.reviewer,
+      w.date,
     );
     return inserted === 1;
   }
@@ -349,7 +421,7 @@ export class SqlStore implements Store {
       .sort((a, b) => recordNumber(a.id) - recordNumber(b.id));
   }
 
-  async insertRecord(record: AssessmentRecord): Promise<boolean> {
+  async insertRecord(record: AssessmentRecord, approvalId: string, assumptionChanges: number): Promise<boolean> {
     const {
       otherSystems,
       changesFunctions,
@@ -365,7 +437,9 @@ export class SqlStore implements Store {
          authority_status, reviewer, saved_at, supersedes_id)
        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM DUAL
        WHERE (SELECT COALESCE(MAX(revision), 0) FROM update_revision WHERE update_id = ?) = ?
-         AND (SELECT COUNT(*) FROM test_run WHERE approval_id = ?) + (SELECT COUNT(*) FROM resolution) = ?`,
+         AND (SELECT COUNT(*) FROM test_run WHERE approval_id = ?) + (SELECT COUNT(*) FROM resolution WHERE approval_id = ?) = ?
+         AND (SELECT COUNT(*) FROM assumption_entry WHERE approval_id = ?)
+           + (SELECT COUNT(*) FROM assumption_withdrawal WHERE approval_id = ?) = ?`,
       record.id,
       record.updateId,
       record.revision,
@@ -380,37 +454,83 @@ export class SqlStore implements Store {
       record.supersedesId,
       record.updateId,
       record.vector.revision,
-      this.options.approvalId,
+      approvalId,
+      approvalId,
       record.vector.evidence,
+      approvalId,
+      approvalId,
+      assumptionChanges,
     );
     return inserted === 1;
   }
 
-  async clear(): Promise<void> {
-    // Updates go last: until then the page still shows them, and starting over can be repeated.
+  async clear(approvalId: string): Promise<void> {
+    const updates = 'SELECT id FROM software_update WHERE approval_id = ?';
+    // Updates and the approval go last: until then the page still shows them, and clearing can be repeated.
     for (const query of [
-      'DELETE FROM assessment_record',
-      'DELETE FROM resolution',
-      'DELETE FROM test_run',
-      'DELETE FROM task_operation',
-      'DELETE FROM update_revision',
-      'DELETE FROM sw_build',
-      'DELETE FROM issue_operation',
-      'DELETE FROM software_update',
+      `DELETE FROM assessment_record WHERE update_id IN (${updates})`,
+      `DELETE FROM task_operation WHERE update_id IN (${updates})`,
+      `DELETE FROM update_revision WHERE update_id IN (${updates})`,
+      `DELETE FROM watch_state WHERE update_id IN (${updates})`,
+      'DELETE FROM resolution WHERE approval_id = ?',
+      'DELETE FROM test_run WHERE approval_id = ?',
+      'DELETE FROM assumption_entry WHERE approval_id = ?',
+      'DELETE FROM assumption_withdrawal WHERE approval_id = ?',
+      'DELETE FROM sw_build WHERE approval_id = ?',
     ]) {
-      await affected(query);
+      await affected(query, approvalId);
     }
+    for (const pattern of operationPatterns(approvalId)) await affected('DELETE FROM issue_operation WHERE subject LIKE ?', pattern);
+    await affected('DELETE FROM software_update WHERE approval_id = ?', approvalId);
+    await affected('DELETE FROM approval_document WHERE id = ?', approvalId);
   }
 
   async audit(entry: AuditEntry, nowMs: number): Promise<void> {
     await affected(
-      'INSERT INTO audit_log (id, at, actor, action, subject, detail) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO audit_log (id, at, actor, action, subject, update_id, detail) VALUES (?, ?, ?, ?, ?, ?, ?)',
       crypto.randomUUID(),
       dateTime(nowMs),
       entry.actor,
       entry.action,
       entry.subject,
+      entry.updateId ?? null,
       entry.detail ? JSON.stringify(entry.detail) : null,
+    );
+  }
+
+  async listHistory(updateId: string, sinceMs: number, limit: number): Promise<HistoryEntry[]> {
+    // Entries written before updates were recorded name the update as their subject.
+    const found = await rows(
+      `SELECT at, actor, action, subject, update_id, detail FROM audit_log
+       WHERE (update_id = ? OR subject = ? OR subject LIKE ?) AND at >= ? ORDER BY at DESC LIMIT ${Math.trunc(limit)}`,
+      updateId,
+      updateId,
+      `${updateId}-%`,
+      dateTime(sinceMs),
+    );
+    return found.map((r) => ({
+      atMs: parseDateTime(r.at),
+      actor: str(r.actor),
+      action: str(r.action),
+      subject: str(r.subject),
+      updateId,
+      ...(r.detail ? { detail: json<Record<string, unknown>>(r.detail) } : {}),
+    }));
+  }
+
+  async getWatch(updateId: string): Promise<WatchState | null> {
+    const [row] = await rows('SELECT * FROM watch_state WHERE update_id = ?', updateId);
+    return row ? { updateId, vector: str(row.vector), states: json<Record<string, string>>(row.states) } : null;
+  }
+
+  async saveWatch(watch: WatchState, nowMs: number): Promise<void> {
+    await affected(
+      `INSERT INTO watch_state (update_id, vector, states, checked_at) VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE vector = VALUES(vector), states = VALUES(states), checked_at = VALUES(checked_at)`,
+      watch.updateId,
+      watch.vector,
+      JSON.stringify(watch.states),
+      dateTime(nowMs),
     );
   }
 }

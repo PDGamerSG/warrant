@@ -96,10 +96,10 @@ export class FakeJira implements JiraPort {
       .map((i) => ({ id: i.id, key: i.key }));
   }
 
-  async addComment(issueId: string, text: string): Promise<void> {
+  async addComment(issueId: string, text: string | string[]): Promise<void> {
     const issue = this.issues.find((i) => i.id === issueId && !this.deleted.has(i.id));
     if (!issue) throw new JiraError('Issue does not exist', 404, false);
-    issue.comments.push(text);
+    issue.comments.push([text].flat().join('\n'));
   }
 
   async readIssues(ids: string[]): Promise<Map<string, IssueView>> {

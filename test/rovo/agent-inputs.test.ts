@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRetestTasks, explainCase, getUpdateEvidence, listUpdates, mapParameter, planRetestTasks, previewChange } from '../../src/rovo/answers';
+import { MODELED_CASES } from '../../src/engine/regulation';
+import { SAMPLE_PARAMETERS } from '../../src/sample/aeb-sample';
 import { matchCases, matchParameter, updateNumber } from '../../src/rovo/inputs';
 import { loadSample } from '../../src/sample/loader';
 import { confirmTasks } from '../../src/tasks/confirm';
@@ -35,13 +37,13 @@ describe('words an agent passes on', () => {
     ['max speed', 'aeb.max_speed_kph'],
     ['steering angle', undefined],
   ])('parameter "%s"', (text, key) => {
-    expect(matchParameter(text)).toBe(key);
+    expect(matchParameter(text, SAMPLE_PARAMETERS)).toBe(key);
   });
 
   it('does not take "unladen" for maximum mass', () => {
-    expect(matchCases('stationary 60 unladen').map((c) => c.id)).toEqual(['stat-ro-60']);
-    expect(matchCases('stationary 60 unloaded').map((c) => c.id)).toEqual(['stat-ro-60']);
-    expect(matchCases('stationary 60 fully laden').map((c) => c.id)).toEqual(['stat-mm-60']);
+    expect(matchCases('stationary 60 unladen', MODELED_CASES).map((c) => c.id)).toEqual(['stat-ro-60']);
+    expect(matchCases('stationary 60 unloaded', MODELED_CASES).map((c) => c.id)).toEqual(['stat-ro-60']);
+    expect(matchCases('stationary 60 fully laden', MODELED_CASES).map((c) => c.id)).toEqual(['stat-mm-60']);
   });
 
   it('works end to end from plain words', async () => {

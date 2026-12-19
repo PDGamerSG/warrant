@@ -62,7 +62,8 @@ export interface JiraPort {
   createIssue(body: CreateIssueBody): Promise<IssueRef>;
   /** Issues whose creation marker names this operation, in any space: a retry may come from another one. */
   findByOperation(operationId: string): Promise<IssueRef[]>;
-  addComment(issueId: string, text: string): Promise<void>;
+  /** Adds a comment, one paragraph per line. As the app only where no user is there to act. */
+  addComment(issueId: string, text: string | string[], as?: 'user' | 'app'): Promise<void>;
   /** The issues among these ids that the signed-in user can open. Others are left out. */
   readIssues(ids: string[]): Promise<Map<string, IssueView>>;
   /** Which of these issues still exist, whoever may see them. Reveals nothing else about them. */

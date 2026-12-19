@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { recordResolution } from '../../src/evidence/resolve';
-import { importRun } from '../../src/evidence/import';
+import { importRuns } from '../../src/evidence/import';
 import { exampleFailedRow } from '../../src/evidence/run-row';
 import { saveAssessment, sealed, type AssessmentAnswers } from '../../src/records/assessment';
 import { canonicalJson, digestOf } from '../../src/records/digest';
 import { toRecordViews } from '../../src/records/record-view';
 import type { AssessmentRecord } from '../../src/records/types';
-import { SAMPLE_APPROVAL } from '../../src/sample/aeb-sample';
+import { SAMPLE_APPROVAL, SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
 import { loadReview } from '../../src/updates/review';
 import { saveRevision } from '../../src/updates/revisions';
@@ -33,13 +33,14 @@ async function loaded() {
 
 async function currentRequest(f: Awaited<ReturnType<typeof loaded>>) {
   const review = (await loadReview(f.store, 'U-102'))!;
-  return { updateId: 'U-102', revision: review.vector.revision, evidence: review.vector.evidence, answers: ANSWERS };
+  return { updateId: 'U-102', revision: review.vector.revision, evidence: review.vector.evidence, assumptions: review.vector.assumptions, answers: ANSWERS };
 }
 
 async function pasteFailure(f: Awaited<ReturnType<typeof loaded>>) {
   const review = (await loadReview(f.store, 'U-102'))!;
-  const outcome = await importRun(
+  const outcome = await importRuns(
     f.deps,
+    SAMPLE_CATALOG,
     exampleFailedRow({
       buildId: review.revision.buildId,
       date: '2026-12-01',
@@ -48,7 +49,7 @@ async function pasteFailure(f: Awaited<ReturnType<typeof loaded>>) {
     }),
   );
   if (!outcome.ok) throw new Error('the example row should import');
-  return outcome;
+  return outcome.imported[0]!;
 }
 
 describe('canonical digest', () => {
@@ -98,9 +99,9 @@ describe('saving the manufacturer assessment', () => {
     const f = await loaded();
     const request = await currentRequest(f);
     const insert = f.store.insertRecord.bind(f.store);
-    f.store.insertRecord = async (record) => {
+    f.store.insertRecord = async (...args) => {
       await pasteFailure(f);
-      return insert(record);
+      return insert(...args);
     };
     expect(await saveAssessment(f.deps, request)).toMatchObject({ ok: false, stale: true });
     expect(await f.store.listRecords('U-102')).toHaveLength(0);
@@ -118,7 +119,7 @@ describe('saving the manufacturer assessment', () => {
 
   it('refuses an update that is not loaded', async () => {
     const f = fakeDeps();
-    const result = await saveAssessment(f.deps, { updateId: 'U-102', revision: 2, evidence: 0, answers: ANSWERS });
+    const result = await saveAssessment(f.deps, { updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-2', answers: ANSWERS });
     expect(result).toMatchObject({ ok: false });
   });
 });
@@ -128,7 +129,7 @@ describe('record history shown to the reviewer', () => {
     const f = await loaded();
     await saveAssessment(f.deps, await currentRequest(f));
     const review = (await loadReview(f.store, 'U-102'))!;
-    const [view] = toRecordViews(await f.store.listRecords('U-102'), review.vector);
+    const [view] = toRecordViews(await f.store.listRecords('U-102'), review);
     expect(view).toMatchObject({ id: 'U-102-A1', status: 'current', digestVerified: true, summary: '5 of 10 cases keep their evidence' });
   });
 
@@ -137,14 +138,14 @@ describe('record history shown to the reviewer', () => {
     await saveAssessment(f.deps, await currentRequest(f));
     const run = await pasteFailure(f);
     let review = (await loadReview(f.store, 'U-102'))!;
-    expect(toRecordViews(await f.store.listRecords('U-102'), review.vector)[0]).toMatchObject({
+    expect(toRecordViews(await f.store.listRecords('U-102'), review)[0]).toMatchObject({
       status: 'out-of-date',
       statusText: 'Evidence was added after this assessment.',
     });
-    await recordResolution(f.deps, { runId: run.run.id, kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted 0.4 m off line.' });
+    await recordResolution(f.deps, SAMPLE_CATALOG, { runId: run.id, kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted 0.4 m off line.' });
     await saveRevision(f.deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } });
     review = (await loadReview(f.store, 'U-102'))!;
-    expect(toRecordViews(await f.store.listRecords('U-102'), review.vector)[0]).toMatchObject({
+    expect(toRecordViews(await f.store.listRecords('U-102'), review)[0]).toMatchObject({
       status: 'out-of-date',
       statusText: 'U-102 is now at revision 3.',
     });
@@ -155,7 +156,7 @@ describe('record history shown to the reviewer', () => {
     await saveAssessment(f.deps, await currentRequest(f));
     await saveAssessment(f.deps, await currentRequest(f));
     const review = (await loadReview(f.store, 'U-102'))!;
-    const views = toRecordViews(await f.store.listRecords('U-102'), review.vector);
+    const views = toRecordViews(await f.store.listRecords('U-102'), review);
     expect(views.map((v) => [v.id, v.status])).toEqual([
       ['U-102-A2', 'current'],
       ['U-102-A1', 'superseded'],
@@ -173,9 +174,9 @@ describe('record history shown to the reviewer', () => {
     await saveAssessment(f.deps, await currentRequest(f));
     const review = (await loadReview(f.store, 'U-102'))!;
     const [record] = await f.store.listRecords('U-102');
-    expect(toRecordViews([record!], review.vector)[0]!.digestVerified).toBe(true);
+    expect(toRecordViews([record!], review)[0]!.digestVerified).toBe(true);
     change(record!);
-    expect(toRecordViews([record!], review.vector)[0]!.digestVerified).toBe(false);
+    expect(toRecordViews([record!], review)[0]!.digestVerified).toBe(false);
   });
 });
 
@@ -194,13 +195,13 @@ describe('what a saved assessment shows', () => {
   it('keeps failures, how they were resolved and who stands behind an assumption', async () => {
     const f = await loaded();
     const run = await pasteFailure(f);
-    await recordResolution(f.deps, { runId: run.run.id, kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted 0.4 m off line.' });
+    await recordResolution(f.deps, SAMPLE_CATALOG, { runId: run.id, kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted 0.4 m off line.' });
     await saveAssessment(f.deps, await currentRequest(f));
     const { snapshot } = (await f.store.listRecords('U-102'))[0]!;
     expect(snapshot.cases.find((c) => c.caseId === 'stat-mm-40')!.failures).toEqual([
       {
-        id: run.run.id,
-        ref: run.run.ref,
+        id: run.id,
+        ref: run.ref,
         resolution: { kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted 0.4 m off line.', reviewer: 'reviewer-1' },
       },
     ]);
@@ -214,7 +215,7 @@ describe('what a saved assessment shows', () => {
       const request = await currentRequest(f);
       await saveAssessment(f.deps, { ...request, answers: { ...ANSWERS, ...patch } });
       const review = (await loadReview(f.store, 'U-102'))!;
-      return toRecordViews(await f.store.listRecords('U-102'), review.vector)[0]!.attention;
+      return toRecordViews(await f.store.listRecords('U-102'), review)[0]!.attention;
     };
     const runs = '5 cases still need 9 new runs.';
     expect(await attention({ approvalSought: 'yes', authorityStatus: 'notified-pending' })).toEqual([runs]);
@@ -237,7 +238,7 @@ describe('a saved record in words', () => {
     const f = await loaded();
     await saveAssessment(f.deps, await currentRequest(f));
     const review = (await loadReview(f.store, 'U-102'))!;
-    const [view] = toRecordViews(await f.store.listRecords('U-102'), review.vector);
+    const [view] = toRecordViews(await f.store.listRecords('U-102'), review);
     expect(view!.scope.changes).toContain('Brake threshold: 1.2 s to 1.1 s');
     expect(view!.scope.changes.join(' ')).not.toContain('aeb.');
   });

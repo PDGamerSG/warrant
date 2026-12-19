@@ -33,7 +33,7 @@ const state = (row: { state: UpdateViewRow['state']; stateLabel: string }) => (
   </Lozenge>
 );
 
-/** The ten cases of the saved revision. */
+/** Every case of the saved revision. */
 export function CaseTable({ review, onOpen }: { review: UpdateReview; onOpen: (caseId: string) => void }) {
   const head = {
     cells: [
@@ -73,10 +73,10 @@ export function CaseTable({ review, onOpen }: { review: UpdateReview; onOpen: (c
       },
     ],
   }));
-  return <DynamicTable head={head} rows={rows} />;
+  return <DynamicTable label="Test cases" head={head} rows={rows} />;
 }
 
-/** The ten cases at a value that is not saved, beside their saved state. */
+/** Every case at a value that is not saved, beside their saved state. */
 export function PreviewTable({ review, at }: { review: UpdateReview; at: MapRange }) {
   const head = {
     cells: [
@@ -98,5 +98,5 @@ export function PreviewTable({ review, at }: { review: UpdateReview; at: MapRang
       ],
     };
   });
-  return <DynamicTable head={head} rows={rows} />;
+  return <DynamicTable label="Test cases" head={head} rows={rows} />;
 }

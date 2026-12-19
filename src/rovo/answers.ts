@@ -13,10 +13,12 @@ import { runPreflight } from '../jira/preflight';
 import { digestOf } from '../records/digest';
 import type { StoredUpdate } from '../store/types';
 import { confirmTasks, TASKABLE, type TaskOutcome } from '../tasks/confirm';
+import { visibleUpdates } from '../updates/access';
 import { loadReview, type Review } from '../updates/review';
 import { toCaseDetails } from '../view/case-detail';
-import { editableParameters, parsePreviewRequest, type EditableParameter } from '../view/edits';
+import { editableParameters, parseEdits, type EditableParameter } from '../view/edits';
 import { rangeText, withUnit } from '../view/format';
+import { toTestPlan } from '../view/test-plan';
 import { toUpdateView, type UpdateViewRow } from '../view/update-view';
 import { contextIssueKey, matchCases, matchParameter, numberFrom, updateNumber, words, type ActionPayload } from './inputs';
 
@@ -29,12 +31,7 @@ const NOT_OPEN: Failure = { error: 'There is no update with that name that you c
 
 const supported = (c: CaseResult) => c.state === 'carried-forward' || c.state === 'carried-forward-under-assumption';
 
-async function openUpdates(deps: AnswerDeps): Promise<StoredUpdate[]> {
-  const updates = await deps.store.listUpdates();
-  if (updates.length === 0) return [];
-  const visible = await deps.jira.readIssues(updates.map((u) => u.issueId));
-  return updates.filter((u) => visible.has(u.issueId));
-}
+const openUpdates = async (deps: AnswerDeps): Promise<StoredUpdate[]> => visibleUpdates(deps, await deps.store.listUpdates());
 
 interface Found {
   review: Review;
@@ -76,6 +73,7 @@ function header(review: Review) {
     update: review.update.id,
     issue: review.update.issueKey,
     summary: review.update.summary,
+    approval: review.input.approval.name,
     revision: review.revision.revision,
     build: review.revision.buildId,
     changes: [...view.changes, ...view.componentChanges].map((c) => `${c.label} (${c.key}): ${c.from} to ${c.to}`),
@@ -129,7 +127,7 @@ export async function explainCase(deps: AnswerDeps, payload: ActionPayload) {
   const found = await findReview(deps, payload);
   if (failed(found)) return found;
   const { review } = found;
-  const matches = matchCases(words(payload.case) || (found.taskCaseId ?? ''));
+  const matches = matchCases(words(payload.case) || (found.taskCaseId ?? ''), review.input.approval.cases);
   const [match] = matches;
   if (!match) {
     return {
@@ -178,9 +176,9 @@ export async function explainCase(deps: AnswerDeps, payload: ActionPayload) {
 
 function editable(review: Review, payload: ActionPayload): EditableParameter | Failure {
   const { fromBuild } = review.input.revision;
-  const options = editableParameters(fromBuild, { ...review.input.revision.toBuild, parameters: review.revision.parameters });
+  const options = editableParameters(review.catalog.parameters, fromBuild, { ...review.input.revision.toBuild, parameters: review.revision.parameters });
   const named = words(payload.parameter);
-  const match = named ? options.find((p) => p.key === matchParameter(named)) : options[0];
+  const match = named ? options.find((p) => p.key === matchParameter(named, options)) : options[0];
   return match ?? { error: `${named} cannot be previewed. Use ${options.map((p) => p.label.toLowerCase()).join(', ')}.` };
 }
 
@@ -192,7 +190,7 @@ export async function previewChange(deps: AnswerDeps, payload: ActionPayload) {
   const { review } = found;
   const parameter = editable(review, payload);
   if (failed(parameter)) return parameter;
-  const request = parsePreviewRequest({ updateId: review.update.id, edits: { [parameter.key]: numberFrom(payload.value) } });
+  const request = parseEdits({ [parameter.key]: numberFrom(payload.value) }, review.catalog.parameters);
   if (!request.ok) return { error: request.error };
 
   const draft = await loadReview(deps.store, review.update.id, request.edits);
@@ -253,6 +251,35 @@ export async function mapParameter(deps: AnswerDeps, payload: ActionPayload) {
   };
 }
 
+/** The runs to drive for an update, in track order. */
+export async function getTestPlan(deps: AnswerDeps, payload: ActionPayload) {
+  const found = await findReview(deps, payload);
+  if (failed(found)) return found;
+  const { review } = found;
+  const plan = toTestPlan(review.result, review.input);
+  return {
+    update: review.update.id,
+    issue: review.update.issueKey,
+    revision: review.revision.revision,
+    build: review.revision.buildId,
+    runsToDrive: plan.runs,
+    blocks: plan.blocks.map((b) => ({
+      block: b.title,
+      setup: b.setup,
+      runs: b.runs,
+      cases: b.items.map((i) => ({
+        case: i.caseLabel,
+        runs: i.runs,
+        subjectSpeed: i.subject,
+        target: i.target,
+        highestImpactSpeed: `${i.limitKph} km/h`,
+        ...(i.onHold && { note: 'On hold: record first why its run failed.' }),
+      })),
+    })),
+    note: 'The order changes the load and the target as rarely as possible. The sheet for the lab is on the Warrant page, under Re-test tasks.',
+  };
+}
+
 const OUTCOME_WORDS: Record<TaskOutcome['outcome'], string> = {
   created: 'created as',
   retargeted: 'given the new target in',
@@ -274,7 +301,7 @@ async function retestPlan(deps: AnswerDeps, payload: ActionPayload) {
   }
 
   const named = words(payload.cases);
-  const wanted = named && !/^all\b/i.test(named) ? new Set(named.split(/[;\n]+/).flatMap((x) => matchCases(x).map((c) => c.id))) : null;
+  const wanted = named && !/^all\b/i.test(named) ? new Set(named.split(/[;\n]+/).flatMap((x) => matchCases(x, review.input.approval.cases).map((c) => c.id))) : null;
   if (wanted && wanted.size === 0) return { error: 'No modeled case fits those words. Ask which cases the user means.' };
   const rows = toUpdateView(review.result, review.input).rows.filter(
     (r) => TASKABLE.has(r.state) && (!wanted || wanted.has(r.caseId)),

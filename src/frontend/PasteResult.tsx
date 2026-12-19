@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Button, Heading, Inline, Label, SectionMessage, Stack, Text, TextArea } from '@forge/react';
-import { api } from './api';
+import { Button, Heading, Inline, Label, List, ListItem, SectionMessage, Stack, Text, TextArea } from '@forge/react';
 import type { ImportOutcome } from '../evidence/import';
 import { RUN_COLUMNS } from '../evidence/run-row';
+import { api, message } from './api';
 
 const CHECK_TEXT: Record<string, string> = {
   'impact-speed': 'impact speed',
@@ -11,6 +11,7 @@ const CHECK_TEXT: Record<string, string> = {
   'braking-demand': 'braking demand',
   activation: 'activation',
 };
+const SHOWN = 12;
 
 export function PasteResult({
   updateId,
@@ -19,6 +20,7 @@ export function PasteResult({
   onImported,
 }: {
   updateId: string;
+  /** A failed run to try, for the sample only. */
   example: string | undefined;
   caseLabel: (caseId: string) => string;
   onImported: () => Promise<void>;
@@ -31,25 +33,26 @@ export function PasteResult({
     setBusy(true);
     setOutcome(null);
     try {
-      const result = await api.importRun(updateId, text);
+      const result = await api.importRuns(updateId, text);
       setOutcome(result);
       if (result.ok) {
         setText('');
         await onImported();
       }
     } catch (e) {
-      setOutcome({ ok: false, errors: [e instanceof Error ? e.message : 'The result was not imported.'] });
+      setOutcome({ ok: false, errors: [message(e)] });
     } finally {
       setBusy(false);
     }
   };
 
+  const failures = outcome?.ok ? outcome.imported.filter((r) => r.failedChecks.length > 0) : [];
   return (
     <Stack space="space.100">
-      <Heading size="small">Add a test result</Heading>
+      <Heading size="small">Add test results</Heading>
       <Text>
-        Paste one run with its header row, copied from a spreadsheet or a CSV file. Warrant checks it, and the rules decide
-        what it means for its case. To see what a failed run does, use the sample.
+        Paste one row per run with the header row, from a spreadsheet or a CSV file; up to 100 at once. The sheet under
+        Re-test tasks has the right columns. Warrant checks every row first, and the rules decide what each run means.
       </Text>
       {example && (
         <Inline>
@@ -58,41 +61,54 @@ export function PasteResult({
           </Button>
         </Inline>
       )}
-      <Label labelFor="warrant-paste">Result row</Label>
+      <Label labelFor="warrant-paste">Result rows</Label>
       <TextArea
         id="warrant-paste"
         name="result"
         isMonospaced
-        minimumRows={4}
-        maxLength={4000}
+        minimumRows={5}
+        maxLength={40000}
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
       <Inline space="space.100" shouldWrap>
         <Button appearance="primary" onClick={() => void submit()} isDisabled={busy || text.trim() === ''}>
-          {busy ? 'Importing…' : 'Import result'}
+          {busy ? 'Adding…' : 'Add results'}
         </Button>
       </Inline>
       <Text>Columns: {RUN_COLUMNS.join(', ')}</Text>
-      {outcome?.ok && (
-        <SectionMessage appearance={outcome.failedChecks.length > 0 ? 'warning' : 'success'} title={`Imported ${outcome.run.ref}`}>
+      {outcome?.ok && outcome.imported.length > 0 && (
+        <SectionMessage
+          appearance={failures.length > 0 ? 'warning' : 'success'}
+          title={outcome.imported.length === 1 ? `Added ${outcome.imported[0]!.ref}` : `Added ${outcome.imported.length} results`}
+        >
           <Text>
-            {caseLabel(outcome.run.caseId)} on build {outcome.run.buildId}.{' '}
-            {outcome.failedChecks.length > 0
-              ? `Failed: ${outcome.failedChecks.map((c) => CHECK_TEXT[c] ?? c).join(', ')}.`
-              : 'Every check passed.'}{' '}
-            The case table shows the result.
+            {failures.length === 0
+              ? 'Every check passed.'
+              : `${failures.length} of ${outcome.imported.length} failed.`}{' '}
+            The case table shows what it means.
           </Text>
+          {failures.slice(0, SHOWN).map((r) => (
+            <Text key={r.ref}>
+              {r.ref}, {caseLabel(r.caseId)}: failed {r.failedChecks.map((c) => CHECK_TEXT[c] ?? c).join(', ')}.
+            </Text>
+          ))}
+          {outcome.alreadyThere.length > 0 && <Text>Already there, not changed: {outcome.alreadyThere.join(', ')}.</Text>}
+        </SectionMessage>
+      )}
+      {outcome?.ok && outcome.imported.length === 0 && (
+        <SectionMessage appearance="information" title="Already there">
+          <Text>Warrant already holds {outcome.alreadyThere.join(', ')}. Nothing changed.</Text>
         </SectionMessage>
       )}
       {outcome && !outcome.ok && (
-        <SectionMessage
-          appearance={outcome.duplicate ? 'information' : 'error'}
-          title={outcome.duplicate ? 'Already imported' : 'Not imported'}
-        >
-          {outcome.errors.map((e) => (
-            <Text key={e}>{e}</Text>
-          ))}
+        <SectionMessage appearance="error" title="Nothing was added">
+          <List type="unordered">
+            {outcome.errors.slice(0, SHOWN).map((e) => (
+              <ListItem key={e}>{e}</ListItem>
+            ))}
+          </List>
+          {outcome.errors.length > SHOWN && <Text>And {outcome.errors.length - SHOWN} more.</Text>}
         </SectionMessage>
       )}
     </Stack>

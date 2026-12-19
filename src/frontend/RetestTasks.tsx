@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Button, CheckboxGroup, Heading, Inline, SectionMessage, Stack, Text } from '@forge/react';
 import type { TaskOutcome } from '../tasks/confirm';
 import { api, message, type UpdateReview } from './api';
+import { TestDay } from './TestDay';
 
 const OUTCOME_TEXT: Record<TaskOutcome['outcome'], string> = {
   created: 'created',
@@ -69,7 +70,7 @@ export function RetestTasks({
   const failures = (outcomes ?? []).filter((o): o is Extract<TaskOutcome, { outcome: 'failed' }> => o.outcome === 'failed');
 
   return (
-    <Stack space="space.100">
+    <Stack space="space.150">
       <Heading size="small">Re-test tasks in Jira</Heading>
       {trying && (
         <SectionMessage appearance="warning" title={`These are the cases of saved revision ${review.revision}, not of ${trying}`}>
@@ -114,6 +115,7 @@ export function RetestTasks({
           ))}
         </SectionMessage>
       )}
+      <TestDay plan={review.plan} />
     </Stack>
   );
 }

@@ -28,6 +28,29 @@ modules:
         entityPropertyExists:
           entity: issue
           propertyKey: warrant-op
+  dashboards:widget:
+    - key: warrant-updates-widget
+      resource: widget
+      resolver:
+        function: resolver
+      render: native
+      title: "Warrant: software updates and their evidence"
+      description: Which software updates still need braking tests, which cases are on hold, and whether their assessments are current.
+      thumbnail: https://raw.githubusercontent.com/PDGamerSG/warrant/main/icons/warrant.svg
+  jira:workflowValidator:
+    - key: warrant-evidence-gate
+      name: Braking-test evidence is complete (Warrant)
+      description: >-
+        Lets a software update move on only when every UN R152 case keeps its evidence and its UN R156 assessment is
+        current, and a re-test task only when its case is closed. Other work items always pass.
+      function: evidence-gate
+      projectTypes:
+        - company-managed
+        - team-managed
+  scheduledTrigger:
+    - key: warrant-daily-check
+      function: daily-check
+      interval: day
   rovo:agent:
     - key: warrant-agent
       name: Warrant
@@ -49,6 +72,7 @@ modules:
         - explain-case
         - preview-parameter-change
         - map-parameter-evidence
+        - get-test-plan
         - plan-retest-tasks
         - create-retest-tasks
   rovo:skill:
@@ -62,6 +86,7 @@ modules:
           - explain-case
           - preview-parameter-change
           - map-parameter-evidence
+          - get-test-plan
   rovo:mcp:
     - key: warrant-mcp
       name: Warrant
@@ -71,6 +96,7 @@ modules:
         - explain-case
         - preview-parameter-change
         - map-parameter-evidence
+        - get-test-plan
   action:
     - key: list-updates
       name: List software updates
@@ -152,6 +178,19 @@ modules:
           type: string
           required: false
           description: Plain words such as "brake threshold" or "warning lead time", or the key. Leave empty for the one the update changes.
+    - key: get-test-plan
+      name: Plan the test track
+      function: fn-test-plan
+      actionVerb: GET
+      description: >-
+        Returns the test runs to drive for an update, grouped by load and target so that both change rarely, with speeds,
+        conditions and the highest impact speed allowed.
+      inputs:
+        update:
+          title: Update
+          type: string
+          required: false
+          description: The update id, such as U-102, or its Jira issue key.
     - key: plan-retest-tasks
       name: Plan re-test tasks
       function: fn-plan-tasks
@@ -223,6 +262,11 @@ modules:
     - key: run-schema-migrations
       handler: index.runSchemaMigrations
       timeoutSeconds: 900
+    - key: evidence-gate
+      handler: index.evidenceGate
+    - key: daily-check
+      handler: index.dailyCheckTrigger
+      timeoutSeconds: 300
     - key: fn-list-updates
       handler: index.listUpdatesAction
     - key: fn-update-evidence
@@ -233,6 +277,8 @@ modules:
       handler: index.previewChangeAction
     - key: fn-map-parameter
       handler: index.mapParameterAction
+    - key: fn-test-plan
+      handler: index.testPlanAction
     - key: fn-plan-tasks
       handler: index.planRetestTasksAction
     - key: fn-create-tasks
@@ -242,6 +288,8 @@ resources:
     path: src/frontend/index.tsx
   - key: issue
     path: src/frontend/issue.tsx
+  - key: widget
+    path: src/frontend/widget.tsx
   - key: agent
     path: src/rovo
   - key: icons

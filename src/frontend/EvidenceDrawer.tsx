@@ -240,7 +240,7 @@ export function EvidenceDrawer({
               </Text>
               <Text>{detail.assumption.basis}</Text>
               <Text>
-                Approved {detail.assumption.approvedAt} by {detail.assumption.reviewer}.
+                Approved {detail.assumption.approvedAt} by {detail.assumption.byAccount ? <User accountId={detail.assumption.reviewer} /> : detail.assumption.reviewer}
               </Text>
             </SectionMessage>
           )}

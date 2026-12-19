@@ -1,4 +1,6 @@
 import { invoke } from '@forge/bridge';
+import type { AssumptionOutcome } from '../approvals/assumptions';
+import type { ApprovalCheck, ApprovalDraft, CreateApprovalOutcome } from '../approvals/setup';
 import type { ImportOutcome } from '../evidence/import';
 import type { ResolutionKind, ResolveOutcome } from '../evidence/resolve';
 import type { ProjectInfo } from '../jira/port';
@@ -10,11 +12,16 @@ import type { SchemaReport } from '../setup/schema';
 import type { TaskState } from '../store/types';
 import type { ConfirmResult } from '../tasks/confirm';
 import type { CreateUpdateOutcome } from '../updates/create';
+import type { OverviewRow } from '../updates/overview';
 import type { ResetOutcome } from '../updates/reset';
 import type { SaveOutcome } from '../updates/revisions';
+import type { ApprovalView } from '../view/approval-view';
+import type { AssumptionRow } from '../view/assumption-view';
 import type { CaseDetail } from '../view/case-detail';
+import type { HistoryLine } from '../view/history';
 import type { IssueSummary } from '../view/issue-summary';
 import type { MapView } from '../view/map-view';
+import type { TestPlan } from '../view/test-plan';
 import type { UpdateView } from '../view/update-view';
 
 // invoke() only wraps the body when metadata is requested, which these calls never do.
@@ -24,9 +31,17 @@ async function call<T>(key: string, payload?: Record<string, unknown>): Promise<
 
 type Failure = { error: string; deleted?: boolean };
 
+export interface ApprovalSummary {
+  id: string;
+  name: string;
+  /** Null for the bundled sample. */
+  issueKey: string | null;
+}
+
 export interface UpdateSummary {
   id: string;
   summary: string;
+  approvalId: string;
   stored: boolean;
   issueKey: string | null;
   currentRevision: number | null;
@@ -47,15 +62,17 @@ export interface UpdateReview {
   revision?: number;
   /** Version of the evidence the review was computed from. */
   evidence?: number;
+  assumptionsVersion?: string;
   buildId?: string;
   issueKey?: string;
+  approval: { id: string; name: string; sample: boolean; /** Runs driven with the approved software. */ runs: number };
   view: UpdateView;
   details: Record<string, CaseDetail>;
   /** One per value a reviewer can try, the changed ones first. */
   maps: MapView[];
   newRunsNeeded: number;
-  /** Version of the braking controller in the approved software. */
-  approvedController: string;
+  plan: TestPlan;
+  assumptions: AssumptionRow[];
   records: RecordView[];
   /** A failed stationary 40 km/h run on the current build, ready to paste. */
   example?: string;
@@ -70,23 +87,42 @@ export const api = {
   getPreflight: (spaceId: string | null) => call<{ preflight: PreflightResult } | Failure>('getPreflight', { spaceId }),
   loadSample: (spaceId: string | null) => call<{ outcomes: LoadOutcome[] } | Failure>('loadSample', { spaceId }),
   listUpdates: () => call<{ loaded: boolean; updates: UpdateSummary[] } | Failure>('listUpdates'),
-  getUpdateReview: (updateId: string, edits: Record<string, string>) =>
-    call<UpdateReview | Failure>('getUpdateReview', { updateId, edits }),
+  getUpdateReview: (updateId: string) => call<UpdateReview | Failure>('getUpdateReview', { updateId }),
+  getOverview: () => call<{ updates: OverviewRow[] } | Failure>('getOverview'),
+  getHistory: (updateId: string) => call<{ entries: HistoryLine[] } | Failure>('getHistory', { updateId }),
+  listApprovals: () => call<{ approvals: ApprovalSummary[] } | Failure>('listApprovals'),
+  getApproval: (approvalId: string) => call<{ approval: ApprovalView } | Failure>('getApproval', { approvalId }),
+  getExampleApproval: () => call<{ draft: ApprovalDraft }>('getExampleApproval'),
+  checkApproval: (draft: ApprovalDraft) => call<{ ok: true; check: ApprovalCheck } | { ok: false; errors: string[] } | Failure>('checkApproval', { draft }),
+  createApproval: (draft: ApprovalDraft, retryOf: string | null, spaceId: string | null) =>
+    call<CreateApprovalOutcome | Failure>('createApproval', { draft, retryOf, spaceId }),
+  addAssumption: (request: { approvalId: string; parameter: string; lo: string; hi: string; caseIds: string[]; basis: string; expiresAt: string }) =>
+    call<AssumptionOutcome>('addAssumption', request),
+  withdrawAssumption: (approvalId: string, assumptionId: string, reason: string) =>
+    call<AssumptionOutcome>('withdrawAssumption', { approvalId, assumptionId, reason }),
   saveRevision: (updateId: string, baseRevision: number, edits: Record<string, string>) =>
     call<SaveOutcome>('saveRevision', { updateId, baseRevision, edits }),
   confirmTasks: (updateId: string, revision: number, caseIds: string[]) =>
     call<ConfirmResult>('confirmTasks', { updateId, revision, caseIds }),
-  importRun: async (updateId: string, text: string): Promise<ImportOutcome> => {
-    const r = await call<ImportOutcome | Failure>('importRun', { updateId, text });
+  importRuns: async (updateId: string, text: string): Promise<ImportOutcome> => {
+    const r = await call<ImportOutcome | Failure>('importRuns', { updateId, text });
     return 'error' in r ? { ok: false, errors: [r.error] } : r;
   },
   recordResolution: (updateId: string, runId: string, kind: ResolutionKind, technicalServiceRef: string, note: string) =>
     call<ResolveOutcome>('recordResolution', { updateId, runId, kind, technicalServiceRef, note }),
-  createUpdate: (title: string, edits: Record<string, string>, controllerVersion: string, retryOf: string | null, spaceId: string | null) =>
-    call<CreateUpdateOutcome>('createUpdate', { title, edits, controllerVersion, retryOf, spaceId }),
+  createUpdate: (request: {
+    approvalId: string;
+    title: string;
+    edits: Record<string, string>;
+    components: Record<string, string>;
+    retryOf: string | null;
+    spaceId: string | null;
+  }) => call<CreateUpdateOutcome>('createUpdate', request),
   startOver: () => call<ResetOutcome>('startOver'),
-  saveAssessment: (updateId: string, revision: number, evidence: number, answers: AssessmentAnswers) =>
-    call<{ ok: true; id: string } | { ok: false; error: string }>('saveAssessment', { updateId, revision, evidence, answers }),
+  saveAssessment: (updateId: string, revision: number, evidence: number, assumptions: string, answers: AssessmentAnswers) =>
+    call<{ ok: true; id: string } | { ok: false; error: string }>('saveAssessment', { updateId, revision, evidence, assumptions, answers }),
+  postAssessment: (updateId: string, recordId: string) =>
+    call<{ ok: true; issueKey: string } | { ok: false; error: string }>('postAssessment', { updateId, recordId }),
   getIssueSummary: () => call<{ summary: IssueSummary | null } | Failure>('getIssueSummary'),
 };
 

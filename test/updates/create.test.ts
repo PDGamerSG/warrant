@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
 import { SETTLE_MS } from '../../src/jira/create-once';
 import { createUpdate } from '../../src/updates/create';
@@ -6,7 +7,7 @@ import { loadReview } from '../../src/updates/review';
 import { parseNewUpdateRequest } from '../../src/view/requests';
 import { PLAN, fakeDeps } from '../fakes/deps';
 
-const REQUEST = { title: 'Earlier collision warning', edits: { 'aeb.warn_lead_s': 2.2 }, controllerVersion: null, retryOf: null };
+const REQUEST = { title: 'Earlier collision warning', edits: { 'aeb.warn_lead_s': 2.2 }, components: {}, retryOf: null };
 
 async function loaded() {
   const f = fakeDeps();
@@ -17,7 +18,7 @@ async function loaded() {
 describe('assessing another change', () => {
   it('creates a Jira issue and a first revision, and evaluates it like any update', async () => {
     const f = await loaded();
-    expect(await createUpdate(f.deps, PLAN, REQUEST)).toEqual({ ok: true, updateId: 'U-103', issueKey: 'KAN-3' });
+    expect(await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, REQUEST)).toEqual({ ok: true, updateId: 'U-103', issueKey: 'KAN-3' });
     const issue = f.jira.byKey('KAN-3');
     expect(issue.fields.summary).toBe('U-103 · Earlier collision warning');
     expect(issue.properties['warrant-update']).toEqual({ updateId: 'U-103' });
@@ -30,7 +31,7 @@ describe('assessing another change', () => {
 
   it('never combines two assumptions', async () => {
     const f = await loaded();
-    await createUpdate(f.deps, PLAN, { ...REQUEST, edits: { 'aeb.warn_lead_s': 2.2, 'aeb.ttc_brake_s': 1.1 } });
+    await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, { ...REQUEST, edits: { 'aeb.warn_lead_s': 2.2, 'aeb.ttc_brake_s': 1.1 } });
     const review = (await loadReview(f.store, 'U-103'))!;
     expect(review.result.counts['needs-evidence']).toBe(10);
     expect(review.result.cases[0]!.reason).toBe('multiple-parameters-changed');
@@ -38,33 +39,33 @@ describe('assessing another change', () => {
 
   it('treats a new braking controller as a changed component', async () => {
     const f = await loaded();
-    await createUpdate(f.deps, PLAN, { ...REQUEST, edits: {}, controllerVersion: '4.2.0' });
+    await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, { ...REQUEST, edits: {}, components: { 'aeb-ctrl': '4.2.0' } });
     const review = (await loadReview(f.store, 'U-103'))!;
     expect(review.result.cases.every((c) => c.reason === 'component-changed')).toBe(true);
   });
 
   it('numbers updates in order', async () => {
     const f = await loaded();
-    await createUpdate(f.deps, PLAN, REQUEST);
-    expect(await createUpdate(f.deps, PLAN, REQUEST)).toMatchObject({ updateId: 'U-104' });
+    await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, REQUEST);
+    expect(await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, REQUEST)).toMatchObject({ updateId: 'U-104' });
   });
 
   it('finishes a creation whose Jira answer was lost, without a second issue', async () => {
     const f = await loaded();
     f.jira.loseNextResponse = true;
     f.jira.lagIndex = true;
-    const first = await createUpdate(f.deps, PLAN, REQUEST);
+    const first = await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, REQUEST);
     expect(first).toEqual({ ok: false, pending: 'U-103', error: 'Jira has not confirmed U-103 yet. Try again in a minute; nothing is created twice.' });
     f.jira.indexAll();
     f.advance(SETTLE_MS + 1);
-    expect(await createUpdate(f.deps, PLAN, { ...REQUEST, retryOf: 'U-103' })).toMatchObject({ ok: true, updateId: 'U-103' });
+    expect(await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, { ...REQUEST, retryOf: 'U-103' })).toMatchObject({ ok: true, updateId: 'U-103' });
     expect(f.jira.issues).toHaveLength(3);
   });
 });
 
 describe('the new update form', () => {
   it('accepts a title and a changed value', () => {
-    expect(parseNewUpdateRequest({ title: ' Earlier collision warning ', edits: { 'aeb.warn_lead_s': '2.2' } })).toEqual({ ok: true, ...REQUEST });
+    expect(parseNewUpdateRequest({ title: ' Earlier collision warning ', edits: { 'aeb.warn_lead_s': '2.2' } }, SAMPLE_CATALOG)).toEqual({ ok: true, ...REQUEST });
   });
 
   it.each([
@@ -72,13 +73,13 @@ describe('the new update form', () => {
     ['a change', { edits: { 'aeb.warn_lead_s': '2.0' } }, 'Change at least one value from the approved software.'],
     ['values inside their bounds', { edits: { 'aeb.warn_lead_s': '99' } }, 'Warning lead time must be a number between 1 and 3 s.'],
     ['a known parameter', { edits: { 'aeb.other': '1' } }, 'aeb.other cannot be edited.'],
-    ['a version number', { controllerVersion: 'new' }, 'Write the controller version like 4.2.0.'],
+    ['a version number', { components: { 'aeb-ctrl': 'a new one' } }, 'Write the version of Braking controller like 4.2.0, without spaces.'],
   ])('asks for %s', (_name, patch, error) => {
     const base = { title: 'Earlier collision warning', edits: { 'aeb.warn_lead_s': '2.2' } };
-    expect(parseNewUpdateRequest({ ...base, ...patch })).toEqual({ ok: false, error });
+    expect(parseNewUpdateRequest({ ...base, ...patch }, SAMPLE_CATALOG)).toEqual({ ok: false, error });
   });
 
   it('ignores a controller version that is the approved one', () => {
-    expect(parseNewUpdateRequest({ title: 'Earlier collision warning', edits: {}, controllerVersion: '4.1.0' })).toMatchObject({ ok: false });
+    expect(parseNewUpdateRequest({ title: 'Earlier collision warning', edits: {}, components: { 'aeb-ctrl': '4.1.0' } }, SAMPLE_CATALOG)).toMatchObject({ ok: false });
   });
 });

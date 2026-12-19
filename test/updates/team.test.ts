@@ -1,0 +1,264 @@
+// What a team sees around an update: the overview, the test plan, the history, the
+// workflow rule, the daily check and the posted assessment.
+
+import { describe, expect, it } from 'vitest';
+import { addAssumption } from '../../src/approvals/assumptions';
+import { exampleApproval } from '../../src/approvals/example';
+import { createApproval } from '../../src/approvals/setup';
+import { importRuns } from '../../src/evidence/import';
+import { parseRunRows } from '../../src/evidence/run-row';
+import { saveAssessment } from '../../src/records/assessment';
+import { postAssessment } from '../../src/records/post';
+import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
+import { loadSample } from '../../src/sample/loader';
+import { confirmTasks } from '../../src/tasks/confirm';
+import { openUpdate, visibleUpdates } from '../../src/updates/access';
+import { createUpdate } from '../../src/updates/create';
+import { mayMoveOn, workflowAnswer } from '../../src/updates/gate';
+import { overview } from '../../src/updates/overview';
+import { loadReview } from '../../src/updates/review';
+import { saveRevision } from '../../src/updates/revisions';
+import { dailyCheck } from '../../src/updates/watch';
+import { toHistory } from '../../src/view/history';
+import { toTestPlan } from '../../src/view/test-plan';
+import { PLAN, fakeDeps } from '../fakes/deps';
+
+const ANSWERS = {
+  otherSystems: 'Lane keeping reviewed separately.',
+  changesFunctions: 'no' as const,
+  changesApprovalParameter: 'yes' as const,
+  changesInformationPackage: 'yes' as const,
+  rxswinAfter: 'R152-SAMPLE-0002',
+  affectsType: 'yes' as const,
+  approvalSought: 'yes' as const,
+  rationale: 'The brake threshold is approval relevant.',
+  authorityStatus: 'notified-pending' as const,
+  authorityReference: '',
+};
+
+async function loaded() {
+  const f = fakeDeps();
+  await loadSample(f.deps, PLAN);
+  const review = async (id = 'U-102') => (await loadReview(f.store, id))!;
+  const assess = async (id = 'U-102') => {
+    const { vector } = await review(id);
+    return saveAssessment(f.deps, { updateId: id, revision: vector.revision, evidence: vector.evidence, assumptions: vector.assumptions, answers: ANSWERS });
+  };
+  return { ...f, review, assess };
+}
+
+/** The lab sheet of an update with every run passing. */
+async function drivenSheet(f: Awaited<ReturnType<typeof loaded>>, id: string) {
+  const r = await f.review(id);
+  const [header, ...rows] = toTestPlan(r.result, r.input).sheet.split('\n');
+  const columns = header!.split(',');
+  const filled = rows.map((row, i) => {
+    // The variant holds commas and is quoted, so fill from the right of it.
+    const c = r.input.approval.cases.find((x) => row.startsWith(`${x.id},`))!;
+    const values: Record<string, string> = {
+      case: c.id,
+      build: r.revision.buildId,
+      variant: `"${r.input.approval.vehicleVariant}"`,
+      test_plan: r.input.approval.testPlanRevision,
+      subject_kph: String(c.subjectSpeed.nominal),
+      target_kph: c.targetSpeed ? String(c.targetSpeed.nominal) : '',
+      load: c.load,
+      lateral_offset_m: '0.05',
+      approach_s: '3',
+      ttc_start_s: '4.5',
+      surface: 'dry',
+      slope_pct: '0.2',
+      ambient_c: '12',
+      light_lux: '15000',
+      fuel_pct: '80',
+      impact_kph: '0',
+      warning_timing: 'pass',
+      warning_modes: 'pass',
+      braking_demand: 'pass',
+      activation: 'pass',
+      date: '2026-12-01',
+      source: `LAB-${id}-${i + 1}`,
+    };
+    return columns.map((k) => values[k]).join(',');
+  });
+  return [header, ...filled].join('\n');
+}
+
+describe('the plan for the test track', () => {
+  it('groups the runs by load, then target, then speed', async () => {
+    const r = await (await loaded()).review();
+    const plan = toTestPlan(r.result, r.input);
+    expect(plan.runs).toBe(9);
+    expect(plan.blocks.map((b) => [b.title, b.runs, b.items.map((i) => i.caseId)])).toEqual([
+      ['Running order, car-to-car tests', 5, ['stat-ro-60', 'mov-ro-30', 'mov-ro-60']],
+      ['Maximum mass, car-to-car tests', 4, ['mov-mm-30', 'mov-mm-60']],
+    ]);
+    expect(plan.blocks[0]!.items[0]).toMatchObject({ runs: 1, subject: '58 to 60 km/h', target: 'standing car', limitKph: 35 });
+    expect(plan.blocks[0]!.items[1]).toMatchObject({ runs: 2, subject: '30 to 32 km/h', target: 'car driving ahead at 18 to 20 km/h', limitKph: 0 });
+  });
+
+  it('gives the lab a sheet that closes every case when it comes back passed', async () => {
+    const f = await loaded();
+    const sheet = await drivenSheet(f, 'U-102');
+    const outcome = await importRuns(f.deps, SAMPLE_CATALOG, sheet);
+    expect(outcome.ok && outcome.imported).toHaveLength(9);
+    const { result, input } = await f.review();
+    expect(result.counts['needs-evidence']).toBe(0);
+    expect(toTestPlan(result, input)).toEqual({ runs: 0, blocks: [], sheet: '' });
+  });
+
+  it('tells the lab what is still empty when the sheet comes back unfilled', async () => {
+    const r = await (await loaded()).review();
+    const parsed = parseRunRows(toTestPlan(r.result, r.input).sheet, { cases: r.input.approval.cases, builds: r.input.evidence.builds, today: '2026-12-01' });
+    expect(!parsed.ok && parsed.errors[0]).toBe('Row 1, subject_kph: expected a number from 0 to 200, got "".');
+  });
+});
+
+describe('the overview', () => {
+  it('shows every update the viewer can open, with its answer and its assessment', async () => {
+    const f = await loaded();
+    await f.assess();
+    const rows = await overview(f.deps);
+    expect(rows.map((r) => [r.updateId, r.kept, r.total, r.runsNeeded, r.assessment?.status ?? null, r.settled]).sort()).toEqual([
+      ['U-101', 10, 10, 0, null, false],
+      ['U-102', 5, 10, 9, 'current', false],
+    ]);
+    f.jira.hidden.add(f.jira.byKey('KAN-2').id);
+    expect((await overview(f.deps)).map((r) => r.updateId)).toEqual(['U-101']);
+  });
+
+  it('hides an update when the approval behind it is hidden', async () => {
+    const f = await loaded();
+    const van = await createApproval(f.deps, PLAN, exampleApproval(), '2026-12-19', null);
+    if (!van.ok) throw new Error('the example should be accepted');
+    const { catalog } = (await f.store.getApproval(van.approvalId))!;
+    const update = await createUpdate(f.deps, PLAN, catalog, { title: 'Earlier crossing brake', edits: { 'aeb.crossing_ttc_s': 1.1 }, components: {}, retryOf: null });
+    if (!update.ok) throw new Error(update.error);
+    expect(await overview(f.deps)).toHaveLength(3);
+    f.jira.hidden.add(f.jira.byKey(van.issueKey).id);
+    expect(await overview(f.deps)).toHaveLength(2);
+    expect(await visibleUpdates(f.deps, await f.store.listUpdates())).toHaveLength(2);
+    expect(await openUpdate(f.deps, update.updateId)).toEqual({ ok: false, error: 'You cannot open the Jira issue behind approval A-1. Ask for access to its space.' });
+  });
+});
+
+describe('the workflow rule', () => {
+  it('holds an update until its cases are closed and its assessment is current', async () => {
+    const f = await loaded();
+    const id = f.jira.byKey('KAN-2').id;
+    expect(await mayMoveOn(f.store, id)).toEqual({
+      allowed: false,
+      why: 'Warrant: U-102 cannot move on. 5 cases are still open and 9 new runs are needed; no UN R156 assessment is saved.',
+    });
+    await f.assess();
+    await importRuns(f.deps, SAMPLE_CATALOG, await drivenSheet(f, 'U-102'));
+    expect(await mayMoveOn(f.store, id)).toMatchObject({ why: expect.stringContaining('The assessment is out of date. U-102-A1: Evidence was added after this assessment.') });
+    await f.assess();
+    expect(await workflowAnswer(f.store, { issue: { id } })).toEqual({ result: true });
+  });
+
+  it('holds a re-test task until its case is closed, and ignores other work items', async () => {
+    const f = await loaded();
+    await confirmTasks(f.deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: ['stat-ro-60'] });
+    const id = f.jira.byKey('KAN-3').id;
+    expect(await workflowAnswer(f.store, { issue: { id } })).toEqual({
+      result: false,
+      errorMessage: 'Warrant: Stationary car, 60 km/h, running order is still open for U-102 (needs new runs). Add the result of the re-test in Warrant first.',
+    });
+    await importRuns(f.deps, SAMPLE_CATALOG, await drivenSheet(f, 'U-102'));
+    expect(await workflowAnswer(f.store, { issue: { id } })).toEqual({ result: true });
+    expect(await workflowAnswer(f.store, { issue: { id: '999' } })).toEqual({ result: true });
+    expect(await workflowAnswer(f.store, undefined)).toEqual({ result: true });
+  });
+});
+
+describe('the daily check', () => {
+  const DAY = 86_400_000;
+  async function withExpiring() {
+    const f = await loaded();
+    await addAssumption(f.deps, SAMPLE_CATALOG, {
+      parameter: 'aeb.ttc_brake_s',
+      lo: 1.0,
+      hi: 1.2,
+      caseIds: ['mov-mm-30', 'mov-mm-60'],
+      basis: 'Study CS-21: moving targets unchanged.',
+      expiresAt: '2026-12-20',
+    });
+    return { ...f, comments: () => f.jira.byKey('KAN-2').comments };
+  }
+
+  it('says once that an assumption is about to end, and once that it did', async () => {
+    const f = await withExpiring();
+    expect(await dailyCheck(f.deps)).toEqual({ checked: 2, commented: [], failed: [] });
+    f.advance(6 * DAY); // 7 December: 13 days before the end
+    expect((await dailyCheck(f.deps)).commented).toEqual(['U-102']);
+    expect(f.comments()).toEqual(['Warrant: assumption EQ-101 ends after 2026-12-20. 2 cases of U-102 rest on it and will then need new runs.']);
+    f.advance(DAY);
+    expect((await dailyCheck(f.deps)).commented).toEqual([]);
+    f.advance(13 * DAY); // 21 December: the day after
+    expect((await dailyCheck(f.deps)).commented).toEqual(['U-102']);
+    expect(f.comments()[1]).toBe(
+      [
+        'Warrant: the answer for U-102 revision 2 changed although nobody changed the update. An assumption started or ended.',
+        'Moving car, 30 km/h, maximum mass: Keeps, by assumption before, Needs new runs now.',
+        'Moving car, 60 km/h, maximum mass: Keeps, by assumption before, Needs new runs now.',
+      ].join('\n'),
+    );
+  });
+
+  it('stays quiet about changes people made themselves', async () => {
+    const f = await loaded();
+    await dailyCheck(f.deps);
+    await saveRevision(f.deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } });
+    expect((await dailyCheck(f.deps)).commented).toEqual([]);
+  });
+
+  it('goes on when one work item cannot take a comment, and tries that one again', async () => {
+    const f = await withExpiring();
+    await dailyCheck(f.deps);
+    f.advance(10 * DAY);
+    f.jira.deleted.add(f.jira.byKey('KAN-2').id);
+    expect(await dailyCheck(f.deps)).toEqual({ checked: 1, commented: [], failed: ['U-102'] });
+    f.jira.deleted.clear();
+    expect((await dailyCheck(f.deps)).commented).toEqual(['U-102']);
+  });
+});
+
+describe('the history of an update', () => {
+  it('tells what happened, newest first, in words', async () => {
+    const f = await loaded();
+    await saveRevision(f.deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 1.15 } });
+    await confirmTasks(f.deps, PLAN, { updateId: 'U-102', revision: 3, caseIds: ['stat-ro-60', 'mov-mm-30'] });
+    await f.assess();
+    await postAssessment(f.deps, 'U-102', 'U-102-A1');
+    const lines = toHistory(await f.store.listHistory('U-102', 0, 50), SAMPLE_CATALOG);
+    expect(lines.map((l) => l.text)).toEqual([
+      'Posted assessment U-102-A1 to Jira.',
+      'Saved assessment U-102-A1 for revision 3.',
+      'Confirmed re-test tasks: 2 created.',
+      'Saved revision 3: Brake threshold 1.15 s.',
+      'Loaded with the sample.',
+    ]);
+    expect(lines[0]).toMatchObject({ actor: 'reviewer-1', at: '2026-12-01 09:00 UTC' });
+  });
+});
+
+describe('posting an assessment to Jira', () => {
+  it('copies the record, its open points and its digest into a comment', async () => {
+    const f = await loaded();
+    await f.assess();
+    expect(await postAssessment(f.deps, 'U-102', 'U-102-A1')).toEqual({ ok: true, issueKey: 'KAN-2' });
+    const [comment] = f.jira.byKey('KAN-2').comments;
+    expect(comment).toContain('Evidence: 5 of 10 cases keep their evidence.');
+    expect(comment).toContain('Open points: 5 cases still need 9 new runs.');
+    expect(comment).toMatch(/SHA-256 [0-9a-f]{64}/);
+  });
+
+  it('refuses a record that was changed after it was saved', async () => {
+    const f = await loaded();
+    await f.assess();
+    f.store.records.get('U-102-A1')!.answers.rationale = 'Something else entirely.';
+    expect(await postAssessment(f.deps, 'U-102', 'U-102-A1')).toMatchObject({ ok: false, error: expect.stringContaining('was changed after it was saved') });
+    expect(f.jira.byKey('KAN-2').comments).toHaveLength(0);
+  });
+});

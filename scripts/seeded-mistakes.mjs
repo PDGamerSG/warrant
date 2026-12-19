@@ -25,7 +25,7 @@ const MISTAKES = [
   ['an assumption counts before it is approved', 'if (a.approvedAt > asOf) return false;', ''],
   ["the run's own value is not checked against the range", '    inRange(e.params[a.parameter], a) &&\n', ''],
   ['a component change passes under an assumption', '    e.diff.components.length === 0 &&\n    e.diff.parameters.length === 1 &&', '    e.diff.parameters.length === 1 &&'],
-  ['an undeclared parameter counts as harmless', 'list == null || list.includes(AEB)', 'list != null && list.includes(AEB)'],
+  ['an undeclared parameter counts as harmless', 'list == null || list.includes(AEB) ||', 'list != null && list.includes(AEB) ||'],
   ['a build from another branch counts', 'if (b.lineage !== approval.baselineLineage || ', 'if ('],
   ['evidence the viewer cannot open is ignored', 'if (entries.some((e) => access.viewerCannotRead.has(e.sourceRef))) {', 'if (false) {'],
   ['a run on a wet surface counts', "    s.surface === 'dry' &&\n", ''],
@@ -34,6 +34,7 @@ const MISTAKES = [
   ['bicycle limits are read from the car table', "(group === 'bicycle' ? BICYCLE : CAR_OR_PEDESTRIAN)", '(CAR_OR_PEDESTRIAN)', REGULATION],
   ['van limits are read from the passenger-car table', ')[category].find(', ").M1.find(", REGULATION],
   ["a crossing target's speed lowers the closing speed", "group === 'car' ? closingSpeed(", "group !== 'none' ? closingSpeed(", REGULATION],
+  ['a value declared for one group is ignored there', ' || list.includes(`${AEB}.${group}`)', ''],
   ['one bicycle limit is mistyped', '[60, 40, 40]', '[60, 35, 40]', REGULATION],
 ];
 

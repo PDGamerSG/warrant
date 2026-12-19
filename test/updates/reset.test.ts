@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { importRun } from '../../src/evidence/import';
+import { importRuns } from '../../src/evidence/import';
 import { exampleFailedRow } from '../../src/evidence/run-row';
-import { SAMPLE_APPROVAL } from '../../src/sample/aeb-sample';
+import { SAMPLE_APPROVAL, SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
 import { confirmTasks } from '../../src/tasks/confirm';
 import { openUpdate } from '../../src/updates/access';
@@ -15,8 +15,9 @@ async function used() {
   await loadSample(f.deps, PLAN);
   await confirmTasks(f.deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: ['stat-ro-60'] });
   const review = (await loadReview(f.store, 'U-102'))!;
-  await importRun(
+  await importRuns(
     f.deps,
+    SAMPLE_CATALOG,
     exampleFailedRow({
       buildId: review.revision.buildId,
       date: '2026-12-01',
@@ -33,7 +34,7 @@ describe('starting over', () => {
     const f = await used();
     expect(await startOver(f.deps)).toEqual({ ok: true, keptIssues: ['KAN-1', 'KAN-2'] });
     expect(await f.store.listUpdates()).toEqual([]);
-    expect(await f.store.listRuns()).toEqual([]);
+    expect(await f.store.listRuns('sample-approval')).toEqual([]);
     expect(f.jira.issues).toHaveLength(3);
     const again = await loadSample(f.deps, PLAN);
     expect(again.map((o) => o.state)).toEqual(['loaded', 'loaded']);
@@ -81,7 +82,7 @@ describe('a re-test task deleted in Jira', () => {
 
 describe('evidence for another update', () => {
   it('names the update a build belongs to, so its permissions apply', async () => {
-    const { updateOfBuild } = await import('../../src/updates/access');
+    const { updateOfBuild } = await import('../../src/evidence/import');
     expect(updateOfBuild('U-102-b1003')).toBe('U-102');
     expect(updateOfBuild('sample-b0')).toBeNull();
   });

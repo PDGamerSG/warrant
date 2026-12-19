@@ -94,6 +94,23 @@ function TaskSummaryView({ s }: { s: Extract<IssueSummary, { kind: 'task' }> }) 
   );
 }
 
+function ApprovalSummaryView({ s }: { s: Extract<IssueSummary, { kind: 'approval' }> }) {
+  return (
+    <Stack space="space.100">
+      <Text>
+        <Strong>
+          {s.approvalId} · {s.name}
+        </Strong>
+      </Text>
+      <Text>
+        {s.cases} cases, {s.runs} runs.{' '}
+        {s.updates.length === 0 ? 'No update is assessed against it yet.' : `Updates assessed against it: ${s.updates.join(', ')}.`}
+      </Text>
+      <Text>Who can open this work item can see the approval in Warrant. Who can edit it can change its assumptions.</Text>
+    </Stack>
+  );
+}
+
 function App() {
   const [summary, setSummary] = useState<IssueSummary | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +125,7 @@ function App() {
   if (error) return <Text>{error}</Text>;
   if (summary === undefined) return <Spinner size="small" label="Reading the evidence" />;
   if (summary === null) return <Text>Warrant has no record of this issue.</Text>;
+  if (summary.kind === 'approval') return <ApprovalSummaryView s={summary} />;
   return summary.kind === 'update' ? <UpdateSummaryView s={summary} /> : <TaskSummaryView s={summary} />;
 }
 
