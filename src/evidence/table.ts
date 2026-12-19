@@ -1,4 +1,5 @@
-// Tables pasted from a spreadsheet (tabs) or a CSV file (commas, quoted fields).
+// Tables pasted from a spreadsheet (tabs) or a CSV file (commas, or semicolons where the
+// comma is the decimal sign, with quoted fields).
 
 export interface TableRow<C extends string> {
   /** Line in the pasted text, counted from 1 without blank lines. */
@@ -8,9 +9,16 @@ export interface TableRow<C extends string> {
 
 export type Table<C extends string> = { ok: true; rows: Array<TableRow<C>> } | { ok: false; errors: string[] };
 
-/** Splits one CSV or TSV line. CSV fields may be quoted; "" inside quotes is a quote. */
-export function splitLine(line: string): string[] {
-  if (line.includes('\t')) return line.split('\t');
+type Separator = '\t' | ';' | ',';
+
+const separatorOf = (firstLine: string): Separator =>
+  firstLine.includes('\t') ? '\t' : firstLine.includes(';') && !firstLine.includes(',') ? ';' : ',';
+
+/** Where the comma does not separate cells, "39,4" is a number with a decimal comma. */
+const decimalPoint = (cell: string) => (/^-?\d+,\d+$/.test(cell) ? cell.replace(',', '.') : cell);
+
+/** Splits one line. Fields may be quoted; "" inside quotes is a quote. */
+function splitLine(line: string, separator: Separator): string[] {
   const out: string[] = [];
   let field = '';
   let quoted = false;
@@ -22,14 +30,16 @@ export function splitLine(line: string): string[] {
         i++;
       } else if (ch === '"') quoted = false;
       else field += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') {
+    } else if (ch === '"' && field.trim() === '') {
+      quoted = true;
+      field = '';
+    } else if (ch === separator) {
       out.push(field);
       field = '';
     } else field += ch;
   }
   out.push(field);
-  return out;
+  return out.map((f) => (separator === ',' ? f.trim() : decimalPoint(f.trim())));
 }
 
 export const csvField = (v: string): string => (/[",]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
@@ -49,10 +59,11 @@ export function parseTable<C extends string>(
     .split(/\r?\n/)
     // Keep tabs at the end of a line: they are empty last cells.
     .map((l) => l.replace(/^ +| +$/g, ''))
-    .filter((l) => l.replace(/[\t, ]/g, '').length > 0);
+    .filter((l) => l.replace(/[\t;, ]/g, '').length > 0);
   if (lines.length === 0) return { ok: false, errors: [options.empty] };
 
-  const first = splitLine(lines[0]!).map((v) => v.trim().toLowerCase());
+  const separator = separatorOf(lines[0]!);
+  const first = splitLine(lines[0]!, separator).map((v) => v.toLowerCase());
   const hasHeader = first[0] === columns[0];
   const header = hasHeader ? first : [...columns];
   if (hasHeader) {
@@ -70,7 +81,7 @@ export function parseTable<C extends string>(
 
   const errors: string[] = [];
   const rows = data.map((text_, i): TableRow<C> => {
-    const cells = splitLine(text_).map((v) => v.trim());
+    const cells = splitLine(text_, separator);
     if (cells.length !== header.length) {
       const where = data.length > 1 ? `Row ${i + 1}: expected` : 'Expected';
       errors.push(

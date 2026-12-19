@@ -16,6 +16,7 @@ export interface FakeIssue extends IssueRef {
   fields: Record<string, unknown>;
   properties: Record<string, unknown>;
   comments: string[];
+  files: Array<{ id: string; name: string; text: string; created: string }>;
   indexed: boolean;
 }
 
@@ -80,6 +81,7 @@ export class FakeJira implements JiraPort {
       fields: body.fields,
       properties: Object.fromEntries(body.properties.map((p) => [p.key, p.value])),
       comments: [],
+      files: [],
       indexed: !this.lagIndex,
     };
     this.issues.push(issue);
@@ -100,6 +102,26 @@ export class FakeJira implements JiraPort {
     const issue = this.issues.find((i) => i.id === issueId && !this.deleted.has(i.id));
     if (!issue) throw new JiraError('Issue does not exist', 404, false);
     issue.comments.push([text].flat().join('\n'));
+  }
+
+  async listAttachments(issueIds: string[]) {
+    return this.issues
+      .filter((i) => issueIds.includes(i.id) && !this.hidden.has(i.id) && !this.deleted.has(i.id))
+      .flatMap((i) => i.files.map((f) => ({ id: f.id, issueId: i.id, issueKey: i.key, filename: f.name, bytes: f.text.length, created: f.created })));
+  }
+
+  async readAttachment(id: string): Promise<string> {
+    const file = this.issues.flatMap((i) => i.files).find((f) => f.id === id);
+    if (!file) throw new JiraError('Attachment does not exist', 404, false);
+    return file.text;
+  }
+
+  private fileNo = 0;
+  async attach(issueId: string, file: { name: string; text: string }): Promise<void> {
+    const issue = this.issues.find((i) => i.id === issueId && !this.deleted.has(i.id));
+    if (!issue) throw new JiraError('Issue does not exist', 404, false);
+    this.fileNo += 1;
+    issue.files.push({ id: `f${this.fileNo}`, ...file, created: `2026-12-01T10:00:${String(this.fileNo).padStart(2, '0')}.000Z` });
   }
 
   async readIssues(ids: string[]): Promise<Map<string, IssueView>> {

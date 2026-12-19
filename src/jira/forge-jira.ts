@@ -9,6 +9,7 @@ import {
   JiraError,
   OPERATION_PROPERTY,
   isAmbiguousStatus,
+  type AttachmentInfo,
   type CreateField,
   type CreateIssueBody,
   type IssueRef,
@@ -103,6 +104,53 @@ export class ForgeJira implements JiraPort {
 
   async addComment(issueId: string, text: string | string[], as: 'user' | 'app' = 'user'): Promise<void> {
     await call('POST', route`/rest/api/3/issue/${issueId}/comment`, { body: adf([text].flat()) }, as);
+  }
+
+  async listAttachments(issueIds: string[]): Promise<AttachmentInfo[]> {
+    if (issueIds.length === 0) return [];
+    const page = await call<{
+      issues?: Array<{ id: string; key: string; fields?: { attachment?: Array<{ id: string; filename: string; size: number; created: string }> } }>;
+    }>('POST', route`/rest/api/3/issue/bulkfetch`, { issueIdsOrKeys: issueIds.slice(0, 100), fields: ['attachment'] });
+    return (page.issues ?? []).flatMap((issue) =>
+      (issue.fields?.attachment ?? []).map((a) => ({
+        id: String(a.id),
+        issueId: issue.id,
+        issueKey: issue.key,
+        filename: a.filename,
+        bytes: a.size,
+        created: a.created,
+      })),
+    );
+  }
+
+  async readAttachment(attachmentId: string): Promise<string> {
+    if (!SAFE_ID.test(attachmentId)) throw new Error('Invalid attachment ID.');
+    // Without the redirect Jira answers with the file itself, so nothing is fetched from another address.
+    const response = await api.asUser().requestJira(route`/rest/api/3/attachment/content/${attachmentId}?redirect=false`);
+    if (!response.ok) throw new JiraError(describeError(response.status, await response.text()), response.status, false);
+    return response.text();
+  }
+
+  async attach(issueId: string, file: { name: string; text: string }): Promise<void> {
+    // One text file as multipart/form-data, written out by hand: the name is checked and
+    // the boundary is random, so neither can end the part early.
+    if (!/^[A-Za-z0-9._-]{1,80}$/.test(file.name)) throw new Error('Invalid file name.');
+    const boundary = `warrant-${crypto.randomUUID()}`;
+    const body = [
+      `--${boundary}`,
+      `Content-Disposition: form-data; name="file"; filename="${file.name}"`,
+      `Content-Type: ${file.name.endsWith('.json') ? 'application/json' : 'text/csv'}; charset=utf-8`,
+      '',
+      file.text,
+      `--${boundary}--`,
+      '',
+    ].join('\r\n');
+    const response = await api.asUser().requestJira(route`/rest/api/3/issue/${issueId}/attachments`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'X-Atlassian-Token': 'no-check', 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+      body,
+    });
+    if (!response.ok) throw new JiraError(describeError(response.status, await response.text()), response.status, isAmbiguousStatus(response.status));
   }
 
   async readIssues(ids: string[]): Promise<Map<string, IssueView>> {

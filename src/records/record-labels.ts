@@ -22,7 +22,7 @@ export interface RecordView {
   digestVerified: boolean;
   /** What the saved answers leave open, or where they contradict each other. */
   attention: string[];
-  scope: { approval: string; rxswin: string; rxswinAfter: string; changes: string[]; otherSystems: string; changesFunctions: boolean; changesApprovalParameter: boolean; changesInformationPackage: boolean };
+  scope: { approval: string; rxswin: string; rxswinAfter: string; integrityReference: string | null; changes: string[]; otherSystems: string; changesFunctions: boolean; changesApprovalParameter: boolean; changesInformationPackage: boolean };
   notification: { affectsType: boolean; approvalSought: boolean; rationale: string };
   authority: { label: string; reference: string };
   reviewer: string;

@@ -6,6 +6,7 @@ import { GROUP_LABEL } from '../engine/regulation';
 import { sealed } from './assessment';
 import { digestOf } from './digest';
 import { AUTHORITY_LABEL, type RecordView } from './record-labels';
+import { rxswinMustChange } from './register';
 import type { AssessmentRecord, InputVector } from './types';
 import type { UpdateResult } from '../engine/types';
 import { changeText } from '../updates/describe';
@@ -50,6 +51,7 @@ function attention({ snapshot, answers }: AssessmentRecord): string[] {
     ],
     [answers.changesApprovalParameter === 'yes' && answers.approvalSought === 'no', 'An approval parameter changes, but approval was not sought.'],
     [answers.authorityStatus === 'extension-granted' && answers.approvalSought === 'no', 'An extension is recorded, but approval was not sought.'],
+    [rxswinMustChange(snapshot.approval.rxswin, answers.rxswinAfter, answers.authorityStatus), 'An extension was granted, so the RXSWIN has to change (R156 7.2.1.2.1).'],
     [answered && open.length > 0, 'The authority has answered while cases are still open.'],
   ];
   return notes.filter(([applies]) => applies).map(([, text]) => text);
@@ -73,6 +75,7 @@ export function toRecordViews(records: AssessmentRecord[], { vector: now, catalo
           approval: `${approval.regulation}, ${approval.series} series, Supplement ${approval.supplement} (${approval.sourceRef})`,
           rxswin: approval.rxswin,
           rxswinAfter: r.answers.rxswinAfter,
+          integrityReference: r.answers.integrityReference ?? null,
           changesFunctions: r.answers.changesFunctions === 'yes',
           changesApprovalParameter: r.answers.changesApprovalParameter === 'yes',
           changesInformationPackage: r.answers.changesInformationPackage === 'yes',

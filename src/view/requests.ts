@@ -109,6 +109,7 @@ export function parseAssessmentRequest(payload: unknown): AssessmentRequestResul
   if (!yesNo(a.changesFunctions)) return { ok: false, error: 'Say whether the update adds or alters a function.' };
   if (!yesNo(a.changesApprovalParameter)) return { ok: false, error: 'Say whether an approval parameter changes.' };
   if (!yesNo(a.changesInformationPackage)) return { ok: false, error: 'Say whether the information package has to change.' };
+  const integrityReference = text(a.integrityReference, 300);
   const rxswinAfter = text(a.rxswinAfter, 128);
   if (!rxswinAfter) return { ok: false, error: 'Give the RXSWIN of the updated software. Repeat the current one if it stays.' };
   if (a.affectsType !== 'yes' && a.affectsType !== 'no') {
@@ -135,6 +136,7 @@ export function parseAssessmentRequest(payload: unknown): AssessmentRequestResul
       changesApprovalParameter: a.changesApprovalParameter,
       changesInformationPackage: a.changesInformationPackage,
       rxswinAfter,
+      ...(integrityReference && { integrityReference }),
       affectsType: a.affectsType,
       approvalSought: a.approvalSought,
       rationale,

@@ -66,6 +66,8 @@ function sentence(e: HistoryEntry, catalog: Catalog): string {
       return `Saved assessment ${e.subject} for revision ${d.revision}.`;
     case 'assessment-posted':
       return `Posted assessment ${e.subject} to Jira.`;
+    case 'assessment-attached':
+      return `Attached assessment ${e.subject} to the Jira work item as a file.`;
     default:
       return `${e.action.replace(/-/g, ' ')}.`;
   }

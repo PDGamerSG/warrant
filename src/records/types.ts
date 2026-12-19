@@ -39,6 +39,8 @@ export interface AssessmentAnswers {
   changesInformationPackage: YesNo;
   /** The RXSWIN the updated software carries (R156 7.1.1.3). */
   rxswinAfter: string;
+  /** Checksum of the updated software, or where its integrity data is kept (R156 7.1.2.3). */
+  integrityReference?: string;
   /** Notification: whether the change affects the approved type's performance or documentation. */
   affectsType: YesNo;
   approvalSought: YesNo;

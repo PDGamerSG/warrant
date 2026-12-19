@@ -4,6 +4,7 @@
 import type { JiraPort } from '../jira/port';
 import type { Store } from '../store/types';
 import { loadReview } from '../updates/review';
+import { auditFile } from './audit-file';
 import { toRecordViews } from './record-view';
 import type { RecordView } from './record-labels';
 
@@ -21,16 +22,48 @@ export function assessmentLines(updateId: string, r: RecordView): string[] {
   ];
 }
 
+interface PostDeps {
+  store: Store;
+  jira: JiraPort;
+  nowMs: () => number;
+  actor: string;
+}
+
+/** A saved assessment that is still what it was, with the update it belongs to. */
+async function intact(deps: PostDeps, updateId: string, recordId: string) {
+  const review = await loadReview(deps.store, updateId);
+  const records = review ? await deps.store.listRecords(updateId) : [];
+  const record = records.find((r) => r.id === recordId);
+  const view = review && toRecordViews(records, review).find((r) => r.id === recordId);
+  if (!review || !record || !view) return { error: `${recordId} is not an assessment of ${updateId}.` };
+  if (!view.digestVerified) return { error: `${recordId} was changed after it was saved, so Warrant does not pass it on.` };
+  return { review, record, view };
+}
+
 export async function postAssessment(
-  deps: { store: Store; jira: JiraPort; nowMs: () => number; actor: string },
+  deps: PostDeps,
   updateId: string,
   recordId: string,
 ): Promise<{ ok: true; issueKey: string } | { ok: false; error: string }> {
-  const review = await loadReview(deps.store, updateId);
-  const record = review && toRecordViews(await deps.store.listRecords(updateId), review).find((r) => r.id === recordId);
-  if (!review || !record) return { ok: false, error: `${recordId} is not an assessment of ${updateId}.` };
-  if (!record.digestVerified) return { ok: false, error: `${recordId} was changed after it was saved, so Warrant does not post it.` };
-  await deps.jira.addComment(review.update.issueId, assessmentLines(updateId, record));
+  const found = await intact(deps, updateId, recordId);
+  if ('error' in found) return { ok: false, error: found.error! };
+  const { update } = found.review;
+  await deps.jira.addComment(update.issueId, assessmentLines(updateId, found.view));
   await deps.store.audit({ actor: deps.actor, action: 'assessment-posted', subject: recordId, updateId }, deps.nowMs());
-  return { ok: true, issueKey: review.update.issueKey };
+  return { ok: true, issueKey: update.issueKey };
+}
+
+/** Attaches the assessment as a file that can be verified without Warrant. */
+export async function attachAssessment(
+  deps: PostDeps,
+  updateId: string,
+  recordId: string,
+): Promise<{ ok: true; issueKey: string; name: string } | { ok: false; error: string }> {
+  const found = await intact(deps, updateId, recordId);
+  if ('error' in found) return { ok: false, error: found.error! };
+  const { update } = found.review;
+  const file = auditFile(found.record);
+  await deps.jira.attach(update.issueId, file);
+  await deps.store.audit({ actor: deps.actor, action: 'assessment-attached', subject: recordId, updateId }, deps.nowMs());
+  return { ok: true, issueKey: update.issueKey, name: file.name };
 }

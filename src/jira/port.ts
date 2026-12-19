@@ -53,6 +53,16 @@ export function isAmbiguousStatus(status: number | null): boolean {
   return status === null || status === 408 || status >= 500;
 }
 
+export interface AttachmentInfo {
+  id: string;
+  issueId: string;
+  issueKey: string;
+  filename: string;
+  bytes: number;
+  /** ISO time. */
+  created: string;
+}
+
 export interface JiraPort {
   /** Spaces where the signed-in user can create work items. */
   listSpaces(): Promise<ProjectInfo[]>;
@@ -64,6 +74,11 @@ export interface JiraPort {
   findByOperation(operationId: string): Promise<IssueRef[]>;
   /** Adds a comment, one paragraph per line. As the app only where no user is there to act. */
   addComment(issueId: string, text: string | string[], as?: 'user' | 'app'): Promise<void>;
+  /** Files on these issues, for the issues the signed-in user can open. */
+  listAttachments(issueIds: string[]): Promise<AttachmentInfo[]>;
+  readAttachment(attachmentId: string): Promise<string>;
+  /** Adds a text file to an issue. */
+  attach(issueId: string, file: { name: string; text: string }): Promise<void>;
   /** The issues among these ids that the signed-in user can open. Others are left out. */
   readIssues(ids: string[]): Promise<Map<string, IssueView>>;
   /** Which of these issues still exist, whoever may see them. Reveals nothing else about them. */
