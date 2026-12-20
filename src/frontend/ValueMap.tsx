@@ -23,7 +23,7 @@ export function ValueMap({ map }: { map: MapView }) {
           <Inline space="space.100" alignBlock="center">
             <Text>{rangeText(s, map.unit)}</Text>
             {s.marks.map((m) => (
-              <Lozenge key={m} appearance={m === 'Proposed' ? 'information' : 'neutral'}>
+              <Lozenge key={m} appearance={m === 'Saved' ? 'information' : 'neutral'}>
                 {m}
               </Lozenge>
             ))}

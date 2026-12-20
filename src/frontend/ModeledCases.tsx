@@ -40,12 +40,12 @@ export function ModeledCases({ caseIds }: { caseIds: string[] }) {
       <Stack space="space.050">
         <Heading size="small">Words used here</Heading>
         <Text>
-          <Strong>Case:</Strong> one test the regulation asks for: a target, a speed and how heavily the car is loaded.
-          Each test needs two passing runs.
+          <Strong>Test and run:</Strong> a test is one thing the regulation asks for: a target, a speed and a load. A run is one
+          drive. Each test needs two passing runs.
         </Text>
         <Text>
-          <Strong>Fully loaded and driver only:</Strong> the car fully loaded, and the car ready to drive with almost
-          nothing in it.
+          <Strong>Fully loaded and driver only:</Strong> the car at its maximum mass, and the car in what the regulation calls
+          running order: ready to drive with almost nothing in it.
         </Text>
         <Text>
           <Strong>Still counts:</Strong> two earlier passing runs were driven with exactly the new braking values.
@@ -55,7 +55,7 @@ export function ModeledCases({ caseIds }: { caseIds: string[] }) {
           within a stated range (EQ-1, EQ-2). Assumptions never combine, and one ends when a run on the new value fails.
         </Text>
         <Text>
-          <Strong>On hold:</Strong> a run that counts for the test failed, and nobody has documented why.
+          <Strong>On hold:</Strong> a run that counts for the test failed and nobody has documented why, or two runs failed.
         </Text>
         <Text>
           <Strong>RXSWIN:</Strong> the software number UN R156 uses to tie a car's software to its approval.

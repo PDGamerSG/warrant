@@ -60,14 +60,14 @@ export function SampleLoader({
     return (
       <Inline space="space.100" alignBlock="center">
         <Spinner size="small" label="Checking this space" />
-        <Text>Checking where Warrant can create issues…</Text>
+        <Text>Checking where Warrant can create work items…</Text>
       </Inline>
     );
   }
 
   if (!preflight.ready) {
     return (
-      <SectionMessage appearance="warning" title={`Warrant cannot create issues in ${preflight.projectKey}`}>
+      <SectionMessage appearance="warning" title={`Warrant cannot create work items in ${preflight.projectKey}`}>
         <Text>{preflight.reason}</Text>
       </SectionMessage>
     );
@@ -78,13 +78,12 @@ export function SampleLoader({
     <SectionMessage appearance="information" title="Load the sample">
       <Stack space="space.100">
         <Text>
-          Warrant will create two update issues, U-101 and U-102, in {plan.projectKey} ({plan.projectName}) as{' '}
-          {plan.issueTypeName}. Required fields found: {plan.requiredFields.join(', ')}. The approval, the ten tests
-          and the test runs come from a bundled sample.
+          Two software updates of a fictional car, with the 20 test runs it was approved on. Warrant creates a Jira work item for
+          each in {plan.projectName} ({plan.projectKey}); everything else stays inside Warrant.
         </Text>
         {pending.length > 0 && (
           <Text>
-            Jira has not confirmed {pending.join(' and ')} yet. Retry in a minute; Warrant never creates an issue twice.
+            Jira has not confirmed {pending.join(' and ')} yet. Retry in a minute; Warrant never creates a work item twice.
           </Text>
         )}
         {error && <Text>{error}</Text>}

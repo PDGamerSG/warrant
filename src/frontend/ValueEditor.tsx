@@ -1,12 +1,15 @@
 import React from 'react';
-import { Box, Button, Heading, Inline, Label, Range, Select, Stack, StackBarChart, Strong, Text, Textfield, xcss } from '@forge/react';
+import { Box, Button, Heading, Inline, Label, Range, Select, Stack, Strong, Text, Textfield, xcss } from '@forge/react';
 import type { MapRange, MapView } from '../view/map-view';
+import { plainChange } from '../view/value-grid';
 import { AskRovo } from './AskRovo';
+import { ValueGrid } from './ValueGrid';
 
-const half = xcss({ width: '49%', minWidth: '440px' });
+const left = xcss({ width: '34%', minWidth: '360px' });
+const right = xcss({ width: '63%', minWidth: '660px' });
 
 const keeps = (state: string) => state.startsWith('carried-forward');
-const cases = (n: number) => `${n} ${n === 1 ? 'case' : 'cases'}`;
+const tests = (n: number) => `${n} ${n === 1 ? 'test' : 'tests'}`;
 
 /** Tries a value: the verdict, the cases and the chart follow without a server call. */
 export function ValueEditor({
@@ -16,6 +19,7 @@ export function ValueEditor({
   text,
   at,
   saved,
+  labels,
   nextRevision,
   canSave,
   busy,
@@ -33,6 +37,8 @@ export function ValueEditor({
   at: MapRange | undefined;
   /** The range of the saved value. */
   saved: MapRange | undefined;
+  /** Test names by id. */
+  labels: Map<string, string>;
   nextRevision: number;
   canSave: boolean;
   busy: boolean;
@@ -47,11 +53,12 @@ export function ValueEditor({
       ? Object.keys(saved.cases).filter((id) => keeps(saved.cases[id]!.state) === from && keeps(at.cases[id]!.state) !== from).length
       : 0;
   const [lost, gained] = [crossed(true), crossed(false)];
+  const plain = isDraft ? plainChange(map, Number(text)) : null;
   const options = maps.map((m) => ({ label: m.label, value: m.parameter }));
 
   return (
     <Inline space="space.200" alignBlock="start" shouldWrap rowSpace="space.200">
-      <Box xcss={half}>
+      <Box xcss={left}>
         <Stack space="space.100">
           <Heading size="small">Try another value</Heading>
           <Label labelFor="warrant-parameter">Value to change</Label>
@@ -107,31 +114,19 @@ export function ValueEditor({
           )}
           {isDraft && (
             <Text>
-              {lost > 0 ? `${cases(lost)} would lose ${lost === 1 ? 'its' : 'their'} evidence. ` : ''}
-              {gained > 0 ? `${cases(gained)} would gain evidence. ` : ''}
+              {plain ? `${plain} ` : ''}
+              {lost > 0 ? `${tests(lost)} would stop counting. ` : ''}
+              {gained > 0 ? `${tests(gained)} would count again. ` : ''}
               <Strong>Nothing is saved yet.</Strong>
             </Text>
           )}
         </Stack>
       </Box>
-      <Box xcss={half}>
+      <Box xcss={right}>
         <Stack space="space.050">
-          <Heading size="small">What each {map.label.toLowerCase()} keeps</Heading>
-          {map.fewestText && <Text>{map.fewestText}</Text>}
-          <StackBarChart
-            data={map.chart}
-            xAccessor="range"
-            yAccessor="tests"
-            colorAccessor="state"
-            height={230}
-            hideMenu
-            showBorder={false}
-            colorPalette={[
-              { key: 'Still counts', value: '#4BCE97' },
-              { key: 'Needs new runs', value: '#F5CD47' },
-              { key: 'On hold', value: '#F87168' },
-            ]}
-          />
+          <Heading size="small">Every test at every {map.label.toLowerCase()}</Heading>
+          <Text>Press a column to try its value. {map.fewestText}</Text>
+          <ValueGrid map={map} at={at} labels={labels} onPick={(v) => onChange(String(Math.round(v * 1000) / 1000))} />
         </Stack>
       </Box>
     </Inline>

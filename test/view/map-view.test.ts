@@ -27,12 +27,12 @@ describe('map view', () => {
   });
 
   it('labels the ranges and marks the proposal and the value before the update', () => {
-    expect(view.segments.map((s) => s.label)).toEqual(['0.3 to <1', '1 to <1.1', '1.1', '>1.1 to <1.2', '1.2', '>1.2 to 3']);
-    expect(view.segments.map((s) => s.marks)).toEqual([[], [], ['Proposed'], [], ['Before the update'], []]);
+    expect(view.segments.map((s) => s.label)).toEqual(['<1', '1–1.1', '1.1', '1.1–1.2', '1.2', '>1.2']);
+    expect(view.segments.map((s) => s.marks)).toEqual([[], [], ['Saved'], [], ['Approved'], []]);
   });
 
   it('says which changed values need the fewest new runs', () => {
-    expect(view.fewestText).toBe('Of the changed values, exactly 1.1 s needs the fewest new runs: 9.');
+    expect(view.fewestText).toBe('Fewest new runs: 9 (exactly 1.1 s). 1.2 s is the approved value.');
   });
 
   it('says that it leaves out values with a test on hold', () => {
@@ -40,13 +40,14 @@ describe('map view', () => {
     const runs = [...input.evidence.runs, { ...failed, parameterSnapshot: input.revision.toBuild.parameters, componentSnapshot: input.revision.toBuild.components }];
     const held = toMapView({ ...input, evidence: { ...input.evidence, runs } }, PARAMETER);
     expect(segmentFor(held, 1.1)!.onHold).toBe(1);
-    expect(held.fewestText).toMatch(/^Of the changed values with no test on hold, /);
+    expect(held.fewestText).toMatch(/^Fewest new runs with no test on hold: /);
   });
 
-  it('gives the chart one bar per range, split by state', () => {
-    expect(view.chart.filter((d) => d.range === '1.1')).toEqual([
-      { range: '1.1', cases: 5, state: 'Still counts' },
-      { range: '1.1', cases: 5, state: 'Needs new runs' },
-    ]);
+  it('gives every test the runs it needs at every value, adding up to the total', () => {
+    for (const s of view.segments) {
+      expect(Object.values(s.cases).reduce((n, c) => n + c.runs, 0)).toBe(s.runsNeeded);
+      expect(segmentFor(view, s.sample)).toBe(s);
+    }
+    expect(segmentFor(view, 1.1)!.cases).toMatchObject({ 'stat-mm-60': { runs: 0 }, 'stat-ro-60': { runs: 1 }, 'mov-mm-30': { runs: 2 } });
   });
 });

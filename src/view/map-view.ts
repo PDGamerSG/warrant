@@ -13,10 +13,14 @@ export interface MapCase {
   stateLabel: string;
   why: string;
   nextAction: string | null;
+  /** New runs the test needs at this value. */
+  runs: number;
 }
 
 export interface MapRange extends ValueRange {
   label: string;
+  /** One value inside the range. */
+  sample: number;
   marks: string[];
   supported: number;
   needsEvidence: number;
@@ -37,7 +41,6 @@ export interface MapView {
   proposed: number;
   segments: MapRange[];
   fewestText: string | null;
-  chart: Array<{ range: string; cases: number; state: string }>;
 }
 
 const contains = (r: ValueRange, v: number) =>
@@ -47,32 +50,37 @@ export function segmentFor(view: MapView, value: number): MapRange | undefined {
   return view.segments.find((s) => contains(s, value));
 }
 
-/** Short axis label, such as "1 to <1.1". */
-function shortLabel(r: ValueRange): string {
+/** Short column label, such as "1–1.1". The table of all values says which ends belong to a range. */
+function shortLabel(r: ValueRange, lo: number, hi: number): string {
   if (r.from === r.to) return String(r.from);
-  return `${r.includesFrom ? '' : '>'}${r.from} to ${r.includesTo ? '' : '<'}${r.to}`;
+  if (r.from === lo && r.to !== hi) return `${r.includesTo ? '≤' : '<'}${r.to}`;
+  if (r.to === hi && r.from !== lo) return `${r.includesFrom ? '≥' : '>'}${r.from}`;
+  return `${r.from}–${r.to}`;
 }
 
 export function toMapView(input: EvaluateInput, parameter: EditableParameter): MapView {
   const map = evidenceMap(input, parameter.key, parameter);
   const segments = map.segments.map((s): MapRange => {
-    const rows = toUpdateView(evaluateAt(input, parameter.key, s.sample), input).rows;
+    const result = evaluateAt(input, parameter.key, s.sample);
+    const rows = toUpdateView(result, input).rows;
+    const runs = new Map(result.cases.map((c) => [c.caseId, c.runsNeeded]));
     return {
       from: s.from,
       to: s.to,
       includesFrom: s.includesFrom,
       includesTo: s.includesTo,
-      label: shortLabel(s),
+      label: shortLabel(s, parameter.lo, parameter.hi),
+      sample: s.sample,
       marks: [
-        ...(contains(s, map.proposed) ? ['Proposed'] : []),
-        ...(map.current !== null && contains(s, map.current) ? ['Before the update'] : []),
+        ...(contains(s, map.proposed) ? ['Saved'] : []),
+        ...(map.current !== null && contains(s, map.current) ? ['Approved'] : []),
       ],
       supported: s.supported,
       needsEvidence: s.needsEvidence,
       onHold: s.onHold,
       runsNeeded: s.runsNeeded,
       cases: Object.fromEntries(
-        rows.map(({ caseId, state, stateLabel, why, nextAction }) => [caseId, { state, stateLabel, why, nextAction }]),
+        rows.map(({ caseId, state, stateLabel, why, nextAction }) => [caseId, { state, stateLabel, why, nextAction, runs: runs.get(caseId) ?? 0 }]),
       ),
     };
   });
@@ -91,14 +99,7 @@ export function toMapView(input: EvaluateInput, parameter: EditableParameter): M
     proposed: map.proposed,
     segments,
     fewestText: fewest
-      ? `Of the changed values${fewest.leavesOutHolds ? ' with no test on hold' : ''}, ${ranges} ${fewest.ranges.length > 1 ? 'need' : 'needs'} the fewest new runs: ${fewest.runsNeeded}.`
+      ? `Fewest new runs${fewest.leavesOutHolds ? ' with no test on hold' : ''}: ${fewest.runsNeeded} (${ranges}).${map.current === null ? '' : ` ${map.current} ${map.unit} is the approved value.`}`
       : null,
-    chart: segments.flatMap((s) =>
-      [
-        { range: s.label, cases: s.supported, state: 'Still counts' },
-        { range: s.label, cases: s.needsEvidence, state: 'Needs new runs' },
-        { range: s.label, cases: s.onHold, state: 'On hold' },
-      ].filter((d) => d.cases > 0),
-    ),
   };
 }

@@ -44,9 +44,6 @@ function UpdateSummaryView({ s }: { s: Extract<IssueSummary, { kind: 'update' }>
       <Text>
         <Strong>{s.headline}</Strong>
       </Text>
-      <Text>
-        Revision {s.revision} · {s.supported} of {s.total} tests still count · {s.newRunsNeeded} new runs needed
-      </Text>
       {s.open.length > 0 && (
         <List type="unordered">
           {s.open.map((c) => (
@@ -56,7 +53,9 @@ function UpdateSummaryView({ s }: { s: Extract<IssueSummary, { kind: 'update' }>
           ))}
         </List>
       )}
-      <Text>Assessment: {s.assessment}</Text>
+      <Text>
+        {s.updateId}, revision {s.revision}. Assessment: {s.assessment}
+      </Text>
       <OpenWarrant updateId={s.updateId} />
     </Stack>
   );
@@ -124,7 +123,7 @@ function App() {
 
   if (error) return <Text>{error}</Text>;
   if (summary === undefined) return <Spinner size="small" label="Reading the evidence" />;
-  if (summary === null) return <Text>Warrant has no record of this issue.</Text>;
+  if (summary === null) return <Text>Warrant has no record of this work item.</Text>;
   if (summary.kind === 'approval') return <ApprovalSummaryView s={summary} />;
   return summary.kind === 'update' ? <UpdateSummaryView s={summary} /> : <TaskSummaryView s={summary} />;
 }

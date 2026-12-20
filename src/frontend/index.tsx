@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import ForgeReconciler, { Box, Button, ButtonGroup, Heading, SectionMessage, Stack, Text, useProductContext, xcss } from '@forge/react';
+import ForgeReconciler, { Box, Button, ButtonGroup, Heading, Inline, SectionMessage, Spinner, Stack, Text, useProductContext, xcss } from '@forge/react';
 import { updateFromLocation } from '../view/location';
 import { api, failed, type UpdateSummary } from './api';
 import { Approvals } from './Approvals';
@@ -81,6 +81,12 @@ function App() {
               </Button>
             ))}
           </ButtonGroup>
+        )}
+        {view === 'update' && updates.length === 0 && !error && (
+          <Inline space="space.100" alignBlock="center">
+            <Spinner size="small" label="Reading the updates" />
+            <Text>Reading the updates…</Text>
+          </Inline>
         )}
         {view === 'update' && updates.length > 0 && context && (
           <UpdatePanel

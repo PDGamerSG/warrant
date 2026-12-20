@@ -20,7 +20,9 @@ import {
   xcss,
 } from '@forge/react';
 import { SAMPLE_APPROVAL_ID } from '../approvals/subjects';
+import type { CaseState } from '../engine/types';
 import { segmentFor } from '../view/map-view';
+import { plainChange } from '../view/value-grid';
 import { api, failed, message, type UpdateReview, type UpdateSummary } from './api';
 import { Assessment } from './Assessment';
 import { Assumptions } from './Assumptions';
@@ -36,6 +38,8 @@ import { StartOver } from './StartOver';
 import { Stats } from './Stat';
 import { ValueEditor } from './ValueEditor';
 import { ValueMap } from './ValueMap';
+
+const assumedIn = (rows: ReadonlyArray<{ state: CaseState }>) => rows.filter((r) => r.state === 'carried-forward-under-assumption').length;
 
 const panel = xcss({ paddingBlockStart: 'space.150', width: '100%' });
 const grow = xcss({ flexGrow: 1, minWidth: '320px' });
@@ -156,8 +160,10 @@ export function UpdatePanel({
   const held = review?.view.rows.filter((r) => r.state === 'on-hold').length ?? 0;
   const shown =
     isDraft && at
-      ? { kept: at.supported, runs: at.runsNeeded, held: at.onHold }
-      : { kept, runs: review?.newRunsNeeded ?? 0, held };
+      ? { kept: at.supported, runs: at.runsNeeded, held: at.onHold, assumed: assumedIn(Object.values(at.cases)) }
+      : { kept, runs: review?.newRunsNeeded ?? 0, held, assumed: assumedIn(review?.view.rows ?? []) };
+  const plain = maps.flatMap((m) => plainChange(m, m.proposed) ?? []);
+  const labels = new Map(review?.view.rows.map((r) => [r.caseId, r.caseLabel]));
   const changes = review ? [...review.view.changes, ...review.view.componentChanges] : [];
 
   return (
@@ -179,7 +185,7 @@ export function UpdatePanel({
 
       {notice && (
         <SectionMessage appearance="success" title={notice}>
-          <Text>The tests below are decided for the new revision.</Text>
+          <Text>The answer below is for the new revision.</Text>
         </SectionMessage>
       )}
       {error && (
@@ -209,8 +215,9 @@ export function UpdatePanel({
                   ? changes.map((c) => `${c.label} ${c.from} to ${c.to}`).join(' · ')
                   : 'No change from the approved software'}
                 {'. Approved on '}
-                {review.approval.runs} test runs{review.approval.sample ? '' : ` (${review.approval.id}, ${review.approval.name})`}.
+                {review.approval.runs} test runs{review.approval.sample ? '' : `, approval ${review.approval.id}`}.
               </Text>
+              {!trying && plain.length > 0 && <Text>{plain.join(' ')}</Text>}
               {review.stored ? (
                 <Text>
                   <Link href={`/browse/${review.issueKey ?? ''}`}>{review.issueKey ?? ''}</Link> · revision {review.revision} ·
@@ -230,7 +237,7 @@ export function UpdatePanel({
             </Stack>
             <Stats
               items={[
-                { value: `${shown.kept} of ${total}`, label: 'tests still count' },
+                { value: `${shown.kept} of ${total}`, label: shown.assumed > 0 ? `tests still count, ${shown.assumed} of them by assumption` : 'tests still count' },
                 { value: String(shown.runs), label: shown.runs < total * 2 ? `new runs, instead of ${total * 2}` : 'new runs: none carry over' },
                 { value: String(shown.held), label: 'tests on hold' },
               ]}
@@ -268,6 +275,7 @@ export function UpdatePanel({
               text={text}
               at={at}
               saved={segmentFor(map, map.proposed)}
+              labels={labels}
               nextRevision={(review.revision ?? 0) + 1}
               canSave={review.stored && review.canEdit}
               busy={loading}

@@ -92,11 +92,11 @@ export function RetestTasks({
           onChange={(values: string[]) => setSelected(values)}
         />
       )}
-      <Inline space="space.100" alignBlock="center">
+      {review.taskable.length > 0 && <Inline space="space.100" alignBlock="center">
         <Button appearance="primary" onClick={() => void confirm()} isDisabled={busy || selected.length === 0}>
           {busy ? 'Working…' : buttonText}
         </Button>
-      </Inline>
+      </Inline>}
       {error && (
         <SectionMessage appearance="error" title="Some tasks may not have been created">
           <Text>{error}</Text>

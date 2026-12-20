@@ -80,7 +80,14 @@ export function SetupCard({
     );
   }
 
-  if (schema.state === 'ready') return space === 'none' ? null : <SampleLoader updates={updates} spaceId={space} onLoaded={onLoaded} />;
+  if (schema.state === 'ready' && space === 'none') {
+    return updates.some((u) => u.stored) ? null : (
+      <SectionMessage appearance="information" title="First, load the sample">
+        <Text>Choose a Jira space above. Warrant then offers to create two work items there, with a finished sample to try everything on.</Text>
+      </SectionMessage>
+    );
+  }
+  if (schema.state === 'ready') return <SampleLoader updates={updates} spaceId={space} onLoaded={onLoaded} />;
 
   return (
     <SectionMessage appearance="information" title="Getting Warrant ready">
@@ -89,12 +96,11 @@ export function SetupCard({
           Step {schema.applied} of {schema.required}. This runs once after install and usually takes under a minute. The
           page continues by itself.
         </Text>
-        <Inline space="space.100">
-          <Button appearance="primary" onClick={() => void retry()} isDisabled={busy}>
-            {busy ? 'Restarting setup…' : 'Retry setup'}
-          </Button>
-          <Button onClick={() => void refresh()} isDisabled={busy}>
-            Check again
+        <Inline space="space.100" alignBlock="center">
+          <Spinner size="small" label="Getting ready" />
+          <Text>Taking longer than two minutes?</Text>
+          <Button appearance="subtle" onClick={() => void retry()} isDisabled={busy}>
+            {busy ? 'Starting it again…' : 'Start it again'}
           </Button>
         </Inline>
       </Stack>
