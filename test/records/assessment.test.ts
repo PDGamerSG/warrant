@@ -65,7 +65,7 @@ describe('canonical digest', () => {
 });
 
 describe('saving the manufacturer assessment', () => {
-  it('stores the case states, the cited sources and the four answers', async () => {
+  it('stores the test states, the cited sources and the four answers', async () => {
     const f = await loaded();
     const saved = await saveAssessment(f.deps, await currentRequest(f));
     expect(saved).toMatchObject({ ok: true, record: { id: 'U-102-A1', revision: 2, supersedesId: null, reviewer: 'reviewer-1' } });
@@ -130,7 +130,7 @@ describe('record history shown to the reviewer', () => {
     await saveAssessment(f.deps, await currentRequest(f));
     const review = (await loadReview(f.store, 'U-102'))!;
     const [view] = toRecordViews(await f.store.listRecords('U-102'), review);
-    expect(view).toMatchObject({ id: 'U-102-A1', status: 'current', digestVerified: true, summary: '5 of 10 cases keep their evidence' });
+    expect(view).toMatchObject({ id: 'U-102-A1', status: 'current', digestVerified: true, summary: '5 of 10 tests still count' });
   });
 
   it('says why a record is out of date', async () => {
@@ -164,7 +164,7 @@ describe('record history shown to the reviewer', () => {
   });
 
   it.each([
-    ['a case', (r: AssessmentRecord) => (r.snapshot.cases[0]!.state = 'needs-evidence')],
+    ['a test', (r: AssessmentRecord) => (r.snapshot.cases[0]!.state = 'needs-evidence')],
     ['an answer', (r: AssessmentRecord) => (r.answers.affectsType = 'no')],
     ['the authority status', (r: AssessmentRecord) => (r.answers.authorityStatus = 'extension-granted')],
     ['the reviewer', (r: AssessmentRecord) => (r.reviewer = 'someone-else')],
@@ -217,7 +217,7 @@ describe('what a saved assessment shows', () => {
       const review = (await loadReview(f.store, 'U-102'))!;
       return toRecordViews(await f.store.listRecords('U-102'), review)[0]!.attention;
     };
-    const runs = '5 cases still need 9 new runs.';
+    const runs = '5 tests still need 9 new runs.';
     expect(await attention({ approvalSought: 'yes', authorityStatus: 'notified-pending' })).toEqual([runs]);
     expect(await attention({})).toEqual([
       runs,

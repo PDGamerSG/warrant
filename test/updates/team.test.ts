@@ -91,14 +91,14 @@ describe('the plan for the test track', () => {
     const plan = toTestPlan(r.result, r.input);
     expect(plan.runs).toBe(9);
     expect(plan.blocks.map((b) => [b.title, b.runs, b.items.map((i) => i.caseId)])).toEqual([
-      ['Running order, car-to-car tests', 5, ['stat-ro-60', 'mov-ro-30', 'mov-ro-60']],
-      ['Maximum mass, car-to-car tests', 4, ['mov-mm-30', 'mov-mm-60']],
+      ['Driver only, car-to-car tests', 5, ['stat-ro-60', 'mov-ro-30', 'mov-ro-60']],
+      ['Fully loaded, car-to-car tests', 4, ['mov-mm-30', 'mov-mm-60']],
     ]);
     expect(plan.blocks[0]!.items[0]).toMatchObject({ runs: 1, subject: '58 to 60 km/h', target: 'standing car', limitKph: 35 });
     expect(plan.blocks[0]!.items[1]).toMatchObject({ runs: 2, subject: '30 to 32 km/h', target: 'car driving ahead at 18 to 20 km/h', limitKph: 0 });
   });
 
-  it('gives the lab a sheet that closes every case when it comes back passed', async () => {
+  it('gives the lab a sheet that closes every test when it comes back passed', async () => {
     const f = await loaded();
     const sheet = await drivenSheet(f, 'U-102');
     const outcome = await importRuns(f.deps, SAMPLE_CATALOG, sheet);
@@ -165,12 +165,12 @@ describe('the overview', () => {
 });
 
 describe('the workflow rule', () => {
-  it('holds an update until its cases are closed and its assessment is current', async () => {
+  it('holds an update until its tests are closed and its assessment is current', async () => {
     const f = await loaded();
     const id = f.jira.byKey('KAN-2').id;
     expect(await mayMoveOn(f.store, id)).toEqual({
       allowed: false,
-      why: 'Warrant: U-102 cannot move on. 5 cases are still open and 9 new runs are needed; no UN R156 assessment is saved.',
+      why: 'Warrant: U-102 cannot move on. 5 tests are still open and 9 new runs are needed; no UN R156 assessment is saved.',
     });
     await f.assess();
     await importRuns(f.deps, SAMPLE_CATALOG, await drivenSheet(f, 'U-102'));
@@ -179,13 +179,13 @@ describe('the workflow rule', () => {
     expect(await workflowAnswer(f.store, { issue: { id } })).toEqual({ result: true });
   });
 
-  it('holds a re-test task until its case is closed, and ignores other work items', async () => {
+  it('holds a re-test task until its test is closed, and ignores other work items', async () => {
     const f = await loaded();
     await confirmTasks(f.deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: ['stat-ro-60'] });
     const id = f.jira.byKey('KAN-3').id;
     expect(await workflowAnswer(f.store, { issue: { id } })).toEqual({
       result: false,
-      errorMessage: 'Warrant: Stationary car, 60 km/h, running order is still open for U-102 (needs new runs). Add the result of the re-test in Warrant first.',
+      errorMessage: 'Warrant: Stationary car, 60 km/h, driver only is still open for U-102 (needs new runs). Add the result of the re-test in Warrant first.',
     });
     await importRuns(f.deps, SAMPLE_CATALOG, await drivenSheet(f, 'U-102'));
     expect(await workflowAnswer(f.store, { issue: { id } })).toEqual({ result: true });
@@ -214,7 +214,7 @@ describe('the daily check', () => {
     expect(await dailyCheck(f.deps)).toEqual({ checked: 2, commented: [], failed: [] });
     f.advance(6 * DAY); // 7 December: 13 days before the end
     expect((await dailyCheck(f.deps)).commented).toEqual(['U-102']);
-    expect(f.comments()).toEqual(['Warrant: assumption EQ-101 ends after 2026-12-20. 2 cases of U-102 rest on it and will then need new runs.']);
+    expect(f.comments()).toEqual(['Warrant: assumption EQ-101 ends after 2026-12-20. 2 tests of U-102 rest on it and will then need new runs.']);
     f.advance(DAY);
     expect((await dailyCheck(f.deps)).commented).toEqual([]);
     f.advance(13 * DAY); // 21 December: the day after
@@ -222,8 +222,8 @@ describe('the daily check', () => {
     expect(f.comments()[1]).toBe(
       [
         'Warrant: the answer for U-102 revision 2 changed although nobody changed the update. An assumption started or ended.',
-        'Moving car, 30 km/h, maximum mass: Keeps, by assumption before, Needs new runs now.',
-        'Moving car, 60 km/h, maximum mass: Keeps, by assumption before, Needs new runs now.',
+        'Moving car, 30 km/h, fully loaded: Still counts, by assumption before, Needs new runs now.',
+        'Moving car, 60 km/h, fully loaded: Still counts, by assumption before, Needs new runs now.',
       ].join('\n'),
     );
   });
@@ -273,8 +273,8 @@ describe('posting an assessment to Jira', () => {
     await f.assess();
     expect(await postAssessment(f.deps, 'U-102', 'U-102-A1')).toEqual({ ok: true, issueKey: 'KAN-2' });
     const [comment] = f.jira.byKey('KAN-2').comments;
-    expect(comment).toContain('Evidence: 5 of 10 cases keep their evidence.');
-    expect(comment).toContain('Open points: 5 cases still need 9 new runs.');
+    expect(comment).toContain('Evidence: 5 of 10 tests still count.');
+    expect(comment).toContain('Open points: 5 tests still need 9 new runs.');
     expect(comment).toMatch(/SHA-256 [0-9a-f]{64}/);
   });
 

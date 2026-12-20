@@ -79,7 +79,7 @@ export function SampleLoader({
       <Stack space="space.100">
         <Text>
           Warrant will create two update issues, U-101 and U-102, in {plan.projectKey} ({plan.projectName}) as{' '}
-          {plan.issueTypeName}. Required fields found: {plan.requiredFields.join(', ')}. The approval, the ten cases
+          {plan.issueTypeName}. Required fields found: {plan.requiredFields.join(', ')}. The approval, the ten tests
           and the test runs come from a bundled sample.
         </Text>
         {pending.length > 0 && (

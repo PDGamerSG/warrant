@@ -125,7 +125,7 @@ describe('the assessment as a file', () => {
     expect(name).toBe('U-102-A1.json');
     expect(verifyAuditFile(text)).toBe(true);
     const said = check(text, record.digest);
-    expect(said).toContain('5 of 10 cases keep their evidence');
+    expect(said).toContain('5 of 10 tests still count');
     expect(said).toContain(`SHA-256 ${record.digest}`);
     expect(said).toContain('Unchanged since it was saved.');
   });

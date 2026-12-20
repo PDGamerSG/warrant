@@ -37,7 +37,7 @@ export function TestDay({ plan, updateId, issueKey }: { plan: TestPlan; updateId
           <DynamicTable
             head={{
               cells: [
-                { key: 'case', content: 'Case' },
+                { key: 'case', content: 'Test' },
                 { key: 'runs', content: 'Runs' },
                 { key: 'speed', content: 'Vehicle speed' },
                 { key: 'target', content: 'Target' },
@@ -71,7 +71,7 @@ export function TestDay({ plan, updateId, issueKey }: { plan: TestPlan; updateId
         <Stack space="space.050">
           <Label labelFor="warrant-sheet">Sheet for the lab</Label>
           <Text>
-            One row per run, with the build, the variant and the case filled in. Copy it into a spreadsheet; the lab fills the
+            One row per run, with the build, the variant and the test filled in. Copy it into a spreadsheet; the lab fills the
             rest. Then paste the whole sheet under Add results, or attach it to the work item and pick it there.
           </Text>
           <TextArea id="warrant-sheet" name="sheet" isMonospaced isReadOnly minimumRows={8} value={plan.sheet} />

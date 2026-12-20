@@ -32,7 +32,7 @@ export function ReleaseRisks({ updateId, version, onRelease }: { updateId: strin
           <Text key={r.updateId}>
             {'conflict' in r
               ? `With ${r.updateId}: the updates contradict each other. ${r.conflict}.`
-              : `With ${r.updateId}: ${r.kept} of ${r.total} cases keep their evidence and ${r.runsNeeded} new runs are needed. ${r.lost} ${r.lost === 1 ? 'case keeps its' : 'cases keep their'} evidence only while the updates ship apart.`}
+              : `With ${r.updateId}: ${r.kept} of ${r.total} tests still count and ${r.runsNeeded} new runs are needed. ${r.lost} ${r.lost === 1 ? 'test counts' : 'tests count'} only while the updates ship apart.`}
           </Text>
         ))}
         {risks.length > 3 && <Text>And {risks.length - 3} more. See All updates.</Text>}

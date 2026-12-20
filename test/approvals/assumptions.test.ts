@@ -22,7 +22,7 @@ async function loaded() {
 }
 
 describe('adding an assumption', () => {
-  it('carries the cases it names and fixes every other braking value', async () => {
+  it('carries the tests it names and fixes every other braking value', async () => {
     const f = await loaded();
     expect(await addAssumption(f.deps, SAMPLE_CATALOG, REQUEST)).toEqual({ ok: true, id: 'EQ-101' });
     const { result } = await f.review();
@@ -50,7 +50,7 @@ describe('adding an assumption', () => {
 });
 
 describe('withdrawing an assumption', () => {
-  it('takes its cases back at once, and happens once', async () => {
+  it('takes its tests back at once, and happens once', async () => {
     const f = await loaded();
     const request = { assumptionId: 'EQ-1', reason: 'Study CS-14 used another tyre.' };
     expect(await withdrawAssumption(f.deps, SAMPLE_CATALOG, request)).toEqual({ ok: true, id: 'EQ-1' });
@@ -117,14 +117,14 @@ describe('who may change assumptions', () => {
 describe('the assumption form', () => {
   const form = { parameter: 'aeb.ttc_brake_s', lo: '1.0', hi: '1.2', caseIds: ['mov-mm-30', 'mov-mm-30', 'x'], basis: 'Study CS-21: moving targets unchanged.', expiresAt: '' };
 
-  it('accepts a range, cases and a basis', () => {
+  it('accepts a range, tests and a basis', () => {
     expect(parseAssumptionRequest(form, SAMPLE_CATALOG)).toEqual({ ok: true, ...REQUEST, caseIds: ['mov-mm-30'] });
   });
 
   it.each([
     ['a value that can change', { parameter: 'ivi.theme' }, 'Choose the braking value the assumption is about.'],
     ['a range in order', { lo: '1.3' }, 'Give a range inside 0.6 to 1.8 s, lowest value first.'],
-    ['cases', { caseIds: [] }, 'Choose the cases the assumption covers.'],
+    ['cases', { caseIds: [] }, 'Choose the tests the assumption covers.'],
     ['a basis', { basis: 'because' }, 'Say what the assumption rests on, such as a study and its result.'],
     ['a real last day', { expiresAt: '2026-02-30' }, 'Give the last valid day as a date.'],
   ])('asks for %s', (_name, patch, error) => {

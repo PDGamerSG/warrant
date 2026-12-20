@@ -169,7 +169,7 @@ export const GROUP_LABEL: Record<TestGroup, string> = { car: 'car-to-car', pedes
 
 export function caseLabel(c: TestCase): string {
   const target = SCENARIO_LABEL[c.scenario];
-  const load = c.load === 'max-mass' ? 'maximum mass' : 'running order';
+  const load = c.load === 'max-mass' ? 'fully loaded' : 'driver only';
   const name = `${target}, ${c.subjectSpeed.nominal} km/h, ${load}`;
   return c.category === 'N1' ? `Van: ${name[0]!.toLowerCase()}${name.slice(1)}` : name;
 }

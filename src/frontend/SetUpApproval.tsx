@@ -144,9 +144,9 @@ export function SetUpApproval({
         <CheckboxGroup
           name="groups"
           options={[
-            { label: 'Car-to-car: 10 cases (R152 6.4, 6.5)', value: 'car' },
-            { label: 'Pedestrian: 6 cases (R152 6.6)', value: 'pedestrian' },
-            { label: 'Bicycle: 6 cases (R152 6.7)', value: 'bicycle' },
+            { label: 'Car-to-car: 10 tests (R152 6.4, 6.5)', value: 'car' },
+            { label: 'Pedestrian: 6 tests (R152 6.6)', value: 'pedestrian' },
+            { label: 'Bicycle: 6 tests (R152 6.7)', value: 'bicycle' },
           ]}
           value={draft.groups}
           onChange={(v: string[]) => set({ groups: v as TestGroup[] })}
@@ -167,7 +167,7 @@ export function SetUpApproval({
 
       <Stack space="space.050">
         <Heading size="small">3. The approval runs</Heading>
-        <Text>One row per run, two for each case, up to 100. A failed run belongs here too.</Text>
+        <Text>One row per run, two for each test, up to 100. A failed run belongs here too.</Text>
         <Text>Columns: {RUN_COLUMNS.join(', ')}</Text>
         <Label labelFor="approval-runs">Test runs</Label>
         <TextArea id="approval-runs" name="runs" isMonospaced minimumRows={8} maxLength={200000} value={draft.runs} onChange={(e) => set({ runs: e.target.value })} />
@@ -186,7 +186,7 @@ export function SetUpApproval({
       {check && (
         <SectionMessage
           appearance={check.warnings.length > 0 ? 'warning' : 'success'}
-          title={`${check.complete} of ${check.cases} cases have a complete pair of runs`}
+          title={`${check.complete} of ${check.cases} tests have a complete pair of runs`}
         >
           <Text>
             {check.runs} runs read. {check.warnings.length === 0 ? 'Everything fits together.' : 'You can create the approval as it is, or correct it first.'}

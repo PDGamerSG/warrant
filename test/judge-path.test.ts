@@ -124,7 +124,7 @@ describe('the judge path', () => {
     const crossing = await createUpdate(deps, PLAN, catalog, { title: 'Earlier crossing brake', edits: { 'aeb.crossing_ttc_s': 1.1 }, components: {}, retryOf: null });
     if (!crossing.ok) throw new Error(crossing.error);
     const own = await review(crossing.updateId);
-    expect(toUpdateView(own.result, own.input).headline).toBe('10 of 22 cases keep their evidence: drive 24 new runs, not 44');
+    expect(toUpdateView(own.result, own.input).headline).toBe('10 of 22 tests still count: drive 24 new runs, not 44');
     expect(toTestPlan(own.result, own.input).runs).toBe(24);
   });
 });

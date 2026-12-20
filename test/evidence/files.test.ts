@@ -19,7 +19,7 @@ describe('the lab sheet through Jira', () => {
     const f = await loaded();
     expect(await attachSheet(f.deps, 'U-102')).toEqual({ ok: true, issueKey: 'KAN-2', name: 'U-102-r2-lab-sheet.csv' });
     expect(f.update.files[0]!.text.split('\n')).toHaveLength(11);
-    expect(await attachSheet(f.deps, 'U-101')).toEqual({ ok: false, error: 'No case of U-101 needs a new run.' });
+    expect(await attachSheet(f.deps, 'U-101')).toEqual({ ok: false, error: 'No test of U-101 needs a new run.' });
   });
 
   it('comes back from the update or a re-test task, newest first, and nothing else is offered', async () => {

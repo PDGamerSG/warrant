@@ -37,7 +37,7 @@ const state = (row: { state: UpdateViewRow['state']; stateLabel: string }) => (
 export function CaseTable({ review, onOpen }: { review: UpdateReview; onOpen: (caseId: string) => void }) {
   const head = {
     cells: [
-      { key: 'case', content: 'Case' },
+      { key: 'case', content: 'Test' },
       { key: 'state', content: 'State' },
       { key: 'why', content: 'Why' },
       { key: 'evidence', content: 'Evidence' },
@@ -73,14 +73,14 @@ export function CaseTable({ review, onOpen }: { review: UpdateReview; onOpen: (c
       },
     ],
   }));
-  return <DynamicTable label="Test cases" head={head} rows={rows} />;
+  return <DynamicTable label="Tests" head={head} rows={rows} />;
 }
 
 /** Every case at a value that is not saved, beside their saved state. */
 export function PreviewTable({ review, at }: { review: UpdateReview; at: MapRange }) {
   const head = {
     cells: [
-      { key: 'case', content: 'Case' },
+      { key: 'case', content: 'Test' },
       { key: 'now', content: 'Saved revision' },
       { key: 'then', content: 'At this value' },
       { key: 'why', content: 'Why' },
@@ -98,5 +98,5 @@ export function PreviewTable({ review, at }: { review: UpdateReview; at: MapRang
       ],
     };
   });
-  return <DynamicTable label="Test cases" head={head} rows={rows} />;
+  return <DynamicTable label="Tests" head={head} rows={rows} />;
 }

@@ -46,10 +46,10 @@ export function parseConfirmRequest(payload: unknown): ConfirmRequestResult {
   const known = new Set(ALL_CASES.map((c) => c.id));
   const caseIds: string[] = [];
   for (const id of raw) {
-    if (typeof id !== 'string' || !known.has(id)) return { ok: false, error: `Unknown case ${String(id)}.` };
+    if (typeof id !== 'string' || !known.has(id)) return { ok: false, error: `Unknown test ${String(id)}.` };
     if (!caseIds.includes(id)) caseIds.push(id);
   }
-  if (caseIds.length === 0) return { ok: false, error: 'Select at least one case.' };
+  if (caseIds.length === 0) return { ok: false, error: 'Select at least one test.' };
   return { ok: true, updateId: body.updateId, revision: body.revision, caseIds };
 }
 
@@ -105,7 +105,7 @@ export function parseAssessmentRequest(payload: unknown): AssessmentRequestResul
 
   const a = (body.answers ?? {}) as Record<keyof AssessmentAnswers, unknown>;
   const otherSystems = text(a.otherSystems, 2000);
-  if (otherSystems.length < 10) return { ok: false, error: 'Say what else you considered outside the modeled cases.' };
+  if (otherSystems.length < 10) return { ok: false, error: 'Say what else you considered outside the modeled tests.' };
   const yesNo = (v: unknown): v is 'yes' | 'no' => v === 'yes' || v === 'no';
   if (!yesNo(a.changesFunctions)) return { ok: false, error: 'Say whether the update adds or alters a function.' };
   if (!yesNo(a.changesApprovalParameter)) return { ok: false, error: 'Say whether an approval parameter changes.' };
@@ -208,7 +208,7 @@ export function parseAssumptionRequest(payload: unknown, catalog: Catalog): Pars
   }
   const known = new Set(catalog.approval.cases.map((c) => c.id));
   const caseIds = [...new Set(Array.isArray(body.caseIds) ? body.caseIds : [])].filter((id): id is string => known.has(id as string));
-  if (caseIds.length === 0) return { ok: false, error: 'Choose the cases the assumption covers.' };
+  if (caseIds.length === 0) return { ok: false, error: 'Choose the tests the assumption covers.' };
   const basis = text(body.basis, 1000);
   if (basis.length < 10) return { ok: false, error: 'Say what the assumption rests on, such as a study and its result.' };
   const expiresAt = text(body.expiresAt, 10);

@@ -136,11 +136,11 @@ export async function explainCase(deps: AnswerDeps, payload: ActionPayload) {
   const [match] = matches;
   if (!match) {
     return {
-      error: `No modeled case fits. Warrant models ${review.input.approval.cases.map(caseLabel).join('; ')}.`,
+      error: `No modeled test fits. Warrant models ${review.input.approval.cases.map(caseLabel).join('; ')}.`,
     };
   }
   if (matches.length > 1) {
-    return { error: `More than one case fits: ${matches.map((c) => `${c.id} (${caseLabel(c)})`).join('; ')}.` };
+    return { error: `More than one test fits: ${matches.map((c) => `${c.id} (${caseLabel(c)})`).join('; ')}.` };
   }
 
   const row = toUpdateView(review.result, review.input).rows.find((r) => r.caseId === match.id)!;
@@ -254,7 +254,7 @@ export async function mapParameter(deps: AnswerDeps, payload: ActionPayload) {
     fewestNewRuns: map.fewest && {
       newRunsNeeded: map.fewest.runsNeeded,
       values: map.fewest.ranges.map((r) => rangeText(r, map.unit)),
-      ...(map.fewest.leavesOutHolds && { note: 'Values with a case on hold are left out.' }),
+      ...(map.fewest.leavesOutHolds && { note: 'Values with a test on hold are left out.' }),
     },
     note: 'This counts test runs only. It does not say which value is safe or right for the vehicle.',
   };
@@ -442,7 +442,7 @@ export async function trackChange(deps: AnswerDeps, payload: ActionPayload) {
     changes: r.trial.changes,
     finding: r.trial.headline,
     newRunsNeeded: r.trial.runsNeeded,
-    next: r.trial.open.length > 0 ? 'Offer to create the re-test tasks with plan-retest-tasks.' : 'No case needs a new run. The assessment is saved on the Warrant page.',
+    next: r.trial.open.length > 0 ? 'Offer to create the re-test tasks with plan-retest-tasks.' : 'No test needs a new run. The assessment is saved on the Warrant page.',
   };
 }
 
@@ -468,11 +468,11 @@ async function retestPlan(deps: AnswerDeps, payload: ActionPayload) {
 
   const named = words(payload.cases);
   const wanted = named && !/^all\b/i.test(named) ? new Set(named.split(/[;\n]+/).flatMap((x) => matchCases(x, review.input.approval.cases).map((c) => c.id))) : null;
-  if (wanted && wanted.size === 0) return { error: 'No modeled case fits those words. Ask which cases the user means.' };
+  if (wanted && wanted.size === 0) return { error: 'No modeled test fits those words. Ask which tests the user means.' };
   const rows = toUpdateView(review.result, review.input).rows.filter(
     (r) => TASKABLE.has(r.state) && (!wanted || wanted.has(r.caseId)),
   );
-  if (rows.length === 0) return { error: `No case of ${update.id} revision ${revision.revision} needs a re-test.` };
+  if (rows.length === 0) return { error: `No test of ${update.id} revision ${revision.revision} needs a re-test.` };
 
   const issue = (await deps.jira.readIssues([update.issueId])).get(update.issueId);
   if (!issue) return NOT_OPEN;
@@ -517,7 +517,7 @@ export async function createRetestTasks(deps: AnswerDeps, payload: ActionPayload
   const p = await retestPlan(deps, payload);
   if (failed(p)) return p;
   if (given !== p.code) {
-    return { error: 'That confirmation code does not fit the current revision and cases. Call plan-retest-tasks again, show the user the list and ask again.' };
+    return { error: 'That confirmation code does not fit the current revision and tests. Call plan-retest-tasks again, show the user the list and ask again.' };
   }
 
   const { update, revision, input } = p.review;

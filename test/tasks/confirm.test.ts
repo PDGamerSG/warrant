@@ -19,7 +19,7 @@ async function loaded() {
 }
 
 describe('re-test tasks on confirmation', () => {
-  it('creates one task per confirmed case, targeting the revision, build, variant and test plan', async () => {
+  it('creates one task per confirmed test, targeting the revision, build, variant and test plan', async () => {
     const { deps, jira, store } = await loaded();
     const result = await confirmTasks(deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: U102_NEEDS });
     expect(result.ok && byOutcome(result.outcomes)).toEqual({ created: U102_NEEDS });
@@ -32,14 +32,14 @@ describe('re-test tasks on confirmation', () => {
     });
     const issue = jira.byKey(task.issueKey);
     expect(issue.fields).toMatchObject({
-      summary: 'U-102 re-test: Stationary car, 60 km/h, running order',
+      summary: 'U-102 re-test: Stationary car, 60 km/h, driver only',
       labels: ['warrant', 'warrant-retest'],
     });
     expect(issue.properties['warrant-task']).toEqual({ updateId: 'U-102', caseId: 'stat-ro-60' });
     expect(issue.properties[OPERATION_PROPERTY]).toEqual({ operationId: task.id });
   });
 
-  it('says in the task how many runs close the case', async () => {
+  it('says in the task how many runs close the test', async () => {
     const { deps, jira, store } = await loaded();
     await confirmTasks(deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: ['stat-ro-60', 'mov-mm-30'] });
     const description = async (caseId: string) => {
@@ -50,13 +50,13 @@ describe('re-test tasks on confirmation', () => {
     expect(await description('mov-mm-30')).toContain('Two passing runs on this build');
   });
 
-  it('creates tasks only for the cases the reviewer confirmed', async () => {
+  it('creates tasks only for the tests the reviewer confirmed', async () => {
     const { deps, store } = await loaded();
     await confirmTasks(deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: ['mov-mm-30', 'mov-ro-30'] });
     expect((await store.listTasks('U-102')).map((t) => t.caseId).sort()).toEqual(['mov-mm-30', 'mov-ro-30']);
   });
 
-  it('refuses a case that does not need evidence in this revision', async () => {
+  it('refuses a test that does not need evidence in this revision', async () => {
     const { deps, jira } = await loaded();
     const result = await confirmTasks(deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: ['stat-mm-60'] });
     expect(result).toEqual({ ok: false, error: 'stat-mm-60 does not need evidence in U-102 revision 2.' });
@@ -116,7 +116,7 @@ describe('re-test tasks on confirmation', () => {
     expect(jira.issues).toHaveLength(12);
   });
 
-  it('lost Jira response on one task: that case waits for resolution, Retry finds the issue and creates nothing', async () => {
+  it('lost Jira response on one task: that test waits for resolution, Retry finds the issue and creates nothing', async () => {
     const { deps, jira, store } = await loaded();
     jira.loseNextResponse = true;
     const first = await confirmTasks(deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: U102_NEEDS });

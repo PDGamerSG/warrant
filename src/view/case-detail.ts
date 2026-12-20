@@ -85,12 +85,12 @@ function checkLabel(check: CheckId, group: TestGroup): string {
 }
 
 const SET_ASIDE: Record<IncompatibleReason, string> = {
-  'other-case': 'Another case',
+  'other-case': 'Another test',
   'other-variant': 'Another vehicle variant',
   'other-test-plan': 'Another test-plan revision',
   'other-lineage': 'A build outside the approval baseline lineage',
   'unknown-build': 'A build Warrant does not know',
-  'setup-outside-conditions': "Measured setup outside the case's test conditions",
+  'setup-outside-conditions': "Measured setup outside the test conditions",
 };
 
 const KIND_LABEL: Record<Resolution['kind'], string> = {
@@ -276,5 +276,5 @@ function runChecks(run: TestRun, testCase: EvaluateInput['approval']['cases'][nu
 function setupText(run: TestRun): string {
   const s = run.setup;
   const target = s.targetSpeed == null || s.targetSpeed === 0 ? 'stationary target' : `target ${s.targetSpeed} km/h`;
-  return `${s.subjectSpeed} km/h, ${target}, ${s.load === 'max-mass' ? 'maximum mass' : 'running order'}`;
+  return `${s.subjectSpeed} km/h, ${target}, ${s.load === 'max-mass' ? 'fully loaded' : 'driver only'}`;
 }

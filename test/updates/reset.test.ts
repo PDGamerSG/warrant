@@ -69,7 +69,7 @@ describe('starting over', () => {
 });
 
 describe('a re-test task deleted in Jira', () => {
-  it('is replaced when the case is confirmed again', async () => {
+  it('is replaced when the test is confirmed again', async () => {
     const f = await used();
     const [task] = await f.store.listTasks('U-102');
     f.jira.deleted.add(task!.issueId);

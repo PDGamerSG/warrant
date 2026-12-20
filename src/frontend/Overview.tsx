@@ -65,7 +65,7 @@ export function Overview({
       { key: 'update', content: 'Update', isSortable: true },
       { key: 'change', content: 'Change' },
       ...(several && !compact ? [{ key: 'approval', content: 'Approval' }] : []),
-      { key: 'kept', content: 'Keeps evidence', isSortable: true },
+      { key: 'kept', content: 'Still counts', isSortable: true },
       { key: 'runs', content: 'New runs', isSortable: true },
       { key: 'hold', content: 'On hold', isSortable: true },
       { key: 'assessment', content: 'Assessment' },
@@ -82,7 +82,7 @@ export function Overview({
           { value: String(rows.length), label: rows.length === 1 ? 'update' : 'updates' },
           { value: String(open), label: 'not finished' },
           { value: String(rows.reduce((n, r) => n + r.runsNeeded, 0)), label: 'new runs to drive' },
-          { value: String(rows.reduce((n, r) => n + r.onHold, 0)), label: 'cases on hold' },
+          { value: String(rows.reduce((n, r) => n + r.onHold, 0)), label: 'tests on hold' },
         ]}
       />
       <DynamicTable
@@ -132,7 +132,7 @@ export function Overview({
           ],
         }))}
       />
-      <Text>Finished means that every case keeps its evidence and the saved UN R156 assessment is current.</Text>
+      <Text>Finished means that every test still counts and the saved UN R156 assessment is current.</Text>
       {release && !release.asked && rows.length > 1 && <Release rows={rows} {...release} />}
     </Stack>
   );

@@ -34,7 +34,7 @@ const actual = createHash('sha256').update(canonical(file.record)).digest('hex')
 const { record } = file;
 const kept = record.snapshot.cases.filter((c) => c.state.startsWith('carried-forward')).length;
 console.log(`${record.id}, revision ${record.revision}, saved ${record.savedAt}`);
-console.log(`${kept} of ${record.snapshot.cases.length} cases keep their evidence`);
+console.log(`${kept} of ${record.snapshot.cases.length} tests still count`);
 console.log(`SHA-256 ${actual}`);
 if (file.renewedDigest) {
   console.log(`Renewed on ${file.renewedDigest.on}, because the id of a closed account was erased. Before that: ${file.renewedDigest.from}`);

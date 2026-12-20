@@ -74,16 +74,16 @@ export function RetestTasks({
     <Stack space="space.150">
       <Heading size="small">Re-test tasks in Jira</Heading>
       {trying && (
-        <SectionMessage appearance="warning" title={`These are the cases of saved revision ${review.revision}, not of ${trying}`}>
+        <SectionMessage appearance="warning" title={`These are the tests of saved revision ${review.revision}, not of ${trying}`}>
           <Text>To create tasks for {trying}, save it as a revision first.</Text>
         </SectionMessage>
       )}
       <Text>
-        One task per open case, beside the update in Jira. A case that already has a task keeps it and gets the new target.
-        Closing a task does not change its case; only a result does.
+        One task per open test, beside the update in Jira. A test that already has a task keeps it and gets the new target.
+        Closing a task does not settle its test; only a result does.
       </Text>
       {review.taskable.length === 0 ? (
-        <Text>No case needs a re-test in this revision.</Text>
+        <Text>No test needs a re-test in this revision.</Text>
       ) : (
         <CheckboxGroup
           name="warrant-task-cases"

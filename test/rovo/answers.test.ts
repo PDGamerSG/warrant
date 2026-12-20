@@ -19,7 +19,7 @@ type Loaded = Awaited<ReturnType<typeof loaded>>;
 const issueOf = async (f: Loaded, id: string) => (await f.store.getUpdate(id))!;
 const NOT_OPEN = { error: 'There is no update with that name that you can open in Jira.' };
 
-describe('ways to close the open cases', () => {
+describe('ways to close the open tests', () => {
   it('gives the same numbers as the page, and says what they are not', async () => {
     const f = await loaded();
     const answer = await compareWays(f.deps, { update: 'U-102' });
@@ -29,7 +29,7 @@ describe('ways to close the open cases', () => {
       {
         value: 'Brake threshold',
         range: '1.1 to 1.2 s',
-        casesItWouldHaveToCover: expect.arrayContaining(['Moving car, 60 km/h, maximum mass']) as string[],
+        casesItWouldHaveToCover: expect.arrayContaining(['Moving car, 60 km/h, fully loaded']) as string[],
         runsSaved: 9,
         runsLeft: 0,
       },
@@ -112,7 +112,7 @@ describe('list updates', () => {
 });
 
 describe('update evidence', () => {
-  it('matches the page: states, reasons and sources for every case', async () => {
+  it('matches the page: states, reasons and sources for every test', async () => {
     const f = await loaded();
     const answer = await getUpdateEvidence(f.deps, { update: 'u-102' });
     if ('error' in answer) throw new Error(answer.error);
@@ -120,7 +120,7 @@ describe('update evidence', () => {
     expect(answer.changes).toEqual(['Brake threshold (aeb.ttc_brake_s): 1.2 s to 1.1 s']);
     expect(answer.cases).toHaveLength(10);
     expect(answer.cases.find((c) => c.caseId === 'stat-mm-60')).toMatchObject({
-      state: 'Keeps evidence',
+      state: 'Still counts',
       sources: ['SAMPLE-LAB-0021', 'SAMPLE-LAB-0022'],
     });
     expect(answer.cases.find((c) => c.caseId === 'stat-mm-40')).toMatchObject({ assumption: 'EQ-1 (Brake threshold 1–1.2 s)' });
@@ -156,10 +156,10 @@ describe('update evidence', () => {
   });
 });
 
-describe('explain one case', () => {
-  it('finds a case from plain words and gives the runs behind its state', async () => {
+describe('explain one test', () => {
+  it('finds a test from plain words and gives the runs behind its state', async () => {
     const f = await loaded();
-    const answer = await explainCase(f.deps, { update: 'U-102', case: 'stationary car at 60 km/h in running order' });
+    const answer = await explainCase(f.deps, { update: 'U-102', case: 'stationary car at 60 km/h in driver only' });
     if ('error' in answer) throw new Error(answer.error);
     expect(answer).toMatchObject({ caseId: 'stat-ro-60', state: 'Needs new runs', revision: 2 });
     expect(answer.why).toBe('Only one passing run matches the new build; R152 6.10 needs two.');
@@ -169,21 +169,21 @@ describe('explain one case', () => {
     });
   });
 
-  it('asks back when the words fit more than one case', async () => {
+  it('asks back when the words fit more than one test', async () => {
     const f = await loaded();
     expect(await explainCase(f.deps, { update: 'U-102', case: 'stationary 60' })).toEqual({
-      error: 'More than one case fits: stat-mm-60 (Stationary car, 60 km/h, maximum mass); stat-ro-60 (Stationary car, 60 km/h, running order).',
+      error: 'More than one test fits: stat-mm-60 (Stationary car, 60 km/h, fully loaded); stat-ro-60 (Stationary car, 60 km/h, driver only).',
     });
     expect(await explainCase(f.deps, { update: 'U-102', case: 'cyclist' })).toMatchObject({
-      error: expect.stringContaining('No modeled case fits'),
+      error: expect.stringContaining('No modeled test fits'),
     });
   });
 });
 
-describe('matching a case from words', () => {
+describe('matching a test from words', () => {
   it.each([
     ['stat-mm-40', ['stat-mm-40']],
-    ['Moving car, 30 km/h, maximum mass', ['mov-mm-30']],
+    ['Moving car, 30 km/h, fully loaded', ['mov-mm-30']],
     ['42 stationary', ['stat-ro-42']],
     ['moving target 60 fully laden', ['mov-mm-60']],
     ['stationary 50', []],

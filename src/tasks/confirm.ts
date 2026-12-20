@@ -41,11 +41,11 @@ const AT_ONCE = 4;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function toClose(c: CaseResult): string {
-  if (c.holdReason === 'failed-twice') return 'Agree the next step with the Technical Service before driving this case again.';
-  if (c.state === 'on-hold') return 'Record in Warrant why the run failed. Warrant then shows how many runs the case still needs.';
+  if (c.holdReason === 'failed-twice') return 'Agree the next step with the Technical Service before driving this test again.';
+  if (c.state === 'on-hold') return 'Record in Warrant why the run failed. Warrant then shows how many runs the test still needs.';
   return c.runsNeeded === 1
-    ? 'One more passing run on this build, passing every check, closes the case (R152 6.10).'
-    : 'Two passing runs on this build, each passing every check, close the case (R152 6.10).';
+    ? 'One more passing run on this build, passing every check, closes the test (R152 6.10).'
+    : 'Two passing runs on this build, each passing every check, close the test (R152 6.10).';
 }
 
 export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: ConfirmRequest): Promise<ConfirmResult> {
@@ -94,7 +94,7 @@ export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: 
         if (existing?.state === 'open' && !TASKABLE.has(row.state)) {
           await jira.addComment(
             existing.issueId,
-            `Warrant: no longer needed for ${update.id} revision ${revision.revision}. The case is now "${STATE_LABEL[row.state]}". This task stays for the record.`,
+            `Warrant: no longer needed for ${update.id} revision ${revision.revision}. The test is now "${STATE_LABEL[row.state]}". This task stays for the record.`,
           );
           await save({ ...existing, state: 'no-longer-needed', target });
           return { caseId: row.caseId, outcome: 'no-longer-needed', issueKey: existing.issueKey };

@@ -265,7 +265,7 @@ function summarize(catalog: Catalog): ApprovalCheck {
     complete: approval.cases.length - open.length,
     warnings: [
       ...(open.length > 0
-        ? [`No accepted pair of runs for ${open.length === 1 ? 'one case' : `${open.length} cases`}: ${named(open.map((c) => label.get(c.caseId)!))}.`]
+        ? [`No accepted pair of runs for ${open.length === 1 ? 'one test' : `${open.length} tests`}: ${named(open.map((c) => label.get(c.caseId)!))}.`]
         : []),
       ...(aside.length > 0
         ? [

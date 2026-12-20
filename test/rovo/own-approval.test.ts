@@ -23,7 +23,7 @@ async function van() {
 }
 
 describe('the agent on an approval of your own', () => {
-  it('names the approval and counts its cases', async () => {
+  it('names the approval and counts its tests', async () => {
     const { deps } = await van();
     expect(await listUpdates(deps)).toMatchObject({
       updates: [{ approval: 'Sample N1 van AEBS approval (fictional)', supportedCases: 10, openCases: 12, newRunsNeeded: 24 }],
@@ -36,16 +36,16 @@ describe('the agent on an approval of your own', () => {
     if ('error' in plan) throw new Error(plan.error);
     expect(plan.runsToDrive).toBe(24);
     expect(plan.blocks.map((b) => b.block)).toEqual([
-      'Running order, bicycle tests',
-      'Running order, pedestrian tests',
-      'Maximum mass, pedestrian tests',
-      'Maximum mass, bicycle tests',
+      'Driver only, bicycle tests',
+      'Driver only, pedestrian tests',
+      'Fully loaded, pedestrian tests',
+      'Fully loaded, bicycle tests',
     ]);
     expect(plan.blocks[0]!.setup).toContain('0.1 m');
     expect(plan.blocks[0]!.setup).toContain('2,000 lux');
   });
 
-  it('previews the value the user means and explains a bicycle case', async () => {
+  it('previews the value the user means and explains a bicycle test', async () => {
     const { deps, updateId } = await van();
     expect(await previewChange(deps, { update: updateId, parameter: 'crossing threshold', value: '1.0 s' })).toMatchObject({
       supportedCases: { saved: 10, preview: 22 },
@@ -54,10 +54,10 @@ describe('the agent on an approval of your own', () => {
   });
 });
 
-describe('words for the wider set of cases', () => {
+describe('words for the wider set of tests', () => {
   it.each([
     ['n1-stat-mm-20', ['n1-stat-mm-20']],
-    ['pedestrian 60 running order', ['n1-ped-ro-60']],
+    ['pedestrian 60 driver only', ['n1-ped-ro-60']],
     ['cyclist at 40', ['n1-bike-ro-40']],
     ['moving car 58', ['n1-mov-mm-58']],
   ])('%s', (text, ids) => {
@@ -81,7 +81,7 @@ describe('what the page says about an approval of your own', () => {
     const review = (await loadReview(store, updateId))!;
     const view = toUpdateView(review.result, review.input);
     expect(view.declarations).toMatchObject([{ item: 'Brake threshold, crossing', says: 'declared to affect only pedestrian and bicycle tests' }]);
-    expect(view.headline).toBe('10 of 22 cases keep their evidence: drive 24 new runs, not 44');
+    expect(view.headline).toBe('10 of 22 tests still count: drive 24 new runs, not 44');
   });
 
   it('shows the approval on its own work item', async () => {

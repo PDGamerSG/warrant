@@ -28,23 +28,23 @@ describe('save request', () => {
 });
 
 describe('confirm request', () => {
-  it('accepts known case IDs once each', () => {
+  it('accepts known test IDs once each', () => {
     expect(
       parseConfirmRequest({ updateId: 'U-102', revision: 2, caseIds: ['mov-mm-30', 'mov-mm-30', 'stat-ro-60'] }),
     ).toEqual({ ok: true, updateId: 'U-102', revision: 2, caseIds: ['mov-mm-30', 'stat-ro-60'] });
   });
 
-  it('rejects an unknown case', () => {
+  it('rejects an unknown test', () => {
     expect(parseConfirmRequest({ updateId: 'U-102', revision: 2, caseIds: ['mov-hgv-50'] })).toEqual({
       ok: false,
-      error: 'Unknown case mov-hgv-50.',
+      error: 'Unknown test mov-hgv-50.',
     });
   });
 
   it('rejects an empty selection', () => {
     expect(parseConfirmRequest({ updateId: 'U-102', revision: 2, caseIds: [] })).toEqual({
       ok: false,
-      error: 'Select at least one case.',
+      error: 'Select at least one test.',
     });
   });
 
@@ -55,10 +55,10 @@ describe('confirm request', () => {
 
 describe('import request', () => {
   it('accepts pasted text', () => {
-    expect(parseImportRequest({ updateId: 'U-102', text: 'case,build\nx,y' })).toEqual({
+    expect(parseImportRequest({ updateId: 'U-102', text: 'test,build\nx,y' })).toEqual({
       ok: true,
       updateId: 'U-102',
-      text: 'case,build\nx,y',
+      text: 'test,build\nx,y',
     });
   });
 
@@ -99,7 +99,7 @@ describe('resolve request', () => {
 describe('requests that change evidence', () => {
   it('name the update being reviewed, so the server can check who may change it', () => {
     const error = 'The update being reviewed is missing. Reload the page.';
-    expect(parseImportRequest({ text: 'case,build' })).toEqual({ ok: false, error });
+    expect(parseImportRequest({ text: 'test,build' })).toEqual({ ok: false, error });
     expect(parseResolveRequest({ updateId: 'update 9', runId: 'run-LAB-1', kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted.' })).toEqual({ ok: false, error });
   });
 });
@@ -127,7 +127,7 @@ describe('assessment requests', () => {
   });
 
   it.each([
-    ['the scope note', { otherSystems: '' }, 'Say what else you considered outside the modeled cases.'],
+    ['the scope note', { otherSystems: '' }, 'Say what else you considered outside the modeled tests.'],
     ['whether the type is affected', { affectsType: 'maybe' }, 'Say whether the change affects the approved type.'],
     ['whether approval was sought', { approvalSought: undefined }, 'Say whether approval was sought.'],
     ['a rationale', { rationale: 'short' }, 'Give the reason in at least 10 characters.'],

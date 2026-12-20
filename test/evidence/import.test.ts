@@ -95,7 +95,7 @@ describe('pasting many results at once', () => {
     const { store, deps, buildId } = await loaded();
     const [header, row] = example(buildId).split('\n') as [string, string];
     const outcome = await importRuns(deps, SAMPLE_CATALOG, [header, row, row.replace('stat-mm-40', 'stat-mm-99')].join('\n'));
-    expect(outcome).toEqual({ ok: false, errors: ['Row 2, case: stat-mm-99 is not a case of this approval.'] });
+    expect(outcome).toEqual({ ok: false, errors: ['Row 2, case: stat-mm-99 is not a test of this approval.'] });
     expect(await store.listRuns('sample-approval')).toHaveLength(0);
   });
 });

@@ -36,7 +36,7 @@ const detailsOf = (input: EvaluateInput) => toCaseDetails(evaluateUpdate(input),
 describe('evidence drawer', () => {
   it('shows the cited runs, each check, the values compared and the assumption used', () => {
     const d = detailsOf(sampleInput('U-102', {}, NONE))['stat-mm-40']!;
-    expect(d).toMatchObject({ stateLabel: 'Keeps, by assumption', restricted: false, thirdAttempt: null, resolvable: [] });
+    expect(d).toMatchObject({ stateLabel: 'Still counts, by assumption', restricted: false, thirdAttempt: null, resolvable: [] });
     expect(d.paragraphs).toEqual(['5.2.1', '5.2.1.4', '6.4', '6.10']);
     const supports = d.evidence.filter((e) => e.role === 'supports');
     expect(supports).toHaveLength(2);
@@ -53,7 +53,7 @@ describe('evidence drawer', () => {
     expect(d.assumption?.basis).toMatch(/CS-14/);
   });
 
-  it('puts the failed run first when it holds the case, and offers the resolution', () => {
+  it('puts the failed run first when it holds the test, and offers the resolution', () => {
     const d = detailsOf(sampleInput('U-102', {}, { ...NONE, runs: [failedRunOnTarget()] }))['stat-mm-40']!;
     expect(d.stateLabel).toBe('On hold');
     const [first, ...rest] = d.evidence;
@@ -94,7 +94,7 @@ describe('evidence drawer', () => {
     });
   });
 
-  it('reveals nothing for a case the viewer cannot fully read', () => {
+  it('reveals nothing for a test the viewer cannot fully read', () => {
     const input = sampleInput('U-102', {}, { ...NONE, runs: [failedRunOnTarget()], resolutions: [RESOLUTION] });
     const restricted = { ...input, access: { appCannotRead: new Set<string>(), viewerCannotRead: new Set(['SAMPLE-LAB-0101']) } };
     const d = detailsOf(restricted)['stat-mm-40']!;

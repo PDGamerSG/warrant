@@ -59,7 +59,7 @@ function Withdraw({ row, approvalId, onDone }: { row: AssumptionRow; approvalId:
       <Label labelFor={`withdraw-${row.id}`}>Why does {row.id} no longer hold?</Label>
       <TextArea id={`withdraw-${row.id}`} name="reason" minimumRows={2} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
       <Text>
-        Its cases lose it at once, in every update of this approval. It stays on record, and it cannot be switched on again.
+        Its tests lose it at once, in every update of this approval. It stays on record, and it cannot be switched on again.
       </Text>
       <Inline space="space.100">
         <Button appearance="warning" onClick={() => void withdraw()} isDisabled={busy}>
@@ -137,7 +137,7 @@ function Add({ review, onDone }: { review: UpdateReview; onDone: (id: string) =>
       )}
       <Stack space="space.050">
         <Inline space="space.100" alignBlock="center">
-          <Strong>Cases it covers</Strong>
+          <Strong>Tests it covers</Strong>
           <Button appearance="subtle" onClick={() => setCaseIds(review.view.rows.map((r) => r.caseId))}>
             All
           </Button>
@@ -187,14 +187,14 @@ export function Assumptions({ review, onChanged }: { review: UpdateReview; onCha
       <Stack space="space.050">
         <Heading size="small">Assumptions of this approval</Heading>
         <Text>
-          An assumption says that for named cases, results do not change while one braking value stays in a range and every
+          An assumption says that for named tests, results do not change while one braking value stays in a range and every
           other braking value stays as approved. It has an author and a basis. Assumptions never combine, and they apply to
           every update of the approval.
         </Text>
       </Stack>
       {added && (
         <SectionMessage appearance="success" title={`${added} added`}>
-          <Text>Every case above was decided again with it.</Text>
+          <Text>Every test above was decided again with it.</Text>
         </SectionMessage>
       )}
       {review.assumptions.length === 0 && <Text>None yet.</Text>}
@@ -215,7 +215,7 @@ export function Assumptions({ review, onChanged }: { review: UpdateReview; onCha
           </Inline>
           <Text>{a.basis}</Text>
           <Text>
-            Covers {a.cases.length === review.view.rows.length ? 'every case' : a.cases.join('; ')}.
+            Covers {a.cases.length === review.view.rows.length ? 'every test' : a.cases.join('; ')}.
           </Text>
           <Inline space="space.050" alignBlock="center" shouldWrap>
             <Text>Approved {a.approvedAt} by</Text>

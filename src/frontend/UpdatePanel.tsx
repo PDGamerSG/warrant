@@ -179,7 +179,7 @@ export function UpdatePanel({
 
       {notice && (
         <SectionMessage appearance="success" title={notice}>
-          <Text>The cases below are decided for the new revision.</Text>
+          <Text>The tests below are decided for the new revision.</Text>
         </SectionMessage>
       )}
       {error && (
@@ -189,8 +189,8 @@ export function UpdatePanel({
       )}
       {loading && !review && (
         <Inline space="space.100" alignBlock="center">
-          <Spinner size="small" label="Deciding the cases" />
-          <Text>Deciding the cases…</Text>
+          <Spinner size="small" label="Deciding the tests" />
+          <Text>Deciding the tests…</Text>
         </Inline>
       )}
 
@@ -200,7 +200,7 @@ export function UpdatePanel({
             <Stack space="space.050">
               <Heading size="medium">
                 {trying && at
-                  ? `With ${trying}: ${at.supported} of ${total} cases keep their evidence, ${at.runsNeeded} new runs`
+                  ? `With ${trying}: ${at.supported} of ${total} tests still count, ${at.runsNeeded} new runs`
                   : review.view.headline}
               </Heading>
               <Text>
@@ -230,9 +230,9 @@ export function UpdatePanel({
             </Stack>
             <Stats
               items={[
-                { value: `${shown.kept} of ${total}`, label: 'cases keep their evidence' },
+                { value: `${shown.kept} of ${total}`, label: 'tests still count' },
                 { value: String(shown.runs), label: shown.runs < total * 2 ? `new runs, instead of ${total * 2}` : 'new runs: none carry over' },
-                { value: String(shown.held), label: 'cases on hold' },
+                { value: String(shown.held), label: 'tests on hold' },
               ]}
             />
           </Stack>
@@ -283,7 +283,7 @@ export function UpdatePanel({
 
           <Tabs id="warrant-tabs">
             <TabList>
-              <Tab>Cases</Tab>
+              <Tab>Tests</Tab>
               <Tab>Re-test tasks</Tab>
               <Tab>Add results</Tab>
               <Tab>Assumptions</Tab>
@@ -355,12 +355,12 @@ export function UpdatePanel({
 
           {review.approval.sample ? (
             <Text>
-              <Strong>Sample data.</Strong> The approval, the lab reports and the runs are fictional. The cases and the limits
+              <Strong>Sample data.</Strong> The approval, the lab reports and the runs are fictional. The tests and the limits
               come from UN R152. Warrant supports the reviewer's decision; it does not approve anything.
             </Text>
           ) : (
             <Text>
-              Assessed against {review.approval.name}. The cases and the limits come from UN R152. Warrant supports the reviewer's
+              Assessed against {review.approval.name}. The tests and the limits come from UN R152. Warrant supports the reviewer's
               decision; it does not approve anything.
             </Text>
           )}

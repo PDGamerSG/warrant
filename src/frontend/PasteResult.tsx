@@ -88,7 +88,7 @@ export function PasteResult({
             {failures.length === 0
               ? 'Every check passed.'
               : `${failures.length} of ${outcome.imported.length} failed.`}{' '}
-            The case table shows what it means.
+            The test table shows what it means.
           </Text>
           {failures.slice(0, SHOWN).map((r) => (
             <Text key={r.ref}>

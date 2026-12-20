@@ -103,7 +103,7 @@ function toRun(value: (c: Column) => string, ctx: ParseContext): ParsedRun {
 
   const caseId = value('case');
   const testCase = ctx.cases.find((c) => c.id === caseId);
-  if (!testCase) errors.push(`case: ${caseId || '(empty)'} is not a case of this approval.`);
+  if (!testCase) errors.push(`case: ${caseId || '(empty)'} is not a test of this approval.`);
 
   const buildId = value('build');
   const b = ctx.builds.find((x) => x.id === buildId);

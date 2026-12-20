@@ -43,14 +43,14 @@ modules:
         function: resolver
       render: native
       title: "Warrant: software updates and their evidence"
-      description: Which software updates still need braking tests, which cases are on hold, and whether their assessments are current.
+      description: Which software updates still need braking tests, which tests are on hold, and whether their assessments are current.
       thumbnail: resource:icons;warrant.svg
   jira:workflowValidator:
     - key: warrant-evidence-gate
       name: Braking-test evidence is complete (Warrant)
       description: >-
-        Lets a software update move on only when every UN R152 case keeps its evidence and its UN R156 assessment is
-        current, and a re-test task only when its case is closed. Other work items always pass.
+        Lets a software update move on only when every UN R152 test still counts and its UN R156 assessment is
+        current, and a re-test task only when its test is closed. Other work items always pass.
       function: evidence-gate
       projectTypes:
         - company-managed
@@ -68,7 +68,7 @@ modules:
         the re-test tasks in Jira once you confirm.
       prompt: resource:agent;prompt.txt
       conversationStarters:
-        - Which braking cases still need evidence for U-102?
+        - Which braking tests still count for U-102?
         - What happens to U-102 if the brake threshold is 0.9 s?
         - Which braking tests does the change in this work item affect?
         - Can U-102 and U-103 ship in one release?
@@ -123,14 +123,14 @@ modules:
       actionVerb: GET
       description: >-
         Lists the vehicle software updates the user can open, with the Jira issue, revision, changed values, UN R152
-        cases that keep their evidence and new test runs needed. Use it first when no update is named.
+        tests that still count and new test runs needed. Use it first when no update is named.
       inputs: {}
     - key: get-update-evidence
       name: Get the evidence state of an update
       function: fn-update-evidence
       actionVerb: GET
       description: >-
-        Returns the state of every UN R152 braking case of an update's current revision: keeps evidence, needs new
+        Returns the state of every UN R152 braking test of an update's current revision: still counts, needs new
         runs or on hold, with the reason, lab reports, assumption and re-test task.
       inputs:
         update:
@@ -139,11 +139,11 @@ modules:
           required: false
           description: The update id, such as U-102, or its Jira issue key. Leave empty to use the issue the user has open.
     - key: explain-case
-      name: Explain one case
+      name: Explain one test
       function: fn-explain-case
       actionVerb: GET
       description: >-
-        Explains one UN R152 case for an update: every run considered, how its calibration differs from the new build,
+        Explains one UN R152 test for an update: every run considered, how its calibration differs from the new build,
         failed checks with measured values, the assumption and any resolutions.
       inputs:
         update:
@@ -152,16 +152,16 @@ modules:
           required: false
           description: The update id, such as U-102, or its Jira issue key.
         case:
-          title: Case
+          title: Test
           type: string
           required: true
-          description: The case id, such as stat-ro-60, or plain words such as "stationary car, 60 km/h, running order".
+          description: The test id, such as stat-ro-60, or plain words such as "stationary car, 60 km/h, driver only".
     - key: preview-parameter-change
       name: Preview another value
       function: fn-preview-change
       actionVerb: GET
       description: >-
-        Tries another value of the update's changed AEB parameter and compares it with the saved revision: cases that
+        Tries another value of the update's changed AEB parameter and compares it with the saved revision: tests that
         lose or gain evidence and new runs needed. Saves nothing.
       inputs:
         update:
@@ -184,7 +184,7 @@ modules:
       function: fn-map-parameter
       actionVerb: GET
       description: >-
-        Returns the exact value ranges of the update's changed AEB parameter, with the cases supported and new runs
+        Returns the exact value ranges of the update's changed AEB parameter, with the tests that still count and new runs
         needed in each, and the changed values that need the fewest new runs.
       inputs:
         update:
@@ -211,11 +211,11 @@ modules:
           required: false
           description: The update id, such as U-102, or its Jira issue key.
     - key: compare-ways
-      name: Compare ways to close the open cases
+      name: Compare ways to close the open tests
       function: fn-compare-ways
       actionVerb: GET
       description: >-
-        Says what would save test runs for an update: one study over the changed value that covers named cases, or leaving
+        Says what would save test runs for an update: one study over the changed value that covers named tests, or leaving
         one of several changes out. Counts runs only. Saves nothing.
       inputs:
         update:
@@ -229,7 +229,7 @@ modules:
       actionVerb: GET
       description: >-
         Decides several software updates as if one car got them all in one release. Returns each update alone, the release,
-        and the cases that lose their evidence only because the updates ship together. Saves nothing.
+        and the tests that stop counting only because the updates ship together. Saves nothing.
       inputs:
         updates:
           title: Updates
@@ -242,7 +242,7 @@ modules:
       actionVerb: GET
       description: >-
         Answers for a software change that is not tracked yet. Reads it from the text of a Jira work item, the open one by
-        default, or from the user's words, and returns which UN R152 cases keep their evidence. Saves nothing.
+        default, or from the user's words, and returns which UN R152 tests still count. Saves nothing.
       inputs:
         workItem:
           title: Work item
@@ -294,7 +294,7 @@ modules:
       function: fn-plan-tasks
       actionVerb: GET
       description: >-
-        Lists the Jira re-test tasks that would be created for the open cases of an update, and returns the confirmation
+        Lists the Jira re-test tasks that would be created for the open tests of an update, and returns the confirmation
         code that create-retest-tasks needs. Changes nothing. Always call it before creating tasks.
       inputs:
         update:
@@ -303,17 +303,17 @@ modules:
           required: false
           description: The update id, such as U-102, or its Jira issue key.
         cases:
-          title: Cases
+          title: Tests
           type: string
           required: false
-          description: Only these cases, separated by semicolons, in ids or plain words. Leave empty for every open case.
+          description: Only these tests, separated by semicolons, in ids or plain words. Leave empty for every open test.
     - key: create-retest-tasks
       name: Create re-test tasks
       function: fn-create-tasks
       actionVerb: CREATE
       description: >-
         Creates the Jira re-test tasks of a plan. Call it only after plan-retest-tasks, with that plan's confirmation
-        code and the same cases, and only once the user agreed to the list.
+        code and the same tests, and only once the user agreed to the list.
       inputs:
         update:
           title: Update
@@ -321,10 +321,10 @@ modules:
           required: true
           description: The update id, such as U-102.
         cases:
-          title: Cases
+          title: Tests
           type: string
           required: false
-          description: The same cases as in the plan. Leave empty if the plan covered every open case.
+          description: The same tests as in the plan. Leave empty if the plan covered every open test.
         confirmationCode:
           title: Confirmation code
           type: string

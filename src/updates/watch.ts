@@ -56,7 +56,7 @@ function commentFor(review: Review, before: Record<string, string>, now: Record<
     const id = key.slice(EXPIRES.length);
     const carried = result.cases.filter((c) => c.assumptionId === id).length;
     lines.push(
-      `Warrant: assumption ${id} ends after ${now[key]}. ${carried} ${carried === 1 ? 'case' : 'cases'} of ${update.id} ${carried === 1 ? 'rests' : 'rest'} on it and will then need new runs.`,
+      `Warrant: assumption ${id} ends after ${now[key]}. ${carried} ${carried === 1 ? 'test' : 'tests'} of ${update.id} ${carried === 1 ? 'rests' : 'rest'} on it and will then need new runs.`,
     );
   }
   return lines;

@@ -111,9 +111,9 @@ describe('impact-speed limits', () => {
 describe('case names', () => {
   it('name the target, the speed, the load and a van', () => {
     const label = (id: string) => caseLabel(ALL_CASES.find((c) => c.id === id)!);
-    expect(label('stat-mm-40')).toBe('Stationary car, 40 km/h, maximum mass');
-    expect(label('ped-ro-42')).toBe('Crossing pedestrian, 42 km/h, running order');
-    expect(label('bike-mm-38')).toBe('Crossing bicycle, 38 km/h, maximum mass');
-    expect(label('n1-bike-mm-36')).toBe('Van: crossing bicycle, 36 km/h, maximum mass');
+    expect(label('stat-mm-40')).toBe('Stationary car, 40 km/h, fully loaded');
+    expect(label('ped-ro-42')).toBe('Crossing pedestrian, 42 km/h, driver only');
+    expect(label('bike-mm-38')).toBe('Crossing bicycle, 38 km/h, fully loaded');
+    expect(label('n1-bike-mm-36')).toBe('Van: crossing bicycle, 36 km/h, fully loaded');
   });
 });

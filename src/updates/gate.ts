@@ -7,7 +7,7 @@ import type { Store } from '../store/types';
 
 export type GateAnswer = { allowed: true } | { allowed: false; why: string };
 
-const cases = (n: number) => `${n} ${n === 1 ? 'case is' : 'cases are'}`;
+const cases = (n: number) => `${n} ${n === 1 ? 'test is' : 'tests are'}`;
 
 export async function mayMoveOn(store: Store, issueId: string): Promise<GateAnswer> {
   const s = await issueSummary(store, issueId);

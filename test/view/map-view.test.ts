@@ -10,7 +10,7 @@ describe('map view', () => {
   const input = sampleInput('U-102');
   const view = toMapView(input, PARAMETER);
 
-  it('gives the page the same case rows as a full evaluation, for every slider step', () => {
+  it('gives the page the same test rows as a full evaluation, for every slider step', () => {
     for (let i = 0; i <= 54; i++) {
       const value = Math.round((0.3 + i * 0.05) * 100) / 100;
       const direct = toUpdateView(evaluateAt(input, PARAMETER.key, value), input).rows;
@@ -35,17 +35,17 @@ describe('map view', () => {
     expect(view.fewestText).toBe('Of the changed values, exactly 1.1 s needs the fewest new runs: 9.');
   });
 
-  it('says that it leaves out values with a case on hold', () => {
+  it('says that it leaves out values with a test on hold', () => {
     const failed = { ...input.evidence.runs[0]!, id: 'failed', buildId: input.revision.toBuild.id, impactSpeed: 30, date: '2026-11-30' };
     const runs = [...input.evidence.runs, { ...failed, parameterSnapshot: input.revision.toBuild.parameters, componentSnapshot: input.revision.toBuild.components }];
     const held = toMapView({ ...input, evidence: { ...input.evidence, runs } }, PARAMETER);
     expect(segmentFor(held, 1.1)!.onHold).toBe(1);
-    expect(held.fewestText).toMatch(/^Of the changed values with no case on hold, /);
+    expect(held.fewestText).toMatch(/^Of the changed values with no test on hold, /);
   });
 
   it('gives the chart one bar per range, split by state', () => {
     expect(view.chart.filter((d) => d.range === '1.1')).toEqual([
-      { range: '1.1', cases: 5, state: 'Keeps evidence' },
+      { range: '1.1', cases: 5, state: 'Still counts' },
       { range: '1.1', cases: 5, state: 'Needs new runs' },
     ]);
   });

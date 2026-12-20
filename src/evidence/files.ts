@@ -48,7 +48,7 @@ export async function attachSheet(deps: FileDeps, updateId: string): Promise<{ o
   const review = await loadReview(deps.store, updateId);
   if (!review) return { ok: false, error: `${updateId} is not loaded.` };
   const { sheet } = toTestPlan(review.result, review.input);
-  if (!sheet) return { ok: false, error: `No case of ${updateId} needs a new run.` };
+  if (!sheet) return { ok: false, error: `No test of ${updateId} needs a new run.` };
   const name = `${updateId}-r${review.revision.revision}-lab-sheet.csv`;
   await deps.jira.attach(review.update.issueId, { name, text: `${sheet}\n` });
   return { ok: true, issueKey: review.update.issueKey, name };

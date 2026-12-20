@@ -116,7 +116,7 @@ describe('pasted result row', () => {
       csv({ case: 'stat-mm-45', build: 'B-unknown', subject_kph: 'fast', warning_modes: 'ok', date: '2026-13-01', source: 'bad ref!' }),
     );
     expect(errors).toEqual([
-      'case: stat-mm-45 is not a case of this approval.',
+      'case: stat-mm-45 is not a test of this approval.',
       'build: B-unknown is not a build Warrant knows.',
       'subject_kph: expected a number from 0 to 200, got "fast".',
       'warning_modes: expected pass or fail, got "ok".',

@@ -14,7 +14,7 @@ export function Ways({ ways, runs: needed }: { ways: WaysView; runs: number }) {
       {ways.studies.map((s) => (
         <SectionMessage key={s.parameter} appearance="information" title={`One study of ${s.label.toLowerCase()} could save ${runs(s.runsSaved)}`}>
           <Text>
-            It would have to cover {s.range} for {s.cases.length === 1 ? 'this case' : `these ${s.cases.length} cases`}, with every other braking value as
+            It would have to cover {s.range} for {s.cases.length === 1 ? 'this test' : `these ${s.cases.length} tests`}, with every other braking value as
             approved. {left(needed - s.runsSaved)}, if its result lets you add the assumption.
           </Text>
           <List type="unordered">

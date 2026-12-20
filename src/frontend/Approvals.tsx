@@ -17,7 +17,7 @@ function Details({ a }: { a: ApprovalView }) {
   return (
     <Stack space="space.150">
       <Text>
-        {VEHICLE[a.category]}: {a.vehicleVariant}. {a.cases} cases ({a.groups.join(', ')}) and {a.runs} runs. Test plan{' '}
+        {VEHICLE[a.category]}: {a.vehicleVariant}. {a.cases} tests ({a.groups.join(', ')}) and {a.runs} runs. Test plan{' '}
         {a.testPlanRevision}. RXSWIN {a.rxswin}. Approved software {a.build}.
       </Text>
       <DynamicTable
@@ -118,7 +118,7 @@ export function Approvals({
       <Stack space="space.050">
         <Heading size="medium">Approvals</Heading>
         <Text>
-          Every update is assessed against one approval: its test cases, the software it was granted for, and the runs driven
+          Every update is assessed against one approval: its tests, the software it was granted for, and the runs driven
           with it.
         </Text>
       </Stack>

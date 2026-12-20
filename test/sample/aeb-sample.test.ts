@@ -19,7 +19,7 @@ describe('revision builds', () => {
 });
 
 describe('AEB sample approval', () => {
-  it('identifies no impact for the infotainment update and carries every case', () => {
+  it('identifies no impact for the infotainment update and carries every test', () => {
     const r = evaluateUpdate(sampleInput('U-101'));
     expect(r.noImpactIdentified).toBe(true);
     expect(r.counts['carried-forward']).toBe(10);
@@ -46,7 +46,7 @@ describe('AEB sample approval', () => {
     expect(new Set(moving.map((c) => c.reason))).toEqual(new Set(['no-assumption-for-case']));
   });
 
-  it('needs evidence for every case once the threshold moves to 0.9 s', () => {
+  it('needs evidence for every test once the threshold moves to 0.9 s', () => {
     const r = evaluateUpdate(sampleInput('U-102', { 'aeb.ttc_brake_s': 0.9 }));
     expect(r.counts['needs-evidence']).toBe(10);
     const assumed = r.cases.find((c) => c.caseId === 'stat-mm-40');

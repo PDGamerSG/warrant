@@ -287,7 +287,7 @@ export function Assessment({
           <Stack space="space.050">
             <Heading size="xsmall">2. Evidence</Heading>
             <Text>
-              From revision {review.revision}: {supported} of {review.view.rows.length} cases keep their evidence,{' '}
+              From revision {review.revision}: {supported} of {review.view.rows.length} tests still count,{' '}
               {review.newRunsNeeded} new runs needed. The rules answer this one; you cannot edit it.
             </Text>
           </Stack>

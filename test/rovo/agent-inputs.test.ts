@@ -53,7 +53,7 @@ describe('words an agent passes on', () => {
     expect(numberFrom(value, unit)).toBe(expected);
   });
 
-  it('does not take "unladen" for maximum mass', () => {
+  it('does not take "unladen" for fully loaded', () => {
     expect(matchCases('stationary 60 unladen', MODELED_CASES).map((c) => c.id)).toEqual(['stat-ro-60']);
     expect(matchCases('stationary 60 unloaded', MODELED_CASES).map((c) => c.id)).toEqual(['stat-ro-60']);
     expect(matchCases('stationary 60 fully laden', MODELED_CASES).map((c) => c.id)).toEqual(['stat-mm-60']);
@@ -76,7 +76,7 @@ describe('words an agent passes on', () => {
 });
 
 describe('a question asked from a re-test task', () => {
-  it('uses the update and the case the task is for', async () => {
+  it('uses the update and the test the task is for', async () => {
     const f = await loaded();
     await confirmTasks(f.deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: ['stat-ro-60'] });
     const context = { jira: { issueKey: 'KAN-3' } };
@@ -103,7 +103,7 @@ describe('creating re-test tasks from chat', () => {
     const f = await loaded();
     const { confirmationCode } = ok(await planRetestTasks(f.deps, { update: 'U-102' }));
     const done = ok(await createRetestTasks(f.deps, { update: 'U-102', confirmationCode }));
-    expect(done).toMatchObject({ revision: 2, results: expect.arrayContaining(['Stationary car, 60 km/h, running order: created as KAN-3']) });
+    expect(done).toMatchObject({ revision: 2, results: expect.arrayContaining(['Stationary car, 60 km/h, driver only: created as KAN-3']) });
     expect(f.jira.issues).toHaveLength(7);
   });
 
@@ -113,7 +113,7 @@ describe('creating re-test tasks from chat', () => {
     expect(f.jira.issues).toHaveLength(2);
   });
 
-  it('creates only the cases of a limited plan', async () => {
+  it('creates only the tests of a limited plan', async () => {
     const f = await loaded();
     const { confirmationCode } = ok(await planRetestTasks(f.deps, { update: 'U-102', cases: 'moving car 30' }));
     ok(await createRetestTasks(f.deps, { update: 'U-102', cases: 'moving car 30', confirmationCode }));
@@ -130,7 +130,7 @@ describe('creating re-test tasks from chat', () => {
     expect(f.jira.issues).toHaveLength(2);
   });
 
-  it('can be limited to some cases', async () => {
+  it('can be limited to some tests', async () => {
     const f = await loaded();
     const plan = ok(await planRetestTasks(f.deps, { update: 'U-102', cases: 'moving car 30' }));
     expect(plan.cases.map((c) => c.caseId)).toEqual(['mov-mm-30', 'mov-ro-30']);
@@ -142,9 +142,9 @@ describe('creating re-test tasks from chat', () => {
     expect(await planRetestTasks(f.deps, { update: 'U-102' })).toEqual({ error: 'Only people who can edit KAN-2 can create its re-test tasks.' });
   });
 
-  it('says when no case needs a task', async () => {
+  it('says when no test needs a task', async () => {
     const f = await loaded();
-    expect(await planRetestTasks(f.deps, { update: 'U-101' })).toEqual({ error: 'No case of U-101 revision 1 needs a re-test.' });
+    expect(await planRetestTasks(f.deps, { update: 'U-101' })).toEqual({ error: 'No test of U-101 revision 1 needs a re-test.' });
   });
 });
 

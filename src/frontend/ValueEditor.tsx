@@ -94,7 +94,7 @@ export function ValueEditor({
               prompt={
                 isDraft
                   ? `What happens to ${updateId} if the ${map.label.toLowerCase()} is ${text} ${map.unit}?`
-                  : `Which braking cases still need runs for ${updateId}, and why?`
+                  : `Which braking tests still need runs for ${updateId}, and why?`
               }
             >
               Ask the Warrant agent
@@ -121,13 +121,13 @@ export function ValueEditor({
           <StackBarChart
             data={map.chart}
             xAccessor="range"
-            yAccessor="cases"
+            yAccessor="tests"
             colorAccessor="state"
             height={230}
             hideMenu
             showBorder={false}
             colorPalette={[
-              { key: 'Keeps evidence', value: '#4BCE97' },
+              { key: 'Still counts', value: '#4BCE97' },
               { key: 'Needs new runs', value: '#F5CD47' },
               { key: 'On hold', value: '#F87168' },
             ]}

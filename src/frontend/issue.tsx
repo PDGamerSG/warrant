@@ -45,7 +45,7 @@ function UpdateSummaryView({ s }: { s: Extract<IssueSummary, { kind: 'update' }>
         <Strong>{s.headline}</Strong>
       </Text>
       <Text>
-        Revision {s.revision} · {s.supported} of {s.total} cases supported · {s.newRunsNeeded} new runs needed
+        Revision {s.revision} · {s.supported} of {s.total} tests still count · {s.newRunsNeeded} new runs needed
       </Text>
       {s.open.length > 0 && (
         <List type="unordered">
@@ -86,7 +86,7 @@ function TaskSummaryView({ s }: { s: Extract<IssueSummary, { kind: 'task' }> }) 
       )}
       <Text>
         {s.stillNeeded
-          ? 'Closing this task does not change the case. Add the result in Warrant.'
+          ? 'Closing this task does not settle the test. Add the result in Warrant.'
           : 'The current revision no longer needs this run.'}
       </Text>
       <OpenWarrant updateId={s.updateId} />
@@ -103,7 +103,7 @@ function ApprovalSummaryView({ s }: { s: Extract<IssueSummary, { kind: 'approval
         </Strong>
       </Text>
       <Text>
-        {s.cases} cases, {s.runs} runs.{' '}
+        {s.cases} tests, {s.runs} runs.{' '}
         {s.updates.length === 0 ? 'No update is assessed against it yet.' : `Updates assessed against it: ${s.updates.join(', ')}.`}
       </Text>
       <Text>Who can open this work item can see the approval in Warrant. Who can edit it can change its assumptions.</Text>

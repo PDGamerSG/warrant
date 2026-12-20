@@ -131,12 +131,12 @@ export function Release({
         <Stack space="space.150">
           <SectionMessage
             appearance={together.lost.length > 0 ? 'warning' : 'information'}
-            title={`Together: ${together.kept} of ${together.total} cases keep their evidence, ${runs(together.runsNeeded)}`}
+            title={`Together: ${together.kept} of ${together.total} tests still count, ${runs(together.runsNeeded)}`}
           >
             <Text>
               {together.lost.length > 0
-                ? `${together.lost.length} ${together.lost.length === 1 ? 'case keeps its' : 'cases keep their'} evidence in each update alone, but not in the release.`
-                : 'No case loses evidence because the updates ship together.'}{' '}
+                ? `${together.lost.length} ${together.lost.length === 1 ? 'test still counts' : 'tests still count'} in each update alone, but not in the release.`
+                : 'Shipping the updates together costs no extra test.'}{' '}
               The release changes: {together.changes.join('; ')}.
             </Text>
           </SectionMessage>
@@ -145,7 +145,7 @@ export function Release({
             head={{
               cells: [
                 { key: 'what', content: 'Update' },
-                { key: 'kept', content: 'Keeps evidence' },
+                { key: 'kept', content: 'Still counts' },
                 { key: 'runs', content: 'New runs' },
               ],
             }}
@@ -177,7 +177,7 @@ export function Release({
           />
           {together.lost.length > 0 && (
             <Stack space="space.050">
-              <Heading size="small">Evidence lost by shipping together</Heading>
+              <Heading size="small">Tests lost by shipping together</Heading>
               <List type="unordered">
                 {together.lost.map((c) => (
                   <ListItem key={c.caseId}>

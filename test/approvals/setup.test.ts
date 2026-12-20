@@ -26,7 +26,7 @@ const software = (key: string, from: string, to: string) => ({
 });
 
 describe('checking an approval before it is stored', () => {
-  it('accepts the van example: 22 cases, 44 runs, every case complete', () => {
+  it('accepts the van example: 22 tests, 44 runs, every test complete', () => {
     const r = checked({});
     if (!r.ok) throw new Error(r.errors.join('\n'));
     expect(r.check).toEqual({ cases: 22, runs: 44, complete: 22, warnings: [] });
@@ -61,17 +61,17 @@ describe('checking an approval before it is stored', () => {
     expect(errorsOf({ software: only })).toEqual(['Software values: at least one value or component must affect braking.']);
   });
 
-  it('refuses runs on other software or for cases the approval does not have', () => {
+  it('refuses runs on other software or for tests the approval does not have', () => {
     expect(errorsOf({ build: 'OTHER-1' })[0]).toBe('Test runs: Row 1, build: VAN-SW-2026.1 is not a build Warrant knows.');
-    expect(errorsOf({ groups: ['car'] })[0]).toBe('Test runs: Row 21, case: n1-ped-mm-20 is not a case of this approval.');
+    expect(errorsOf({ groups: ['car'] })[0]).toBe('Test runs: Row 21, case: n1-ped-mm-20 is not a test of this approval.');
   });
 
-  it('warns about cases without a pair and runs that cannot count, but lets them through', () => {
+  it('warns about tests without a pair and runs that cannot count, but lets them through', () => {
     const lines = draft.runs.split('\n');
     const oneMissing = checked({ runs: lines.filter((_, i) => i !== 2).join('\n') });
     expect(oneMissing.ok && oneMissing.check).toMatchObject({
       complete: 21,
-      warnings: ['No accepted pair of runs for one case: Van: stationary car, 20 km/h, maximum mass.'],
+      warnings: ['No accepted pair of runs for one test: Van: stationary car, 20 km/h, fully loaded.'],
     });
     const otherPlan = checked({ testPlanRevision: 'TP-VAN-02' });
     expect(otherPlan.ok && otherPlan.check.complete).toBe(0);
@@ -121,7 +121,7 @@ describe('an approval of your own', () => {
     expect(runsNeeded(review.result.cases)).toBe(24);
   });
 
-  it('can carry the crossing cases with an assumption added to it, and loses them when it is withdrawn', async () => {
+  it('can carry the crossing tests with an assumption added to it, and loses them when it is withdrawn', async () => {
     const { store, deps, catalog } = await withVan();
     const update = await createUpdate(deps, PLAN, catalog, { title: 'Earlier crossing brake', edits: { 'aeb.crossing_ttc_s': 1.1 }, components: {}, retryOf: null });
     if (!update.ok) throw new Error(update.error);

@@ -51,8 +51,8 @@ describe('files on a work item', () => {
   });
 
   it('reads the file itself, not the address it redirects to', async () => {
-    answer(200, 'case,build\n');
-    expect(await new ForgeJira().readAttachment('31')).toBe('case,build\n');
+    answer(200, 'test,build\n');
+    expect(await new ForgeJira().readAttachment('31')).toBe('test,build\n');
     expect(requestJira.mock.calls[0]![0]).toBe('/rest/api/3/attachment/content/31?redirect=false');
     await expect(new ForgeJira().readAttachment('31/../../x')).rejects.toThrow('Invalid attachment ID.');
   });

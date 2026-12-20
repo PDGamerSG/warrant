@@ -91,7 +91,7 @@ export function toTestPlan(result: UpdateResult, { approval, revision }: Pick<Ev
       return [
         {
           load,
-          title: `${load === 'max-mass' ? 'Maximum mass' : 'Running order'}, ${GROUP_LABEL[group]} tests`,
+          title: `${load === 'max-mass' ? 'Fully loaded' : 'Driver only'}, ${GROUP_LABEL[group]} tests`,
           setup: `Offset at most ${maxOffsetM} m, light above ${aboveLux.toLocaleString('en-US')} lux, dry surface, 0 to 45 °C, at least 2 s straight approach and 4 s to collision at the start.`,
           runs: items.reduce((n, i) => n + i.runs, 0),
           items,

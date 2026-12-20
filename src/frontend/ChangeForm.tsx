@@ -82,8 +82,8 @@ export function TrialAnswer({ trial, busy }: { trial: TrialView | null; busy: bo
   if (!trial) {
     return busy ? (
       <Inline space="space.100" alignBlock="center">
-        <Spinner size="small" label="Deciding the cases" />
-        <Text>Deciding the cases…</Text>
+        <Spinner size="small" label="Deciding the tests" />
+        <Text>Deciding the tests…</Text>
       </Inline>
     ) : null;
   }

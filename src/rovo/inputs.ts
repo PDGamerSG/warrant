@@ -96,7 +96,7 @@ export function matchCases(text: string, cases: readonly TestCase[]): TestCase[]
   const stationary = /stationary|standing|stopped/.test(t);
   const moving = /moving/.test(t);
   const maxMass = /\b(max|maximum|laden|loaded|gross)\b/.test(t);
-  const running = /running|unladen|unloaded|empty/.test(t);
+  const running = /running|unladen|unloaded|empty|driver only/.test(t);
   const pedestrian = /pedestrian|child|walk/.test(t);
   const bicycle = /bicycle|bike|cycl/.test(t);
   const speeds = (t.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);

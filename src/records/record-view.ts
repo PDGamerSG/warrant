@@ -38,7 +38,7 @@ function attention({ snapshot, answers }: AssessmentRecord): string[] {
   const answered = answers.authorityStatus === 'conformity-accepted' || answers.authorityStatus === 'extension-granted';
   const tooMany = failedShares(snapshot.runCounts ?? (snapshot.failedRuns ? { car: snapshot.failedRuns } : {})).filter((s) => s.aboveLimit);
   const notes: Array<[boolean, string]> = [
-    [open.length > 0, `${open.length} ${open.length === 1 ? 'case still needs' : 'cases still need'} ${runs} new ${runs === 1 ? 'run' : 'runs'}.`],
+    [open.length > 0, `${open.length} ${open.length === 1 ? 'test still needs' : 'tests still need'} ${runs} new ${runs === 1 ? 'run' : 'runs'}.`],
     ...tooMany.map((s): [boolean, string] => [true, `More than ${s.limit}% of the ${GROUP_LABEL[s.group]} runs failed (R152 6.10.1).`]),
     [
       answers.affectsType === 'yes' && answers.authorityStatus === 'not-notified',
@@ -51,7 +51,7 @@ function attention({ snapshot, answers }: AssessmentRecord): string[] {
     [answers.changesApprovalParameter === 'yes' && answers.approvalSought === 'no', 'An approval parameter changes, but approval was not sought.'],
     [answers.authorityStatus === 'extension-granted' && answers.approvalSought === 'no', 'An extension is recorded, but approval was not sought.'],
     [rxswinMustChange(snapshot.approval.rxswin, answers.rxswinAfter, answers.authorityStatus), 'An extension was granted, so the RXSWIN has to change (R156 7.2.1.2.1).'],
-    [answered && open.length > 0, 'The authority has answered while cases are still open.'],
+    [answered && open.length > 0, 'The authority has answered while tests are still open.'],
   ];
   return notes.filter(([applies]) => applies).map(([, text]) => text);
 }
@@ -66,7 +66,7 @@ export function toRecordViews(records: AssessmentRecord[], { vector: now, catalo
         id: r.id,
         revision: r.revision,
         ...status(r, i === records.length - 1, now, result),
-        summary: `${supported} of ${cases.length} cases keep their evidence`,
+        summary: `${supported} of ${cases.length} tests still count`,
         digest: r.digest,
         digestVerified: isIntact(r),
         resealed: r.resealed ?? null,

@@ -31,7 +31,7 @@ describe('starting from a work item that is already in Jira', () => {
       read: { changes: [{ key: 'aeb.ttc_brake_s', to: 1.1, quote: 'Change the brake threshold from 1.2 s to 1.1 s' }] },
     });
     expect(await tryChange(f.deps, SAMPLE_CATALOG, { parameters: { 'aeb.ttc_brake_s': 1.1 }, components: {} })).toMatchObject({
-      headline: '5 of 10 cases keep their evidence: drive 9 new runs, not 20',
+      headline: '5 of 10 tests still count: drive 9 new runs, not 20',
       kept: 5,
       total: 10,
       runsNeeded: 9,

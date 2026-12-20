@@ -8,8 +8,8 @@ import { type CaseResult, type CaseState, type NeedsEvidenceReason, type UpdateR
 import { withUnit } from './format';
 
 export const STATE_LABEL: Record<CaseState, string> = {
-  'carried-forward': 'Keeps evidence',
-  'carried-forward-under-assumption': 'Keeps, by assumption',
+  'carried-forward': 'Still counts',
+  'carried-forward-under-assumption': 'Still counts, by assumption',
   'needs-evidence': 'Needs new runs',
   'on-hold': 'On hold',
   'evidence-restricted': 'Evidence restricted',
@@ -19,14 +19,14 @@ export const STATE_LABEL: Record<CaseState, string> = {
 const REASON_TEXT: Record<NeedsEvidenceReason, string> = {
   'second-run-needed': 'Only one passing run matches the new build; R152 6.10 needs two.',
   'passes-before-failure': 'The passing runs were driven before a failure that was not a test-setup fault.',
-  'failed-on-new-values': 'A run on the new values failed, so the assumption no longer covers this case.',
+  'failed-on-new-values': 'A run on the new values failed, so the assumption no longer covers this test.',
   'assumption-has-failures': "The assumption's range also contains failed runs.",
   'outside-assumption-range': "The new value is outside the assumption's range.",
   'assumption-baseline-mismatch': "Another braking value differs from what the assumption states.",
-  'no-assumption-for-case': 'This value changed, and no assumption names this case.',
+  'no-assumption-for-case': 'This value changed, and no assumption names this test.',
   'multiple-parameters-changed': 'More than one braking value changed; assumptions never combine.',
   'component-changed': 'The braking software itself changed.',
-  'no-compatible-evidence': 'No compatible runs exist for this case.',
+  'no-compatible-evidence': 'No compatible runs exist for this test.',
 };
 
 export interface CitedEvidence {
@@ -76,10 +76,10 @@ function why(c: CaseResult, assumptionParam?: string): string {
       return REASON_TEXT[c.reason ?? 'no-compatible-evidence'];
     case 'on-hold':
       return c.holdReason === 'failed-twice'
-        ? 'Two runs that count for this case failed; R152 6.10.1 allows one repeat.'
-        : 'A run that counts for this case failed and its cause is not documented.';
+        ? 'Two runs that count for this test failed; R152 6.10.1 allows one repeat.'
+        : 'A run that counts for this test failed and its cause is not documented.';
     case 'evidence-restricted':
-      return "You can't open some of the evidence for this case.";
+      return "You can't open some of the evidence for this test.";
     case 'unable-to-verify':
       return 'A source record could not be read.';
   }
@@ -102,13 +102,13 @@ function headline(result: UpdateResult, supported: number): string {
   const total = result.cases.length;
   if (supported === total) {
     return result.noImpactIdentified
-      ? `No impact identified: all ${total} cases keep their evidence`
-      : `All ${total} cases keep their evidence`;
+      ? `No impact identified: all ${total} tests still count`
+      : `All ${total} tests still count`;
   }
   const runs = runsNeeded(result.cases);
   const held = result.counts['on-hold'];
   const work = runs > 0 ? `drive ${runs} new ${runs === 1 ? 'run' : 'runs'}, not ${total * 2}` : 'no new runs needed';
-  return `${supported} of ${total} cases keep their evidence: ${work}${held > 0 ? `; ${held} on hold` : ''}`;
+  return `${supported} of ${total} tests still count: ${work}${held > 0 ? `; ${held} on hold` : ''}`;
 }
 
 /** Failed runs against the share R152 6.10.1 allows in each test group, once there are any. */
@@ -177,7 +177,7 @@ export function toUpdateView(result: UpdateResult, input: EvaluateInput): Update
 
   const supported = result.counts['carried-forward'] + result.counts['carried-forward-under-assumption'];
   const total = result.cases.length;
-  const parts = [`${supported} of ${total} cases keep their evidence`, `${result.counts['needs-evidence']} need new runs`, `${result.counts['on-hold']} on hold`];
+  const parts = [`${supported} of ${total} tests still count`, `${result.counts['needs-evidence']} need new runs`, `${result.counts['on-hold']} on hold`];
   const hidden = result.counts['evidence-restricted'] + result.counts['unable-to-verify'];
   if (hidden > 0) parts.push(`${hidden} not visible`);
 

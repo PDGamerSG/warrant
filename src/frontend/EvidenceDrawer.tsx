@@ -28,8 +28,8 @@ import type { CaseDetail, DrawerEvidence, EvidenceRole } from '../view/case-deta
 import type { UpdateViewRow } from '../view/update-view';
 
 const ROLE_TEXT: Record<EvidenceRole, string> = {
-  holds: 'Holds the case',
-  supports: 'Supports the case',
+  holds: 'Holds this test',
+  supports: 'Counts for this test',
   considered: 'Considered',
   'set-aside': 'Set aside',
 };
@@ -115,7 +115,7 @@ function ResolutionForm({
       <Heading size="xsmall">Record a resolution for {refName}</Heading>
       <Text>
         Say what caused the failure. R152 6.10.2 has the cause analysed together with the Technical Service. This ends the
-        hold, but a run on the new values failed, so the case then needs two passing runs on them. It cannot be edited later.
+        hold, but a run on the new values failed, so the test then needs two passing runs on them. It cannot be edited later.
       </Text>
       <RadioGroup
         name={`resolution-kind-${runId}`}
@@ -197,13 +197,13 @@ export function EvidenceDrawer({
 
           {detail.restricted && (
             <SectionMessage appearance="warning" title="Evidence restricted">
-              <Text>You can't open some of the evidence for this case, so Warrant shows nothing derived from it.</Text>
+              <Text>You can't open some of the evidence for this test, so Warrant shows nothing derived from it.</Text>
             </SectionMessage>
           )}
 
           {recorded && (
             <SectionMessage appearance="success" title="Resolution recorded">
-              <Text>The case has been evaluated again on the remaining runs.</Text>
+              <Text>The test has been evaluated again on the remaining runs.</Text>
             </SectionMessage>
           )}
 
@@ -235,7 +235,7 @@ export function EvidenceDrawer({
             <SectionMessage appearance="information" title={`Assumption used: ${detail.assumption.id}`}>
               <Text>
                 An engineer accepted that results do not change while the {detail.assumption.parameter.toLowerCase()} stays in{' '}
-                {detail.assumption.range}. It names {detail.assumption.caseIds.length} cases and fixes every other braking
+                {detail.assumption.range}. It names {detail.assumption.caseIds.length} tests and fixes every other braking
                 value.
               </Text>
               <Text>{detail.assumption.basis}</Text>
@@ -249,7 +249,7 @@ export function EvidenceDrawer({
             <Stack space="space.200">
               <Heading size="small">Runs and reports</Heading>
               {detail.evidence.length === 0 ? (
-                <Text>No runs or reports exist for this case.</Text>
+                <Text>No runs or reports exist for this test.</Text>
               ) : (
                 detail.evidence.map((item) => <EvidenceItem key={item.id} item={item} />)
               )}
@@ -260,7 +260,7 @@ export function EvidenceDrawer({
             <Stack space="space.100">
               <Heading size="small">Resolution history</Heading>
               {detail.resolutions.length === 0 ? (
-                <Text>No resolutions recorded for this case.</Text>
+                <Text>No resolutions recorded for this test.</Text>
               ) : (
                 detail.resolutions.map((r) => (
                   <Stack key={r.id} space="space.050">

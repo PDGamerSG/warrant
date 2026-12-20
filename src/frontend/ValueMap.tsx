@@ -8,8 +8,8 @@ export function ValueMap({ map }: { map: MapView }) {
   const head = {
     cells: [
       { key: 'range', content: map.label },
-      { key: 'keep', content: 'Cases that keep evidence' },
-      { key: 'needs', content: 'Cases that need new runs' },
+      { key: 'keep', content: 'Tests that still count' },
+      { key: 'needs', content: 'Tests that need new runs' },
       { key: 'hold', content: 'On hold' },
       { key: 'runs', content: 'New runs needed' },
     ],

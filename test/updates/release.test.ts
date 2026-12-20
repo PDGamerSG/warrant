@@ -25,7 +25,7 @@ describe('several updates in one release', () => {
     await loadSample(f.deps, PLAN);
   });
 
-  it('finds the cases that keep their evidence in each update alone, but not together', async () => {
+  it('finds the tests that keep their evidence in each update alone, but not together', async () => {
     const warning = await add('Earlier warning', { 'aeb.warn_lead_s': 2.2 });
     const release = await check('U-102', warning);
     expect(release.parts).toMatchObject([

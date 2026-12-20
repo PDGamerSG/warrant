@@ -115,7 +115,7 @@ export async function saveAssessment(deps: AssessDeps, request: AssessRequest): 
   const stale: AssessOutcome = {
     ok: false,
     stale: true,
-    error: `${request.updateId} or its evidence changed since you opened it. Reload, check the cases and assess again.`,
+    error: `${request.updateId} or its evidence changed since you opened it. Reload, check the tests and assess again.`,
   };
   const { vector } = review;
   if (vector.revision !== request.revision || vector.evidence !== request.evidence || vector.assumptions !== request.assumptions) return stale;

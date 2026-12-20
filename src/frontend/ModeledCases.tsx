@@ -28,7 +28,7 @@ export function ModeledCases({ caseIds }: { caseIds: string[] }) {
     key: c.id,
     cells: [
       { key: 'scenario', content: SCENARIO_LABEL[c.scenario] },
-      { key: 'load', content: c.load === 'max-mass' ? 'Maximum mass' : 'Mass in running order' },
+      { key: 'load', content: c.load === 'max-mass' ? 'Fully loaded' : 'Driver only' },
       { key: 'subject', content: speed(c.subjectSpeed) },
       { key: 'target', content: c.targetSpeed ? speed(c.targetSpeed) : 'Stationary' },
       { key: 'limit', content: limitAtNominal(c) },
@@ -41,35 +41,35 @@ export function ModeledCases({ caseIds }: { caseIds: string[] }) {
         <Heading size="small">Words used here</Heading>
         <Text>
           <Strong>Case:</Strong> one test the regulation asks for: a target, a speed and how heavily the car is loaded.
-          Each case needs two passing runs.
+          Each test needs two passing runs.
         </Text>
         <Text>
-          <Strong>Maximum mass and running order:</Strong> the car fully loaded, and the car ready to drive with almost
+          <Strong>Fully loaded and driver only:</Strong> the car fully loaded, and the car ready to drive with almost
           nothing in it.
         </Text>
         <Text>
-          <Strong>Keeps evidence:</Strong> two earlier passing runs were driven with exactly the new braking values.
+          <Strong>Still counts:</Strong> two earlier passing runs were driven with exactly the new braking values.
         </Text>
         <Text>
-          <Strong>Keeps, by assumption:</Strong> one value differs, and a named engineer accepted that results do not change
+          <Strong>Still counts, by assumption:</Strong> one value differs, and a named engineer accepted that results do not change
           within a stated range (EQ-1, EQ-2). Assumptions never combine, and one ends when a run on the new value fails.
         </Text>
         <Text>
-          <Strong>On hold:</Strong> a run that counts for the case failed, and nobody has documented why.
+          <Strong>On hold:</Strong> a run that counts for the test failed, and nobody has documented why.
         </Text>
         <Text>
           <Strong>RXSWIN:</Strong> the software number UN R156 uses to tie a car's software to its approval.
         </Text>
       </Stack>
       <Stack space="space.050">
-        <Heading size="small">The {cases.length} cases of this approval</Heading>
+        <Heading size="small">The {cases.length} tests of this approval</Heading>
         <Text>
           From {R152_SOURCE}. A run passes only if every check does: impact speed, warning timing, warning modes, braking
-          demand and activation. Warrant also models the pedestrian and bicycle tests and the tests for vans, 44 cases in all,
+          demand and activation. Warrant also models the pedestrian and bicycle tests and the tests for vans, 44 tests in all,
           for approvals you set up yourself.
         </Text>
       </Stack>
-      <DynamicTable label="Cases of this approval" head={head} rows={rows} />
+      <DynamicTable label="Tests of this approval" head={head} rows={rows} />
     </Stack>
   );
 }
