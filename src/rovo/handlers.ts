@@ -2,7 +2,7 @@
 
 import { NeedsAuthenticationError } from '@forge/api';
 import { appDeps, schemaReady } from '../app/deps';
-import { checkReleaseAnswer, compareWays, createRetestTasks, explainCase, getTestPlan, getUpdateEvidence, listUpdates, mapParameter, planRetestTasks, previewChange, type AnswerDeps } from './answers';
+import { assessChange, checkReleaseAnswer, compareWays, createRetestTasks, explainCase, getTestPlan, getUpdateEvidence, listUpdates, mapParameter, planRetestTasks, previewChange, trackChange, type AnswerDeps } from './answers';
 import type { ActionPayload } from './inputs';
 
 type Answer = (deps: AnswerDeps, payload: ActionPayload) => Promise<object>;
@@ -29,6 +29,8 @@ export const updateEvidenceAction = action(getUpdateEvidence);
 export const explainCaseAction = action(explainCase);
 export const previewChangeAction = action(previewChange);
 export const mapParameterAction = action(mapParameter);
+export const assessChangeAction = action(assessChange);
+export const trackChangeAction = action(trackChange);
 export const checkReleaseAction = action(checkReleaseAnswer);
 export const compareWaysAction = action(compareWays);
 export const testPlanAction = action(getTestPlan);

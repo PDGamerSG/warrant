@@ -11,6 +11,10 @@ export interface ActionPayload {
   confirmationCode?: unknown;
   parameter?: unknown;
   value?: unknown;
+  /** A software change in plain words. */
+  change?: unknown;
+  approval?: unknown;
+  workItem?: unknown;
   /** What Rovo adds when the chat is open beside an issue. */
   context?: { jira?: { issueKey?: unknown } };
 }

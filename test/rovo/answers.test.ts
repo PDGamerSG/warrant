@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MODELED_CASES } from '../../src/engine/regulation';
-import { checkReleaseAnswer, compareWays, explainCase, getUpdateEvidence, listUpdates, mapParameter, previewChange } from '../../src/rovo/answers';
+import { exampleApproval } from '../../src/approvals/example';
+import { createApproval } from '../../src/approvals/setup';
+import { assessChange, checkReleaseAnswer, compareWays, explainCase, getUpdateEvidence, listUpdates, mapParameter, previewChange, trackChange } from '../../src/rovo/answers';
 import { matchCases } from '../../src/rovo/inputs';
 import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
@@ -236,5 +238,100 @@ describe('map a parameter', () => {
     ]);
     expect(answer.fewestNewRuns).toEqual({ newRunsNeeded: 9, values: ['exactly 1.1 s'] });
     expect(answer.valueBeforeTheUpdate).toBe('1.2 s');
+  });
+});
+
+describe('a change request in plain words', () => {
+  const from = (issueKey: string) => ({ context: { jira: { issueKey } } });
+
+  it('reads the open work item and answers without saving', async () => {
+    const f = await loaded();
+    const issue = f.jira.write('Brake later on motorways', 'Change the brake threshold from 1.2 s to 1.1 s.');
+    const answer = await assessChange(f.deps, from(issue.key));
+    if ('error' in answer) throw new Error(answer.error);
+    expect(answer).toMatchObject({
+      workItem: issue.key,
+      approval: 'Sample M1 AEBS approval (fictional)',
+      changes: ['Brake threshold: 1.2 s to 1.1 s'],
+      readFrom: ['Change the brake threshold from 1.2 s to 1.1 s'],
+      supportedCases: 5,
+      cases: 10,
+      newRunsNeeded: 9,
+      openCases: { length: 5 },
+      saved: false,
+      confirmationCode: expect.stringMatching(/^[0-9a-f]{8}$/),
+    });
+    expect(answer.ask).toContain(issue.key);
+    expect(await f.store.listUpdates()).toHaveLength(2);
+  });
+
+  it('answers for words alone, and then offers no tracking', async () => {
+    const f = await loaded();
+    const answer = await assessChange(f.deps, { change: 'warning lead time 2.2 s' });
+    expect(answer).toMatchObject({ supportedCases: 10, newRunsNeeded: 0, workItem: null });
+    expect(answer).not.toHaveProperty('confirmationCode');
+  });
+
+  it('lets the words win over the text of the work item', async () => {
+    const f = await loaded();
+    const issue = f.jira.write('Brake later', 'Change the brake threshold from 1.2 s to 1.1 s.');
+    expect(await assessChange(f.deps, { change: 'brake threshold 0.9 s', ...from(issue.key) })).toMatchObject({ workItem: issue.key, newRunsNeeded: 20 });
+  });
+
+  it('says what it could not read instead of guessing', async () => {
+    const f = await loaded();
+    const issue = f.jira.write('Brake a little later', 'Lower the brake threshold by 0.1 s.');
+    expect(await assessChange(f.deps, from(issue.key))).toEqual({
+      error: 'Warrant could not read a new value with certainty. Brake threshold: The text gives a difference, not the new value. Ask the user for the new value and pass it as the change, such as "brake threshold 1.1 s".',
+    });
+    const other = f.jira.write('Buy coffee');
+    expect(await assessChange(f.deps, from(other.key))).toEqual({
+      error: 'No software value or component of the approval is named there. It has: brake threshold, warning lead time, highest active speed, braking controller, media app. Ask the user what changes.',
+    });
+    expect(await assessChange(f.deps, {})).toEqual({ error: 'Say what changes, such as "brake threshold 1.1 s", or open the work item that describes it.' });
+  });
+
+  it('does not answer on part of a change', async () => {
+    const f = await loaded();
+    const issue = f.jira.write('Two changes', 'Brake threshold to 1.1 s. Lower the warning lead time by 0.2 s.');
+    expect(await assessChange(f.deps, from(issue.key))).toMatchObject({ error: expect.stringContaining('Warning lead time') });
+  });
+
+  it('asks which approval when the change fits several', async () => {
+    const f = await loaded();
+    await createApproval(f.deps, PLAN, exampleApproval(), '2026-12-19', null);
+    expect(await assessChange(f.deps, { change: 'warning lead time 2.4 s' })).toEqual({
+      error: 'This change fits more than one approval: sample-approval (Sample M1 AEBS approval (fictional)) and A-1 (Sample N1 van AEBS approval (fictional)). Ask the user which one, and pass its id.',
+    });
+    expect(await assessChange(f.deps, { change: 'warning lead time 2.4 s', approval: 'A-1' })).toMatchObject({ cases: 22 });
+  });
+
+  it('points to the update when the work item is already assessed', async () => {
+    const f = await loaded();
+    expect(await assessChange(f.deps, from('KAN-2'))).toEqual({ error: 'KAN-2 is already assessed as U-102. Call get-update-evidence for it.' });
+  });
+
+  it('tracks the work item only with the code of that answer', async () => {
+    const f = await loaded();
+    const issue = f.jira.write('Brake later on motorways', 'Change the brake threshold from 1.2 s to 1.1 s.');
+    expect(await trackChange(f.deps, from(issue.key))).toMatchObject({ error: expect.stringContaining('assess-change') });
+    const answer = await assessChange(f.deps, from(issue.key));
+    if ('error' in answer) throw new Error(answer.error);
+    const code = answer.confirmationCode!;
+    expect(await trackChange(f.deps, { change: 'brake threshold 0.9 s', workItem: issue.key, confirmationCode: code })).toMatchObject({ error: expect.stringContaining('does not fit') });
+    expect(await f.store.listUpdates()).toHaveLength(2);
+    expect(await trackChange(f.deps, { workItem: issue.key, confirmationCode: code })).toMatchObject({ update: 'U-103', issue: issue.key, newRunsNeeded: 9 });
+    expect(await f.store.getUpdate('U-103')).toMatchObject({ issueKey: issue.key, summary: 'Brake later on motorways' });
+  });
+
+  it('gives no code to someone who cannot edit the work item, and nothing about one they cannot open', async () => {
+    const f = await loaded();
+    const issue = f.jira.write('Brake later', 'Brake threshold to 1.1 s');
+    f.jira.readOnly.add(issue.id);
+    const answer = await assessChange(f.deps, from(issue.key));
+    expect(answer).toMatchObject({ newRunsNeeded: 9, ask: expect.stringContaining('cannot edit') });
+    expect(answer).not.toHaveProperty('confirmationCode');
+    f.jira.hidden.add(issue.id);
+    expect(await assessChange(f.deps, from(issue.key))).toEqual({ error: `There is no work item ${issue.key} that you can open.` });
   });
 });

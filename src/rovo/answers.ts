@@ -1,5 +1,6 @@
 // The answers behind the Rovo agent, the skill and the MCP tools. All but
-// createRetestTasks are read-only, and that one needs a code from its own preview.
+// createRetestTasks and trackChange are read-only, and those two need a code from
+// their own preview.
 // The engine computes every state; the agent only phrases it. Each answer is
 // checked against what the signed-in user can open in Jira, and names the
 // revision it was computed for.
@@ -7,6 +8,7 @@
 import { runsNeeded } from '../engine/effort';
 import { evidenceMap } from '../engine/evidence-map';
 import { caseLabel } from '../engine/regulation';
+import type { BuildChange } from '../engine/revision';
 import type { CaseResult } from '../engine/types';
 import type { CreateOnceDeps } from '../jira/create-once';
 import { runPreflight } from '../jira/preflight';
@@ -16,6 +18,7 @@ import { confirmTasks, TASKABLE, type TaskOutcome } from '../tasks/confirm';
 import { visibleUpdates } from '../updates/access';
 import { checkRelease, listed } from '../updates/release';
 import { loadReview, type Review } from '../updates/review';
+import { openCatalogs, readAgainst, readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
 import { toCaseDetails } from '../view/case-detail';
 import { editableParameters, parseEdits, type EditableParameter } from '../view/edits';
 import { rangeText, withUnit } from '../view/format';
@@ -336,6 +339,107 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
       conflicts.length > 0
         ? 'One car cannot have both values, so these updates cannot be decided as one release until one of them changes.'
         : 'Nothing was saved. To plan the runs of the release, assess it as one update on the Warrant page, under All updates.',
+  };
+}
+
+const SAY_WHAT = 'Say what changes, such as "brake threshold 1.1 s", or open the work item that describes it.';
+
+/** A change nobody has saved: the words of the user, or the text of the work item they have open. */
+async function readRequest(deps: AnswerDeps, payload: ActionPayload) {
+  const key = words(payload.workItem) || contextIssueKey(payload);
+  const said = words(payload.change);
+  if (!key && !said) return { error: SAY_WHAT };
+
+  const catalogs = await openCatalogs(deps);
+  const named = words(payload.approval).toLowerCase();
+  const wanted = named ? catalogs.find(({ approval }) => approval.id.toLowerCase() === named || approval.name.toLowerCase() === named) : undefined;
+  if (named && !wanted) return { error: `There is no approval ${words(payload.approval)} that you can open. You can open ${listed(catalogs.map((c) => c.approval.id))}.` };
+
+  const item = key ? await readWorkItem(deps, key, wanted?.approval.id) : null;
+  if (item && !item.ok) return { error: item.error };
+  // Words alone can be asked while an update is open; only its own text is no new request.
+  if (item?.tracked && !said) {
+    const { tracked: t, issue } = item;
+    if (t.kind === 'approval') return { error: `${issue.key} is approval ${t.approvalId}, not a change request. ${SAY_WHAT}` };
+    return { error: `${issue.key} is ${t.kind === 'task' ? 'a re-test task of' : 'already assessed as'} ${t.updateId}. Call get-update-evidence for it.` };
+  }
+
+  const reading = said ? readAgainst(catalogs, said, wanted?.approval.id) : item!;
+  const { changes, unclear, warnings } = reading.read;
+  if (unclear.length > 0) {
+    const problems = unclear.map((u) => `${u.label}: ${u.why}`).join(' ');
+    return {
+      error: `Warrant could not read a new value with certainty. ${problems} Ask the user for the new value and pass it as the change, such as "brake threshold 1.1 s".`,
+    };
+  }
+  const catalog = catalogs.find((c) => c.approval.id === reading.approvalId)!;
+  if (changes.length === 0) {
+    const names = [...catalog.parameters.filter((p) => p.tryable), ...catalog.components].map((d) => d.label.toLowerCase());
+    return { error: `No software value or component of the approval is named there. It has: ${names.join(', ')}. Ask the user what changes.` };
+  }
+  const best = reading.fits.filter((f) => f.changes === reading.fits[0]!.changes);
+  if (!wanted && best.length > 1) {
+    return { error: `This change fits more than one approval: ${listed(best.map((f) => `${f.id} (${f.name})`))}. Ask the user which one, and pass its id.` };
+  }
+
+  const pick = (kind: 'parameter' | 'component') => changes.filter((c) => c.kind === kind).map((c) => [c.key, c.to] as const);
+  const change: BuildChange = { parameters: Object.fromEntries(pick('parameter')), components: Object.fromEntries(pick('component')) as Record<string, string> };
+  const issue = item && !item.tracked ? item : null;
+  // It covers the work item, the approval and the change, so a "yes" to one answer cannot save another.
+  const code = issue?.canEdit ? digestOf({ issue: issue.issue.id, approval: catalog.approval.id, change }).slice(0, 8) : null;
+  return { issue, catalog, change, quotes: changes.map((c) => c.quote), warnings, trial: await tryChange(deps, catalog, change), code };
+}
+
+/** Answers for a change described in a work item or in words. Saves nothing. */
+export async function assessChange(deps: AnswerDeps, payload: ActionPayload) {
+  const r = await readRequest(deps, payload);
+  if (failed(r)) return r;
+  const { issue, catalog, trial, code } = r;
+  const key = issue?.issue.key ?? null;
+  return {
+    workItem: key,
+    approval: catalog.approval.name,
+    approvalId: catalog.approval.id,
+    changes: trial.changes,
+    readFrom: r.quotes,
+    ...(r.warnings.length > 0 && { warnings: r.warnings }),
+    finding: trial.headline,
+    supportedCases: trial.kept,
+    cases: trial.total,
+    newRunsNeeded: trial.runsNeeded,
+    openCases: trial.open.map((c) => ({ case: c.caseLabel, state: c.stateLabel, why: c.why })),
+    ...(trial.declarations.length > 0 && { declarations: trial.declarations.map((d) => `${d.item}: ${d.says}, by ${d.by} on ${d.date}. ${d.basis}`) }),
+    ...(trial.activationRangeChanged && { alsoNote: 'The speed range of emergency braking changes. Warrant does not judge this; a reviewer has to.' }),
+    saved: false,
+    ...(code && { confirmationCode: code }),
+    ask: code
+      ? `Show the user what was read and the answer. Then ask whether to track ${key} in Warrant as a software update with exactly these changes. Only if they say yes, call track-change with the confirmation code.`
+      : key
+        ? `Show the user what was read and the answer. They cannot edit ${key}, so they cannot have it tracked.`
+        : 'Show the user what was read and the answer. To track a change, its work item has to be open or named.',
+  };
+}
+
+/** Tracks the work item of an answer as a software update. Needs that answer's code. */
+export async function trackChange(deps: AnswerDeps, payload: ActionPayload) {
+  const given = words(payload.confirmationCode);
+  if (!given) return { error: 'Call assess-change first, show the user its answer and ask. Tracking needs the confirmation code it returns.' };
+  const r = await readRequest(deps, payload);
+  if (failed(r)) return r;
+  if (!r.issue || given !== r.code) {
+    return { error: 'That confirmation code does not fit the work item and the change as they are now. Call assess-change again, show the user the answer and ask again.' };
+  }
+  const { id, key } = r.issue.issue;
+  const done = await trackWorkItem(deps, r.catalog, { issue: { id, key }, change: r.change });
+  if (!done.ok) return { error: done.error };
+  return {
+    update: done.updateId,
+    issue: done.issueKey,
+    revision: 1,
+    changes: r.trial.changes,
+    finding: r.trial.headline,
+    newRunsNeeded: r.trial.runsNeeded,
+    next: r.trial.open.length > 0 ? 'Offer to create the re-test tasks with plan-retest-tasks.' : 'No case needs a new run. The assessment is saved on the Warrant page.',
   };
 }
 
