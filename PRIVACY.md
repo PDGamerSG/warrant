@@ -1,6 +1,6 @@
 # Privacy
 
-What Warrant stores, where, and for how long. Last changed 19 December 2026.
+What Warrant stores, where, and for how long. Last changed 20 December 2026.
 
 ## Where data is kept
 
@@ -21,7 +21,7 @@ Apart from names you type yourself, such as in `declared_by`, Warrant does not s
 
 ## What it may read and write in Jira
 
-Warrant asks for three permissions. With `report:personal-data` it tells Atlassian which account IDs it keeps; see below. With `read:jira-work` and `write:jira-work` it works in Jira. It reads and changes work items as the person using it, within that person's permissions. When someone asks for it, Warrant lists the text files attached to an update and its re-test tasks and reads the one they pick. It attaches a lab sheet or a saved assessment only when someone presses the button. The assessment file contains the account IDs of the people who saved it and who approved the assumptions behind it. Two things run as the app: a check that tells a deleted work item from one the person may not see, and a daily check that comments on an update's work item when an assumption behind it ends or is about to.
+Warrant asks for three permissions. With `report:personal-data` it tells Atlassian which account IDs it keeps; see below. With `read:jira-work` and `write:jira-work` it works in Jira. It reads and changes work items as the person using it, within that person's permissions. When someone asks for it, Warrant lists the text files attached to an update and its re-test tasks and reads the one they pick. When someone opens *Assess braking tests* on a work item, names one on the Warrant page or asks the agent about it, Warrant reads its title and description to find the change. It keeps neither, until someone has it tracked: then it keeps the title and the values. It attaches a lab sheet, a saved assessment or its dossier only when someone presses the button. The assessment file contains the account IDs of the people who saved it and who approved the assumptions behind it. The dossier contains none. Two things run as the app: a check that tells a deleted work item from one the person may not see, and a daily check that comments on an update's work item when an assumption behind it ends or is about to.
 
 ## Closed accounts
 

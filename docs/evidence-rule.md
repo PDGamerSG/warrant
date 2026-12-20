@@ -4,10 +4,12 @@ For one software update revision, the rule decides for each modeled UN R152 case
 
 ## Words
 
+The app says *test* where this page says *case*, *still counts* for *keeps evidence*, *fully loaded* for maximum mass and *driver only* for running order.
+
 - **Case:** a scenario (stationary car, moving car, crossing pedestrian, crossing bicycle), a subject speed with its tolerance, and a load state. All 44 of paragraphs 6.4 to 6.7 are modeled: 22 for passenger cars (M1) and 22 for vans (N1). An approval has the ones it was granted on; the sample has the ten car-to-car cases for passenger cars.
 - **Test group:** car-to-car, pedestrian or bicycle. Failed runs are counted per group.
 - **Run:** one test drive on one build, with the full calibration it was driven with, the measured setup and the result of each check.
-- **Report:** a Technical Service report that records a case as passed for a build. It counts as a pair of runs.
+- **Report:** a Technical Service report that records a case as passed for a build. It counts as a pair of runs. The rule covers it and both implementations test it; the app does not offer a way to enter one yet.
 - **AEB input:** a parameter or component declared to influence emergency braking, or only some test groups of it. For a case, only the inputs that influence its group matter. An item with no declaration influences everything. Saying that an item influences less than everything needs a name, a date and a basis.
 - **Assumption:** a reviewer's statement that, for named cases, results with one parameter anywhere in a range are interchangeable. It must state the value of every other AEB input. It has an author, a basis and an approval date, and can expire or be withdrawn. It is never edited: a withdrawn one stays on record.
 - **Resolution:** a reviewer's documented answer to a failed run, with the Technical Service's reference (R152 6.10.2). It says whether the cause was a fault in the test setup or something else.
@@ -45,6 +47,14 @@ Two per case that needs new runs, or one where a passing run already matches. A 
 
 The rule compares a proposed value only with fixed numbers: the values runs were driven with, the ends of assumption ranges, and assumption baselines. Between two neighbouring numbers no comparison can change, so neither can the answer. Warrant evaluates each of those numbers and one value between each pair. That covers the whole range exactly, without sampling.
 
+## Several updates in one release
+
+The changes of all chosen updates are put on the approved software together, and the rule decides that software like any other. If two updates set one value differently, there is nothing to decide. A test that counts in every update alone but not in the release is named: usually because two values now differ from the tested ones, and assumptions never combine.
+
+## After an extension
+
+Once the newest assessment of an update says that an extension was granted, its software is the approved one and new updates start from it. That changes what an update is compared with on paper. It does not change step 3: every run is still compared with the new software by the values it was driven with.
+
 ## Test conditions
 
 Recorded and checked for each run: subject and target speed with tolerance, load state, lateral offset (0.2 m for cars, 0.1 m for crossing targets), straight approach (2 s), time to collision at the start (4 s), dry surface, slope (1%), temperature (0 to 45 °C), light (above 1,000 lux for cars, 2,000 for crossing targets) and fuel (50%).
@@ -57,6 +67,7 @@ Not recorded, so the lab has to confirm them: visibility (6.1.3), wind (6.1.4), 
 - False reactions (5.1.6 and Annex 3), failure detection, deactivation, and the electronic-systems assessment in Annex 3. A changed brake threshold can affect false reactions. A reviewer must look at them separately.
 - Extra speeds the Technical Service may choose to test (6.4 to 6.7, 6.10.2).
 - Tests under deviating conditions that a Technical Service has agreed to (6.1.6). Warrant sets those runs aside.
+- Whether braking was held until standstill or contact. A run that stays under its impact limit passes here, also if the car eased off early.
 - A decision on the limit for failed runs: 10% for car-to-car and pedestrian tests, 20% for bicycle tests (6.10.1). Warrant shows the share per group, resolved failures included, and warns above the limit.
 - The cause of a failed run that was set aside. R152 6.10.2 asks for it for any failed run.
 - Whether a declaration of influence is right. Engineers make it, and an undeclared item counts as influencing everything.
@@ -64,7 +75,8 @@ Not recorded, so the lab has to confirm them: visibility (6.1.3), wind (6.1.4), 
 ## Editions
 
 - The cases come from UN Regulation No. 152, 02 series of amendments, Supplement 3, as published in [OJ L 2024/2497](https://eur-lex.europa.eu/eli/reg/2024/2497/oj). The sample approval was granted to that edition, and every approval set up in Warrant is assessed against it.
-- Supplement 4 ([ECE/TRANS/WP.29/2025/16](https://docs.un.org/en/ECE/TRANS/WP.29/2025/16)) adds paragraph 6.11: validated virtual testing for some of these tests. For an extension, the share of driven tests is agreed with the authority or its Technical Service. Warrant counts driven runs only.
-- UN Regulation No. 156 is published in OJ L 82, 9.3.2021, as 2021/388. Its 01 series ([ECE/TRANS/WP.29/2025/142](https://docs.un.org/en/ECE/TRANS/WP.29/2025/142)) inserts a paragraph, so 7.1.1.9 (b) becomes 7.1.1.10 (b). Approvals to the original version remain valid and can be extended.
+- Supplement 4 ([ECE/TRANS/WP.29/2025/16](https://docs.un.org/en/ECE/TRANS/WP.29/2025/16), in force since 26 September 2025) adds paragraph 6.11: validated virtual testing for some of these tests. At least 30% of the required tests stay physical; for an extension the share may be lower and is agreed with the authority or its Technical Service (6.11.3.1). Warrant counts driven runs only.
+- Supplement 5 ([ECE/TRANS/WP.29/2025/91](https://docs.un.org/en/ECE/TRANS/WP.29/2025/91), in force since 11 January 2026) changes only when the system switches itself on again (5.4.1.1). Neither supplement changes a speed or a limit.
+- UN Regulation No. 156 is published in OJ L 82, 9.3.2021, as 2021/388. Its 01 series ([ECE/TRANS/WP.29/2025/142](https://docs.un.org/en/ECE/TRANS/WP.29/2025/142)) inserts a paragraph, so 7.1.1.9 (b) becomes 7.1.1.10 (b). Approvals to the original version remain valid and can be extended, but from 1 September 2030 other countries need not accept them, with exceptions.
 
 Only the original UN/ECE texts have legal effect.

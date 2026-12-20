@@ -4,27 +4,42 @@
 
 A carmaker changes one number in the emergency-braking software: brake 1.1 s before impact instead of 1.2 s. The car was approved on twenty test-track runs driven with the old number. Which of them still count?
 
-UN R156 makes the manufacturer assess, for every software update, whether "test results no longer cover the vehicle" (paragraph 7.1.1.9 b; 7.1.1.10 b in its 01 series). India's braking standard AIS-185 says what should follow: new tests "for only those parameters which are affected" (9.2). Getting it wrong is costly. In 2025 a US recall of 11,469 cars went back to the software of their brake control module ([NHTSA 25V-392](https://static.nhtsa.gov/odi/rcl/2025/RCLRPT-25V392-9331.pdf)).
+UN R156 makes the manufacturer assess, for every software update, whether "test results no longer cover the vehicle" (paragraph 7.1.1.9 b; 7.1.1.10 b in its 01 series). India's emergency-braking standard AIS-185 says that further tests cover "only those parameters which are affected" (9.2). Changes reach further than planned: in 2025, 11,469 cars in the US could lose their brakes going downhill, and NHTSA traced the defect to an over-the-air fix for a rear camera ([recall 25V-392](https://static.nhtsa.gov/odi/rcl/2025/RCLRPT-25V392-9331.pdf), [NHTSA's release, archived](http://web.archive.org/web/20261208111624/https://www.nhtsa.gov/press-releases/volvo-recall-urgent-brake-failure-warning-select-vehicles)).
 
-Warrant gives the answer in Jira, case by case, with the runs behind it. Then it creates the re-tests the answer calls for.
+Warrant gives the answer in Jira, test by test, with the runs behind it. Then it creates the re-tests the answer calls for.
 
 Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Judges: start with [JUDGES.md](JUDGES.md).
 
 ## What it does
 
-- **Decides every UN R152 test case** for a software update: keeps evidence, keeps it by a named assumption, needs new runs, or on hold. Each row names the lab reports and the reason. All 44 performance cases are modeled: cars, pedestrians and bicycles as targets, passenger cars and vans as vehicles.
+**Starts where the change is**
+
+- **Reads a change request you already have.** On any Jira work item, *Assess braking tests* finds "change the warning lead time from 2.0 s to 2.2 s" in its text, quotes the sentence and shows the answer. It never guesses a value: what it cannot read for certain, it asks for. One more press makes that work item the tracked update.
+- **Works out every UN R152 performance test:** still counts, still counts by a named assumption, needs new runs, or on hold. Each row names the lab reports and the reason. All 44 are modeled: cars, pedestrians and bicycles as targets, passenger cars and vans as vehicles.
+- **Shows every test at every value.** A grid with the tests down and the values across, and the runs each cell would cost. Drag the value or press a column. The grid covers the whole range exactly, not by sampling.
+
+**Finds what a single answer hides**
+
+- **Several updates in one release.** Two updates can each leave the tests alone and still cost all of them together, because no test has seen both changes in one car. Warrant warns beside each update and works out any release you pick.
+- **The same change on every vehicle.** A value that is fine on the car can cost 44 runs on the van. Every other approval gets its own answer, or a line that says it has no such value.
+- **What it does not decide.** False reactions, failure warning and switching off stand under every answer about braking, so that "all tests still count" never reads as "nothing left to do".
+
+**Does the work that follows**
+
+- **Creates re-test tasks in Jira** when the reviewer confirms them, plans the test track, hands the lab a sheet and reads the filled one back from the work item.
+- **Treats a failure as a failure.** A failed run holds its test, also when it lies inside an assumption. Once a run on the new values has failed, no assumption can carry the test; it needs two runs of its own.
+- **Shows what would save runs:** one study over the changed value, the tests it would have to cover and the runs it saves.
+- **Saves the assessment** UN R156 asks for: scope, evidence, notification and authority status, with the full configuration before and after. It shows as out of date as soon as the update, the evidence or an assumption changes.
+- **Makes the dossier for the Technical Service:** a PDF on the work item with the change, the reports behind every test, the assumptions, every failed run and its cause, and what was not decided.
+- **Moves on with the approval.** Once an extension is recorded as granted, new updates start from that software. Runs are still compared with the software they were driven on, so a chain of small steps never adds up unseen.
+- **Keeps the braking part of the RXSWIN register** (UN R156 7.1.2.3): the software behind every identification number, before and after each update.
+
+**Fits the team**
+
 - **Works on your own approval.** Paste two tables, the approved software values and the approval runs. Warrant checks every row before it stores anything. A bundled sample shows the whole flow without any data.
-- **Moves the value live.** Drag the brake threshold and watch which cases keep their evidence and how many new runs each value costs. The chart covers the whole range exactly, not by sampling.
-- **Assesses any change**: other braking values, several at once, or new component versions. A value can be declared to affect only some tests, so a new pedestrian threshold leaves car-to-car evidence alone.
-- **Keeps assumptions honest.** Each has an author, a basis, named cases and, if you want, a last valid day. It can be withdrawn but not edited.
-- **Treats a failure as a failure.** A failed run holds its case, also when it lies inside an assumption. Once a run on the new values has failed, no assumption can carry the case; it needs two runs of its own.
-- **Creates re-test tasks in Jira** when the reviewer confirms them. A later revision reuses the open task instead of making a second one.
-- **Plans the test track.** The runs to drive, ordered so that load and target change rarely. The sheet for the lab goes out as a file on the Jira work item, and the filled one is read from there, also when a spreadsheet saved it with semicolons and decimal commas.
-- **Shows what would save runs.** One study over the changed value, the cases it would have to cover and the runs it saves; or, when several values changed, what each of them costs. The evidence rule itself does the counting.
-- **Saves the R156 assessment:** scope, evidence, notification and authority status, with the full configuration before and after. It shows as out of date as soon as the update, the evidence or an assumption changes, and any edit after saving shows. One click posts it to the Jira work item, or attaches it as a file that [anyone can verify](scripts/verify-assessment.mjs) without Warrant.
-- **Keeps the RXSWIN register** that R156 asks for (7.1.2.3): for every software identification number, the software and braking values behind it before and after each update, and where its integrity data is. It objects when an extension was granted and the number stayed the same.
-- **Answers and acts in Rovo.** "What happens to U-102 if the brake threshold is 0.9 s?" The rules compute the answer; the agent phrases it. It can also plan the track and create the re-test tasks: it lists them, asks, and the app accepts only the code of that list.
-- **Watches the team's work.** An overview of every update, also as a dashboard widget; a history of who did what; a workflow rule that stops Jira from closing an update with open cases; and a daily check that comments when an assumption is about to end.
+- **Keeps assumptions honest.** Each has an author, a basis, named tests and, if you want, a last valid day. It can be withdrawn but not edited.
+- **Answers and acts in Rovo.** "Which braking tests does the change in this work item affect?" The rules compute the answer; the agent phrases it. It can also track the change and create the re-test tasks. For both it needs a code that only its own preview gives out, and Rovo shows its review card before anything is written.
+- **Watches the work:** an overview, also as a dashboard widget; a history; a workflow rule that stops Jira from closing an update with open tests; and a daily check that comments when an assumption is about to end.
 
 Warrant supports the reviewer's decision. It does not certify or approve anything, and the approval authority may ask for more tests (R152 7.1.2).
 
@@ -32,13 +47,13 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 
 | Check | Result | Run it |
 |---|---|---|
-| Automated tests | 424 pass | `npm test` |
+| Automated tests | 530 pass | `npm test` |
 | Database code and all migrations on an empty TiDB, the database behind Forge SQL | pass, with the same tests as the in-memory store | `npm run test:sql` (needs Docker) |
-| Second implementation of the rule, compared on 10,000 random scenarios (220,000 case decisions) | 0 disagreements | `npx vitest run test/reference` |
+| Second implementation of the rule, compared on 10,000 random scenarios (220,000 decisions) | 0 disagreements | `npx vitest run test/reference` |
 | Mistakes planted in the engine, one at a time | 23 of 23 caught by that comparison | `npm run check:mistakes` |
 | Speeds, tolerances, conditions and impact limits | checked against OJ L 2024/2497 on 19 December 2026 | [`regulation.ts`](src/engine/regulation.ts) |
 
-About 95% of the random decisions are cases without usable evidence. The other 10,500 or so cover every state and every reason. Both implementations come from the same author and the same [written rule](docs/evidence-rule.md), so this shows that the code follows the rule. It does not show that the rule is right. No homologation engineer has reviewed it yet.
+About 95% of the random decisions are tests without usable evidence. The other 10,500 or so cover every state and every reason. Both implementations come from the same author and the same [written rule](docs/evidence-rule.md), so this shows that the code follows the rule. It does not show that the rule is right. No homologation engineer has reviewed it yet.
 
 The sample approval, lab reports and runs are fictional and labelled SAMPLE.
 
@@ -48,6 +63,7 @@ The sample approval, lab reports and runs are fictional and labelled SAMPLE.
 flowchart LR
   subgraph Jira
     Page[Project page]
+    Action[Action on any work item]
     Context[Issue context panel]
     Issues[(Update issues and re-test tasks)]
   end
@@ -56,6 +72,7 @@ flowchart LR
     MCP[MCP tools]
   end
   Page --> Resolvers
+  Action --> Resolvers
   Widget[Dashboard widget] --> Resolvers
   Rule[Workflow rule] --> Engine
   Daily[Daily check] --> Engine
@@ -73,11 +90,11 @@ flowchart LR
 
 | Path | What it holds |
 |---|---|
-| `src/engine/` | The evidence rule, the R152 cases, run counting and the value map. No Forge imports |
-| `src/records/` | The R156 assessment: snapshot, digest, supersession, the file to verify, the RXSWIN register |
+| `src/engine/` | The evidence rule, the R152 tests, run counting, the value map, merging a release. No Forge imports |
+| `src/records/` | The R156 assessment: snapshot, digest, the dossier and its PDF, the file to verify, the RXSWIN register |
 | `src/rovo/` | Answers for the agent, the skill and MCP, and the agent prompt |
-| `src/approvals/` | The approval as data: the catalog, setting one up, assumptions |
-| `src/updates/`, `src/evidence/`, `src/tasks/` | Updates, revisions, overview, workflow rule, daily check, results from a paste or a file, resolutions, re-test tasks |
+| `src/approvals/` | The approval as data: the catalog, setting one up, assumptions, the approved software over time |
+| `src/updates/`, `src/evidence/`, `src/tasks/` | Updates, reading a change request, releases, other vehicles, workflow rule, daily check, results from a paste or a file, resolutions, re-test tasks |
 | `src/privacy/` | Reporting stored accounts to Atlassian, erasing closed ones |
 | `src/jira/` | Preflight, exactly-once issue creation, the Jira client |
 | `src/db/`, `src/setup/` | Forge SQL schema and store, setup with retry |
@@ -88,17 +105,20 @@ flowchart LR
 
 Decisions worth knowing:
 
-- **Jira's permissions are Warrant's permissions.** Whoever can open the update's issue sees the review. Whoever can edit it is the reviewer. Jira calls run as the signed-in user; an update also needs its approval's work item. Two things run as the app: one check, to tell a deleted work item from one you may not see, and the comments of the daily check. An agent answer for a hidden update reads the same as for one that does not exist.
+- **Jira's permissions are Warrant's permissions.** Whoever can open the update's work item sees the review, and nobody else sees that it exists. Whoever can edit it is the reviewer. Jira calls run as the signed-in user; an update also needs its approval's work item. Two things run as the app: one check, to tell a deleted work item from one you may not see, and the comments of the daily check. An agent answer for a hidden update reads the same as for one that does not exist.
 - **No duplicate issues.** Each issue Warrant creates has an operation record written first and a marker set in the same request. If Jira's response is lost, Warrant looks for the marker before it tries again.
 - **Approvals cannot leak into each other.** Every query is scoped to one approval, and starting over with the sample leaves yours alone.
 - **No stale decisions.** A revision, a task confirmation and an assessment each name the version they were based on. The database rejects them if something newer exists.
+- **A fingerprint outside the file.** A saved assessment can be attached as a file. Its SHA-256 goes into a comment beside it, because a fingerprint inside a file proves nothing about that file. [`verify-assessment.mjs`](scripts/verify-assessment.mjs) compares the two without Warrant.
 - **No data leaves Atlassian.** There are no external calls and no model calls in the app's own code. Scopes: `read:jira-work`, `write:jira-work`, and `report:personal-data` to report the stored account IDs to Atlassian and erase closed ones. [PRIVACY.md](PRIVACY.md) lists what is stored.
 
 ## Limits
 
-- An approval is set up by pasting tables, up to 100 runs and 80 software values, and cannot be edited afterwards. There is no import from a test-management system.
-- Only UN R152 is modeled, and of it the performance tests. False reactions and the electronic-systems assessment are not. See [what the rule leaves out](docs/evidence-rule.md#what-it-leaves-out).
-- Every approval is assessed against R152 02 series, Supplement 3. Later supplements are not modeled. Supplement 4 allows validated simulation for some tests, so the Technical Service may accept fewer driven runs than Warrant counts.
+- An approval is set up by pasting tables, up to 100 runs and 80 software values. After that only a granted extension moves its software. There is no import from a test-management system.
+- Only UN R152 is modeled, and of it the performance tests. False reactions, failure warning, switching off and the electronic-systems assessment are named but not decided. See [what the rule leaves out](docs/evidence-rule.md#what-it-leaves-out).
+- Every approval is assessed against R152 02 series, Supplement 3. Supplements 4 and 5, in force since September 2025 and January 2026, change no speed or limit. Supplement 4 allows validated simulation for some tests, and for an extension the share of driven tests is agreed with the authority (6.11.3.1), so it may accept fewer driven runs than Warrant counts.
+- The assessment covers what UN R156 asks about evidence, notification and approval. Target vehicles, safe execution of the update and informing the driver are not part of it.
+- A change is read from a work item by fixed rules, in English, for the values and components of your approval.
 - The dashboard widget needs Jira's new dashboards, which Atlassian is still rolling out. Our test sites do not have them yet, so the widget has been deployed but not seen running.
 - MCP access from outside Atlassian needs a site admin to turn it on. The MCP tools only read.
 
