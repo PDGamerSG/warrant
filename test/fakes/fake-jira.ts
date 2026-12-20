@@ -119,10 +119,11 @@ export class FakeJira implements JiraPort {
   }
 
   private fileNo = 0;
-  async attach(issueId: string, file: { name: string; text: string }): Promise<void> {
+  async attach(issueId: string, { name, text }: { name: string; text: string | Uint8Array }): Promise<void> {
     const issue = this.issues.find((i) => i.id === issueId && !this.deleted.has(i.id));
     if (!issue) throw new JiraError('Issue does not exist', 404, false);
     this.fileNo += 1;
+    const file = { name, text: typeof text === 'string' ? text : Buffer.from(text).toString('latin1') };
     issue.files.push({ id: `f${this.fileNo}`, ...file, created: `2026-12-01T10:00:${String(this.fileNo).padStart(2, '0')}.000Z` });
   }
 

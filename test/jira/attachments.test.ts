@@ -32,6 +32,16 @@ describe('files on a work item', () => {
     expect(await file.text()).toBe(text);
   });
 
+  it('sends a PDF byte for byte', async () => {
+    const bytes = Uint8Array.from({ length: 256 }, (_, i) => i);
+    answer(200, []);
+    await new ForgeJira().attach('10042', { name: 'U-102-A1-dossier.pdf', text: bytes });
+    const [, init] = requestJira.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
+    const file = (await new Response(init.body, { headers: init.headers }).formData()).get('file') as File;
+    expect(file.type).toBe('application/pdf');
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(bytes);
+  });
+
   it.each(['a"b.json', 'a\r\nb.json', '../x.json', ''])('refuses the file name %j', async (name) => {
     await expect(new ForgeJira().attach('1', { name, text: 'x' })).rejects.toThrow('Invalid file name.');
     expect(requestJira).not.toHaveBeenCalled();

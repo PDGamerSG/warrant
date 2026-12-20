@@ -92,13 +92,14 @@ function RecordCard({
   const [posted, setPosted] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const share = async (as: 'comment' | 'file') => {
+  const share = async (as: 'comment' | 'file' | 'dossier') => {
     setBusy(true);
     try {
-      const r = as === 'comment' ? await api.postAssessment(updateId, record.id) : await api.attachAssessment(updateId, record.id);
+      const send = { comment: api.postAssessment, file: api.attachAssessment, dossier: api.attachDossier }[as];
+      const r = await send(updateId, record.id);
       setPosted(
         r.ok
-          ? { ok: true, text: as === 'comment' ? `Posted as a comment on ${r.issueKey}.` : `${record.id}.json is attached to ${r.issueKey}, and its fingerprint is in a comment beside it. Anyone can compare the two without Warrant.` }
+          ? { ok: true, text: as === 'comment' ? `Posted as a comment on ${r.issueKey}.` : as === 'dossier' ? `${record.id}-dossier.pdf is attached to ${r.issueKey}. Open it there, print it or send it on.` : `${record.id}.json is attached to ${r.issueKey}, and its fingerprint is in a comment beside it. Anyone can compare the two without Warrant.` }
           : { ok: false, text: r.error },
       );
       if (r.ok) await onPosted();
@@ -159,11 +160,14 @@ function RecordCard({
       )}
       {canPost && record.status !== 'superseded' && (
         <Inline space="space.100" shouldWrap>
+          <Button appearance="primary" onClick={() => void share('dossier')} isDisabled={busy}>
+            Attach the dossier as a PDF
+          </Button>
           <Button onClick={() => void share('comment')} isDisabled={busy}>
             Post to the Jira work item
           </Button>
           <Button onClick={() => void share('file')} isDisabled={busy}>
-            Attach as a file
+            Attach as a file to verify
           </Button>
         </Inline>
       )}

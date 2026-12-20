@@ -1,10 +1,13 @@
 // A saved assessment as a comment on the update's Jira work item, for people who do
 // not open Warrant. The comment is a copy; the record in Warrant is the original.
 
+import { allAssumptions } from '../approvals/catalog';
 import type { JiraPort } from '../jira/port';
 import type { Store } from '../store/types';
 import { loadReview } from '../updates/review';
 import { auditFile } from './audit-file';
+import { toDossier } from './dossier';
+import { renderPdf } from './pdf';
 import { toRecordViews } from './record-view';
 import type { RecordView } from './record-labels';
 
@@ -74,4 +77,19 @@ export async function attachAssessment(
   await deps.jira.attach(update.issueId, file);
   await deps.store.audit({ actor: deps.actor, action: 'assessment-attached', subject: recordId, updateId }, deps.nowMs());
   return { ok: true, issueKey: update.issueKey, name: file.name };
+}
+
+/** Attaches the dossier for the Technical Service, made from the saved assessment. */
+export async function attachDossier(
+  deps: PostDeps,
+  updateId: string,
+  recordId: string,
+): Promise<{ ok: true; issueKey: string; name: string } | { ok: false; error: string }> {
+  const found = await intact(deps, updateId, recordId);
+  if ('error' in found) return { ok: false, error: found.error! };
+  const { update, catalog, stored } = found.review;
+  const dossier = toDossier({ record: found.record, catalog, issueKey: update.issueKey, summary: update.summary, assumptions: allAssumptions(catalog, stored) });
+  await deps.jira.attach(update.issueId, { name: dossier.fileName, text: await renderPdf(dossier, found.record.savedAt) });
+  await deps.store.audit({ actor: deps.actor, action: 'dossier-attached', subject: recordId, updateId }, deps.nowMs());
+  return { ok: true, issueKey: update.issueKey, name: dossier.fileName };
 }

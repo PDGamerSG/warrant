@@ -126,6 +126,8 @@ export const api = {
   readResultFile: (updateId: string, fileId: string) => call<Outcome<{ text: string }>>('readResultFile', { updateId, fileId }),
   attachAssessment: (updateId: string, recordId: string) =>
     call<Outcome<{ issueKey: string; name: string }>>('attachAssessment', { updateId, recordId }),
+  attachDossier: (updateId: string, recordId: string) =>
+    call<Outcome<{ issueKey: string; name: string }>>('attachDossier', { updateId, recordId }),
   getRegister: (approvalId: string) => call<{ rows: RegisterRow[] } | Failure>('getRegister', { approvalId }),
   recordResolution: (updateId: string, runId: string, kind: ResolutionKind, technicalServiceRef: string, note: string) =>
     call<ResolveOutcome>('recordResolution', { updateId, runId, kind, technicalServiceRef, note }),

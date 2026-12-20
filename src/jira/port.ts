@@ -84,8 +84,8 @@ export interface JiraPort {
   /** Files on these issues, for the issues the signed-in user can open. */
   listAttachments(issueIds: string[]): Promise<AttachmentInfo[]>;
   readAttachment(attachmentId: string): Promise<string>;
-  /** Adds a text file to an issue. */
-  attach(issueId: string, file: { name: string; text: string }): Promise<void>;
+  /** Adds a file to an issue. */
+  attach(issueId: string, file: { name: string; text: string | Uint8Array }): Promise<void>;
   /** The issues among these ids that the signed-in user can open. Others are left out. */
   readIssues(ids: string[]): Promise<Map<string, IssueView>>;
   /** Which of these issues still exist, whoever may see them. Reveals nothing else about them. */

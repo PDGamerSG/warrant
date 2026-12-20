@@ -17,7 +17,7 @@ import { exampleFailedRow, parseRunRows } from '../evidence/run-row';
 import { ForgeJira } from '../jira/forge-jira';
 import { runPreflight } from '../jira/preflight';
 import { saveAssessment } from '../records/assessment';
-import { attachAssessment, postAssessment } from '../records/post';
+import { attachAssessment, attachDossier, postAssessment } from '../records/post';
 import { toRecordViews } from '../records/record-view';
 import { SAMPLE_CATALOG, SAMPLE_UPDATES, sampleInput } from '../sample/aeb-sample';
 import { loadSample } from '../sample/loader';
@@ -594,6 +594,11 @@ resolver.define(
 resolver.define(
   'attachAssessment',
   guarded(({ payload, context }) => asReviewer(payload, context, (d, id) => attachAssessment(d, id, field(payload, 'recordId')))),
+);
+
+resolver.define(
+  'attachDossier',
+  guarded(({ payload, context }) => asReviewer(payload, context, (d, id) => attachDossier(d, id, field(payload, 'recordId')))),
 );
 
 resolver.define(

@@ -135,20 +135,22 @@ export class ForgeJira implements JiraPort {
     return response.text();
   }
 
-  async attach(issueId: string, file: { name: string; text: string }): Promise<void> {
-    // One text file as multipart/form-data, written out by hand: the name is checked and
+  async attach(issueId: string, file: { name: string; text: string | Uint8Array }): Promise<void> {
+    // One file as multipart/form-data, written out by hand: the name is checked and
     // the boundary is random, so neither can end the part early.
     if (!/^[A-Za-z0-9._-]{1,80}$/.test(file.name)) throw new Error('Invalid file name.');
     const boundary = `warrant-${crypto.randomUUID()}`;
-    const body = [
+    const type = file.name.endsWith('.pdf') ? 'application/pdf' : `${file.name.endsWith('.json') ? 'application/json' : 'text/csv'}; charset=utf-8`;
+    const head = [
       `--${boundary}`,
       `Content-Disposition: form-data; name="file"; filename="${file.name}"`,
-      `Content-Type: ${file.name.endsWith('.json') ? 'application/json' : 'text/csv'}; charset=utf-8`,
+      `Content-Type: ${type}`,
       '',
-      file.text,
-      `--${boundary}--`,
       '',
     ].join('\r\n');
+    const parts = [head, file.text, `\r\n--${boundary}--\r\n`].map((p) => (typeof p === 'string' ? Buffer.from(p) : p));
+    // Forge takes an ArrayBuffer, not a Buffer.
+    const body = Uint8Array.from(Buffer.concat(parts)).buffer;
     const response = await api.asUser().requestJira(route`/rest/api/3/issue/${issueId}/attachments`, {
       method: 'POST',
       headers: { Accept: 'application/json', 'X-Atlassian-Token': 'no-check', 'Content-Type': `multipart/form-data; boundary=${boundary}` },
