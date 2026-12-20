@@ -9,6 +9,11 @@ const viewOf = (updateId: string, edits = {}) => {
 };
 
 describe('update view', () => {
+  it('does not say "20 new runs, not 20" when nothing is left', () => {
+    const none = sampleInput('U-102', { 'aeb.ttc_brake_s': 0.9 });
+    expect(toUpdateView(evaluateUpdate(none), none).headline).toBe('No test still counts: drive all 20 runs again');
+  });
+
   it('summarises supported tests in plain counts', () => {
     const v = viewOf('U-102');
     expect(v.summary).toBe('5 of 10 tests still count · 5 need new runs · 0 on hold');

@@ -119,6 +119,12 @@ export function NewUpdate({
     }
   };
 
+  const answer = changed && (
+    <>
+      <TrialAnswer trial={trial} fleet={fleet} risks={risks} busy={deciding} />
+      {problem && <Text>{problem}</Text>}
+    </>
+  );
   const options = approvals.map((a) => ({ label: a.issueKey ? `${a.id} · ${a.name}` : a.name, value: a.id }));
   return (
     <Modal onClose={onClose} width="large" label="Assess a change">
@@ -157,6 +163,8 @@ export function NewUpdate({
               />
             </Stack>
           )}
+          {/* Read from a work item, the answer is what the person came for. Typed in, it follows the fields. */}
+          {reading && answer}
           {!reading && (
             <Stack space="space.050">
               <Label labelFor="new-update-title">What is the update for? (optional)</Label>
@@ -176,8 +184,7 @@ export function NewUpdate({
             </Inline>
           )}
           {approval && <ChangeFields approval={approval} change={change} onChange={setChange} prefix="new" />}
-          {changed && <TrialAnswer trial={trial} fleet={fleet} risks={risks} busy={deciding} />}
-          {changed && problem && <Text>{problem}</Text>}
+          {!reading && answer}
           {error && (
             <SectionMessage appearance={pending ? 'warning' : 'error'} title={pending ? 'Waiting for Jira' : 'That did not work'}>
               <Text>{error}</Text>

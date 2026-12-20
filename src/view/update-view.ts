@@ -107,6 +107,7 @@ function headline(result: UpdateResult, supported: number): string {
   }
   const runs = runsNeeded(result.cases);
   const held = result.counts['on-hold'];
+  if (supported === 0 && held === 0 && runs === total * 2) return `No test still counts: drive all ${runs} runs again`;
   const work = runs > 0 ? `drive ${runs} new ${runs === 1 ? 'run' : 'runs'}, not ${total * 2}` : 'no new runs needed';
   return `${supported} of ${total} tests still count: ${work}${held > 0 ? `; ${held} on hold` : ''}`;
 }
