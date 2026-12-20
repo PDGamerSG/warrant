@@ -27,12 +27,13 @@ import { approvalEditor, openUpdate, reviewerFor, visibleUpdates, type Reviewer 
 import { createUpdate } from '../updates/create';
 import { knownUpdates } from '../updates/known';
 import { overview } from '../updates/overview';
+import { assessRelease, checkRelease, releaseRisks } from '../updates/release';
 import { startOver } from '../updates/reset';
 import { loadReview } from '../updates/review';
 import { saveRevision } from '../updates/revisions';
 import { toApprovalView } from '../view/approval-view';
 import { toAssumptionRows } from '../view/assumption-view';
-import { editableParameters, parseEdits } from '../view/edits';
+import { editableParameters, isUpdateId, parseEdits } from '../view/edits';
 import { toCaseDetails } from '../view/case-detail';
 import { toHistory } from '../view/history';
 import { issueSummary } from '../view/issue-summary';
@@ -459,6 +460,40 @@ resolver.define(
     const plan = await issuePlan(projectId(context, payload));
     if ('error' in plan) return { ok: false, error: plan.error };
     return createUpdate(d, plan.plan, opened.catalog, request);
+  }),
+);
+
+/** The ids of a release, from the page. Anything that is not an update id is left out. */
+const releaseIds = (payload: unknown): string[] => {
+  const ids = (payload as { updateIds?: unknown } | undefined)?.updateIds;
+  return Array.isArray(ids) ? ids.filter(isUpdateId) : [];
+};
+
+resolver.define(
+  'checkRelease',
+  guarded(async ({ payload, context }) => {
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    return checkRelease(deps(context), releaseIds(payload));
+  }),
+);
+
+resolver.define(
+  'getReleaseRisks',
+  guarded(async ({ payload, context }) => {
+    const request = parseReviewRequest(payload);
+    if (!request.ok) return { error: request.error };
+    return { risks: (await schemaReady()) ? await releaseRisks(deps(context), request.updateId) : [] };
+  }),
+);
+
+resolver.define(
+  'assessRelease',
+  guarded(async ({ payload, context }) => {
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const plan = await issuePlan(projectId(context, payload));
+    if ('error' in plan) return { ok: false, error: plan.error };
+    const retryOf = field(payload, 'retryOf');
+    return assessRelease(deps(context), plan.plan, releaseIds(payload), isUpdateId(retryOf) ? retryOf : null);
   }),
 );
 

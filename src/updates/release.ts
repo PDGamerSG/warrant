@@ -1,0 +1,196 @@
+// What several updates of one approval come to when one car gets them all.
+
+import { catalogInput } from '../approvals/catalog';
+import { loadCatalog, loadStoredEvidence } from '../approvals/load';
+import { runsNeeded } from '../engine/effort';
+import { evaluateUpdate } from '../engine/evaluate';
+import { mergeRelease, type MergedRelease, type ReleaseConflict } from '../engine/release';
+import { applyChange } from '../engine/revision';
+import type { CaseResult } from '../engine/types';
+import type { CreateOnceDeps } from '../jira/create-once';
+import type { IssuePlan } from '../jira/preflight';
+import type { StoredUpdate } from '../store/types';
+import { withUnit } from '../view/format';
+import { toUpdateView } from '../view/update-view';
+import { visibleUpdates, type AccessDeps } from './access';
+import { createUpdate, type CreateUpdateOutcome } from './create';
+import { changeText } from './describe';
+import { reviewOf, type Review } from './review';
+
+/** Enough for one release train, and few enough to decide at once. */
+export const MOST_IN_RELEASE = 10;
+/** How many other updates one page is checked against, the newest first. */
+const MOST_NEIGHBOURS = 12;
+
+export interface ReleaseView {
+  approvalId: string;
+  approvalName: string;
+  /** Each update alone, as its own page shows it. */
+  parts: Array<{ updateId: string; issueKey: string; summary: string; kept: number; total: number; runsNeeded: number }>;
+  /** Values the updates set differently, in words. While there is one, nothing can be decided. */
+  conflicts: string[];
+  together: {
+    changes: string[];
+    kept: number;
+    total: number;
+    runsNeeded: number;
+    onHold: number;
+    /** Cases that keep their evidence in every update alone, but not in the release. */
+    lost: Array<{ caseId: string; caseLabel: string; why: string }>;
+  } | null;
+}
+
+export type ReleaseOutcome = { ok: true; release: ReleaseView } | { ok: false; error: string };
+
+export type ReleaseRisk =
+  | { updateId: string; conflict: string }
+  | { updateId: string; kept: number; total: number; runsNeeded: number; lost: number };
+
+const isKept = (c: CaseResult) => c.state.startsWith('carried-forward');
+const keptIn = (cases: CaseResult[]) => cases.filter(isKept).length;
+const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id, 'en', { numeric: true });
+
+/** The current reviews of updates of one approval, read once for all of them. */
+async function reviewsOf({ store }: AccessDeps, updates: StoredUpdate[]): Promise<Review[] | null> {
+  const approvalId = updates[0]!.approvalId;
+  const [catalog, stored, revisions] = await Promise.all([
+    loadCatalog(store, approvalId),
+    loadStoredEvidence(store, approvalId),
+    Promise.all(updates.map((u) => store.getRevision(u.id, u.currentRevision))),
+  ]);
+  if (!catalog || revisions.some((r) => !r)) return null;
+  return updates.map((update, i) => reviewOf({ update, revision: revisions[i]!, catalog, stored }));
+}
+
+const mergeOf = (reviews: Review[]): MergedRelease =>
+  mergeRelease(reviews[0]!.catalog.baseline, reviews.map((r) => ({ updateId: r.update.id, build: r.input.revision.toBuild })));
+
+function conflictText(catalog: Review['catalog'], { key, values }: ReleaseConflict): string {
+  const def = [...catalog.parameters, ...catalog.components].find((d) => d.key === key);
+  const unit = catalog.parameters.find((p) => p.key === key)?.unit;
+  return `${def?.label ?? key}: ${values.map((v) => `${withUnit(v.value, unit)} in ${v.updateId}`).join(', ')}`;
+}
+
+/** The release decided by the same rule as one update. */
+function decideTogether(reviews: Review[], { change }: MergedRelease): NonNullable<ReleaseView['together']> {
+  const { catalog, stored } = reviews[0]!;
+  const build = applyChange(catalog.baseline, change, 'release', Number.MAX_SAFE_INTEGER);
+  const input = catalogInput(
+    catalog,
+    'release',
+    { revision: 1, buildId: build.id, buildSeq: build.seq, parameters: build.parameters, components: build.components },
+    {},
+    stored,
+    reviews[0]!.input.asOf,
+  );
+  const result = evaluateUpdate(input);
+  const rows = toUpdateView(result, input).rows;
+  const keptAlone = (i: number) => reviews.every((r) => isKept(r.result.cases[i]!));
+  const names = { parameters: catalog.parameters, components: catalog.components };
+  return {
+    changes: [
+      ...Object.entries(change.parameters).map(([k, v]) => changeText(names, k, catalog.baseline.parameters[k] ?? null, v)),
+      ...Object.entries(change.components).map(([k, v]) => changeText(names, k, catalog.baseline.components[k] ?? null, v)),
+    ],
+    kept: keptIn(result.cases),
+    total: result.cases.length,
+    runsNeeded: runsNeeded(result.cases),
+    onHold: result.counts['on-hold'],
+    lost: rows.flatMap((row, i) => (!isKept(result.cases[i]!) && keptAlone(i) ? [{ caseId: row.caseId, caseLabel: row.caseLabel, why: row.why }] : [])),
+  };
+}
+
+async function openTogether(deps: AccessDeps, updateIds: string[]): Promise<{ ok: true; reviews: Review[] } | { ok: false; error: string }> {
+  const ids = [...new Set(updateIds)].sort((a, b) => byId({ id: a }, { id: b }));
+  if (ids.length < 2) return { ok: false, error: 'Choose at least two updates.' };
+  if (ids.length > MOST_IN_RELEASE) return { ok: false, error: `Choose at most ${MOST_IN_RELEASE} updates.` };
+  const open = await visibleUpdates(deps, await deps.store.listUpdates());
+  const updates: StoredUpdate[] = [];
+  for (const id of ids) {
+    const update = open.find((u) => u.id === id);
+    if (!update) return { ok: false, error: `There is no update ${id} that you can open in Jira.` };
+    updates.push(update);
+  }
+  if (new Set(updates.map((u) => u.approvalId)).size > 1) {
+    return { ok: false, error: 'These updates belong to different approvals. A release is checked against one approval at a time.' };
+  }
+  const reviews = await reviewsOf(deps, updates);
+  return reviews ? { ok: true, reviews } : { ok: false, error: 'The approval behind these updates is missing.' };
+}
+
+/** Decides several updates as one release, beside each of them alone. Saves nothing. */
+export async function checkRelease(deps: AccessDeps, updateIds: string[]): Promise<ReleaseOutcome> {
+  const opened = await openTogether(deps, updateIds);
+  if (!opened.ok) return opened;
+  const { reviews } = opened;
+  const { catalog } = reviews[0]!;
+  const merged = mergeOf(reviews);
+  return {
+    ok: true,
+    release: {
+      approvalId: catalog.approval.id,
+      approvalName: catalog.approval.name,
+      parts: reviews.map((r) => ({
+        updateId: r.update.id,
+        issueKey: r.update.issueKey,
+        summary: r.update.summary,
+        kept: keptIn(r.result.cases),
+        total: r.result.cases.length,
+        runsNeeded: runsNeeded(r.result.cases),
+      })),
+      conflicts: merged.conflicts.map((c) => conflictText(catalog, c)),
+      together: merged.conflicts.length > 0 ? null : decideTogether(reviews, merged),
+    },
+  };
+}
+
+/** The other updates that this one cannot share a release with, or only at the cost of evidence. Newest first. */
+export async function releaseRisks(deps: AccessDeps, updateId: string): Promise<ReleaseRisk[]> {
+  const open = await visibleUpdates(deps, await deps.store.listUpdates());
+  const mine = open.find((u) => u.id === updateId);
+  if (!mine) return [];
+  const others = open
+    .filter((u) => u.approvalId === mine.approvalId && u.id !== mine.id)
+    .sort(byId)
+    .reverse()
+    .slice(0, MOST_NEIGHBOURS);
+  const reviews = others.length > 0 ? await reviewsOf(deps, [mine, ...others]) : null;
+  if (!reviews) return [];
+  const [own, ...rest] = reviews as [Review, ...Review[]];
+  return rest.flatMap((other): ReleaseRisk[] => {
+    const merged = mergeOf([own, other]);
+    const [conflict] = merged.conflicts;
+    if (conflict) return [{ updateId: other.update.id, conflict: conflictText(own.catalog, conflict) }];
+    const { kept, total, runsNeeded: runs, lost } = decideTogether([own, other], merged);
+    return lost.length > 0 ? [{ updateId: other.update.id, kept, total, runsNeeded: runs, lost: lost.length }] : [];
+  });
+}
+
+/** Names in a sentence: "U-101, U-102 and U-103". */
+export const listed = (ids: string[]) => (ids.length < 2 ? ids.join('') : `${ids.slice(0, -1).join(', ')} and ${ids.at(-1)}`);
+
+/** Creates one update that carries every change of the release. */
+export async function assessRelease(
+  deps: CreateOnceDeps & { actor: string },
+  plan: IssuePlan,
+  updateIds: string[],
+  retryOf: string | null,
+): Promise<CreateUpdateOutcome> {
+  const opened = await openTogether(deps, updateIds);
+  if (!opened.ok) return opened;
+  const { reviews } = opened;
+  const { catalog } = reviews[0]!;
+  const { change, conflicts } = mergeOf(reviews);
+  if (conflicts.length > 0) return { ok: false, error: `These updates contradict each other. ${conflicts.map((c) => conflictText(catalog, c)).join('; ')}.` };
+  if (Object.keys(change.parameters).length + Object.keys(change.components).length === 0) {
+    return { ok: false, error: 'These updates change nothing in the approved software.' };
+  }
+  const updates = reviews.map((r) => r.update);
+  return createUpdate(deps, plan, catalog, {
+    title: `${listed(updates.map((u) => u.id))} in one release`,
+    edits: change.parameters,
+    components: change.components,
+    retryOf,
+    combines: updates.map((u) => ({ id: u.id, issueKey: u.issueKey })),
+  });
+}

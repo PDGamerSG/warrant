@@ -14,6 +14,7 @@ import { digestOf } from '../records/digest';
 import type { StoredUpdate } from '../store/types';
 import { confirmTasks, TASKABLE, type TaskOutcome } from '../tasks/confirm';
 import { visibleUpdates } from '../updates/access';
+import { checkRelease, listed } from '../updates/release';
 import { loadReview, type Review } from '../updates/review';
 import { toCaseDetails } from '../view/case-detail';
 import { editableParameters, parseEdits, type EditableParameter } from '../view/edits';
@@ -21,7 +22,7 @@ import { rangeText, withUnit } from '../view/format';
 import { toTestPlan } from '../view/test-plan';
 import { toUpdateView, type UpdateViewRow } from '../view/update-view';
 import { toWaysView } from '../view/ways-view';
-import { contextIssueKey, matchCases, matchParameter, numberFrom, updateNumber, words, type ActionPayload } from './inputs';
+import { contextIssueKey, matchCases, matchParameter, numberFrom, updateNames, updateNumber, words, type ActionPayload } from './inputs';
 
 export type AnswerDeps = CreateOnceDeps & { actor: string };
 
@@ -303,6 +304,38 @@ export async function compareWays(deps: AnswerDeps, payload: ActionPayload) {
     })),
     leavingOneChangeOut: ways.without.map((w) => ({ change: w.label, newRunsNeeded: w.runsNeeded })),
     note: 'A study saves runs only if its result lets a reviewer accept the assumption. These are counts of test work, not advice on what is right for the vehicle. Nothing was saved.',
+  };
+}
+
+/** What several updates come to when one car gets them all. */
+export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayload) {
+  const open = await openUpdates(deps);
+  const ids = updateNames(words(payload.updates)).map((name) => open.find((u) => u.issueKey.toLowerCase() === name.toLowerCase())?.id ?? name);
+  if (new Set(ids).size < 2) {
+    return { error: open.length > 1 ? `Name at least two updates. You can open ${listed(open.map((u) => u.id))}.` : 'There are not two updates that you can open in Jira.' };
+  }
+  const checked = await checkRelease(deps, ids);
+  if (!checked.ok) return { error: checked.error };
+  const { parts, conflicts, together, approvalName } = checked.release;
+  return {
+    approval: approvalName,
+    alone: parts.map((p) => ({ update: p.updateId, issue: p.issueKey, summary: p.summary, supportedCases: p.kept, cases: p.total, newRunsNeeded: p.runsNeeded })),
+    ...(conflicts.length > 0 && { contradictions: conflicts }),
+    ...(together && {
+      inOneRelease: {
+        changes: together.changes,
+        supportedCases: together.kept,
+        cases: together.total,
+        newRunsNeeded: together.runsNeeded,
+        casesOnHold: together.onHold,
+        casesThatLoseEvidenceOnlyTogether: together.lost.map((c) => ({ case: c.caseLabel, why: c.why })),
+      },
+    }),
+    saved: false,
+    note:
+      conflicts.length > 0
+        ? 'One car cannot have both values, so these updates cannot be decided as one release until one of them changes.'
+        : 'Nothing was saved. To plan the runs of the release, assess it as one update on the Warrant page, under All updates.',
   };
 }
 

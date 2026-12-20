@@ -15,6 +15,7 @@ import type { ConfirmResult } from '../tasks/confirm';
 import type { CreateUpdateOutcome } from '../updates/create';
 import type { KnownUpdate } from '../updates/known';
 import type { OverviewRow } from '../updates/overview';
+import type { ReleaseOutcome, ReleaseRisk } from '../updates/release';
 import type { ResetOutcome } from '../updates/reset';
 import type { SaveOutcome } from '../updates/revisions';
 import type { ApprovalView } from '../view/approval-view';
@@ -123,6 +124,10 @@ export const api = {
     retryOf: string | null;
     spaceId: string | null;
   }) => call<CreateUpdateOutcome>('createUpdate', request),
+  checkRelease: (updateIds: string[]) => call<ReleaseOutcome>('checkRelease', { updateIds }),
+  getReleaseRisks: (updateId: string) => call<{ risks: ReleaseRisk[] } | Failure>('getReleaseRisks', { updateId }),
+  assessRelease: (updateIds: string[], retryOf: string | null, spaceId: string | null) =>
+    call<CreateUpdateOutcome>('assessRelease', { updateIds, retryOf, spaceId }),
   startOver: () => call<ResetOutcome>('startOver'),
   saveAssessment: (updateId: string, revision: number, evidence: number, assumptions: string, answers: AssessmentAnswers) =>
     call<{ ok: true; id: string } | { ok: false; error: string }>('saveAssessment', { updateId, revision, evidence, assumptions, answers }),

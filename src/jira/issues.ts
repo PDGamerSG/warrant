@@ -33,6 +33,8 @@ export interface UpdateIssueInput {
   summary: string;
   approvalName: string;
   changes: string[];
+  /** The updates this one puts together in one release. */
+  combines?: Array<{ id: string; issueKey: string }>;
   /** True for the bundled sample, whose results are invented. */
   sample: boolean;
 }
@@ -44,6 +46,7 @@ export function updateIssueBody(plan: IssuePlan, u: UpdateIssueInput): CreateIss
       `${u.updateId} · ${u.summary}`,
       [
         `Software update tracked by Warrant against ${u.approvalName}.`,
+        ...(u.combines ? [`Combines ${u.combines.map((c) => `${c.id} (${c.issueKey})`).join(', ')} in one release.`] : []),
         ...u.changes.map((c) => `Change: ${c}.`),
         'Open Warrant in this space to see which UN R152 test cases keep their evidence and which need new runs.',
         ...(u.sample ? ['Sample data: every test result behind this update is fictional.'] : []),

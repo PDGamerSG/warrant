@@ -30,6 +30,7 @@ import { History } from './History';
 import { ModeledCases } from './ModeledCases';
 import { NewUpdate } from './NewUpdate';
 import { PasteResult } from './PasteResult';
+import { ReleaseRisks } from './ReleaseRisks';
 import { RetestTasks } from './RetestTasks';
 import { StartOver } from './StartOver';
 import { Stats } from './Stat';
@@ -47,6 +48,7 @@ export function UpdatePanel({
   spaceId,
   spaceMissing,
   onChanged,
+  onRelease,
 }: {
   updates: UpdateSummary[];
   selected: string;
@@ -58,6 +60,8 @@ export function UpdatePanel({
   /** On the Apps-menu page, before a space is picked. */
   spaceMissing: boolean;
   onChanged: () => void;
+  /** Opens the release check with these updates. */
+  onRelease: (updateIds: string[]) => void;
 }) {
   const [review, setReview] = useState<UpdateReview | null>(null);
   const [parameter, setParameter] = useState<string | null>(null);
@@ -253,6 +257,8 @@ export function UpdatePanel({
               <Text>{review.view.failedRuns.text}</Text>
             </SectionMessage>
           )}
+
+          {review.stored && !isDraft && <ReleaseRisks updateId={selected} version={String(reads)} onRelease={onRelease} />}
 
           {map && (
             <ValueEditor

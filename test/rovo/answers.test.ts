@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { MODELED_CASES } from '../../src/engine/regulation';
-import { compareWays, explainCase, getUpdateEvidence, listUpdates, mapParameter, previewChange } from '../../src/rovo/answers';
+import { checkReleaseAnswer, compareWays, explainCase, getUpdateEvidence, listUpdates, mapParameter, previewChange } from '../../src/rovo/answers';
 import { matchCases } from '../../src/rovo/inputs';
+import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
 import { confirmTasks } from '../../src/tasks/confirm';
+import { createUpdate } from '../../src/updates/create';
 import { PLAN, fakeDeps } from '../fakes/deps';
 
 async function loaded() {
@@ -37,6 +39,49 @@ describe('ways to close the open cases', () => {
     const f = await loaded();
     f.jira.hidden.add((await issueOf(f, 'U-102')).issueId);
     expect(await compareWays(f.deps, { update: 'U-102' })).toEqual(NOT_OPEN);
+  });
+});
+
+describe('several updates in one release', () => {
+  const withWarning = async () => {
+    const f = await loaded();
+    await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, { title: 'Earlier warning', edits: { 'aeb.warn_lead_s': 2.2 }, components: {}, retryOf: null });
+    return f;
+  };
+
+  it('reads the updates out of plain words and gives the same numbers as the page', async () => {
+    const f = await withWarning();
+    const answer = await checkReleaseAnswer(f.deps, { updates: 'U-102 and 103' });
+    expect(answer).toMatchObject({
+      alone: [
+        { update: 'U-102', supportedCases: 5, newRunsNeeded: 9 },
+        { update: 'U-103', supportedCases: 10, newRunsNeeded: 0 },
+      ],
+      inOneRelease: { supportedCases: 0, newRunsNeeded: 20, casesThatLoseEvidenceOnlyTogether: { length: 5 } },
+      saved: false,
+    });
+  });
+
+  it('finds updates by their work item too', async () => {
+    const f = await withWarning();
+    expect(await checkReleaseAnswer(f.deps, { updates: 'KAN-2, KAN-3' })).toMatchObject({ inOneRelease: { supportedCases: 0 } });
+  });
+
+  it('asks for names when fewer than two are given, and hides what the viewer cannot open', async () => {
+    const f = await withWarning();
+    expect(await checkReleaseAnswer(f.deps, { updates: 'U-102' })).toEqual({ error: 'Name at least two updates. You can open U-101, U-102 and U-103.' });
+    f.jira.hidden.add((await issueOf(f, 'U-103')).issueId);
+    const answer = await checkReleaseAnswer(f.deps, { updates: 'U-102, U-103' });
+    expect(answer).toEqual({ error: 'There is no update U-103 that you can open in Jira.' });
+  });
+
+  it('gives the contradiction instead of an answer', async () => {
+    const f = await loaded();
+    await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, { title: 'Earlier still', edits: { 'aeb.ttc_brake_s': 1.0 }, components: {}, retryOf: null });
+    expect(await checkReleaseAnswer(f.deps, { updates: 'U-102, U-103' })).toMatchObject({
+      contradictions: ['Brake threshold: 1.1 s in U-102, 1 s in U-103'],
+      note: expect.stringContaining('cannot'),
+    });
   });
 });
 

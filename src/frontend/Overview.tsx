@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Button, DynamicTable, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { OverviewRow } from '../updates/overview';
 import { api, failed, message } from './api';
+import { Release } from './Release';
 import { Stats } from './Stat';
 
 const ASSESSMENT = {
@@ -11,7 +12,16 @@ const ASSESSMENT = {
 } as const;
 
 /** Every update the viewer can open, with its answer. Also the dashboard widget. */
-export function Overview({ onOpen, compact = false }: { onOpen?: (updateId: string) => void; compact?: boolean }) {
+export function Overview({
+  onOpen,
+  compact = false,
+  release,
+}: {
+  onOpen?: (updateId: string) => void;
+  compact?: boolean;
+  /** Shows the release check below the table. */
+  release?: { asked: string[] | null; spaceId: string | null; spaceMissing: boolean; onCreated: (updateId: string) => void };
+}) {
   const [rows, setRows] = useState<OverviewRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +74,8 @@ export function Overview({ onOpen, compact = false }: { onOpen?: (updateId: stri
   };
   return (
     <Stack space="space.200">
+      {/* Asked for from an update: the answer comes first, the table after it. */}
+      {release?.asked && <Release rows={rows} {...release} />}
       {!compact && <Heading size="medium">All software updates</Heading>}
       <Stats
         items={[
@@ -121,6 +133,7 @@ export function Overview({ onOpen, compact = false }: { onOpen?: (updateId: stri
         }))}
       />
       <Text>Finished means that every case keeps its evidence and the saved UN R156 assessment is current.</Text>
+      {release && !release.asked && rows.length > 1 && <Release rows={rows} {...release} />}
     </Stack>
   );
 }

@@ -5,6 +5,7 @@ import type { ParameterDef, TestCase } from '../engine/types';
 
 export interface ActionPayload {
   update?: unknown;
+  updates?: unknown;
   case?: unknown;
   cases?: unknown;
   confirmationCode?: unknown;
@@ -31,6 +32,10 @@ export function updateNumber(text: string): string | undefined {
   const match = /^\s*(?:update\s*)?(?:u[\s-]*)?(\d{3,5})\s*$/i.exec(text);
   return match ? `U-${match[1]}` : undefined;
 }
+
+/** Every update number and work item key in a text, in order. */
+export const updateNames = (text: string): string[] =>
+  (text.match(/[A-Za-z][A-Za-z0-9_]*-\d+|\bU?\d{3,5}\b/gi) ?? []).map((name) => updateNumber(name) ?? name);
 
 const PARAMETER_WORDS: Array<[key: string, words: RegExp]> = [
   ['aeb.max_speed_kph', /speed|activation/i],

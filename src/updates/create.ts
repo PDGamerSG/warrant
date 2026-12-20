@@ -2,6 +2,7 @@
 // one first revision. A retry after a lost answer finishes the same update.
 
 import { applyChange, type BuildChange } from '../engine/revision';
+import type { ParamValue } from '../engine/types';
 import { createIssueOnce, type CreateOnceDeps } from '../jira/create-once';
 import { updateIssueBody } from '../jira/issues';
 import type { IssuePlan } from '../jira/preflight';
@@ -13,11 +14,13 @@ import { changeLines } from './describe';
 
 export interface NewUpdate {
   title: string;
-  edits: Record<string, number>;
+  edits: Record<string, ParamValue>;
   /** New versions of changed components, by key. */
   components: Record<string, string>;
   /** The update a lost Jira answer left unfinished. */
   retryOf: string | null;
+  /** The updates this one puts together, when it stands for a release. */
+  combines?: Array<{ id: string; issueKey: string }>;
 }
 
 export type CreateUpdateOutcome =
@@ -49,6 +52,7 @@ export async function createUpdate(
         summary: request.title,
         approvalName: catalog.approval.name,
         changes: changeLines(catalog, change),
+        ...(request.combines && { combines: request.combines }),
         sample: approvalId === SAMPLE_APPROVAL_ID,
       }),
   });

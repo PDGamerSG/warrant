@@ -27,6 +27,7 @@ function App() {
   const [picked, setPicked] = useState<string | null>(null);
   const [view, setView] = useState<View>('update');
   const [chosen, setChosen] = useState<string | null>(null);
+  const [asked, setAsked] = useState<string[] | null>(null);
   const selected = chosen ?? updateFromLocation(location);
 
   const refresh = useCallback(async () => {
@@ -68,7 +69,14 @@ function App() {
         {context && (
           <ButtonGroup label="Warrant pages">
             {VIEWS.map(([key, label]) => (
-              <Button key={key} isSelected={view === key} onClick={() => setView(key)}>
+              <Button
+                key={key}
+                isSelected={view === key}
+                onClick={() => {
+                  setAsked(null);
+                  setView(key);
+                }}
+              >
                 {label}
               </Button>
             ))}
@@ -83,6 +91,10 @@ function App() {
             spaceId={inSpace ? null : picked}
             spaceMissing={!inSpace && picked === null}
             onChanged={() => void refresh()}
+            onRelease={(ids) => {
+              setAsked(ids);
+              setView('all');
+            }}
           />
         )}
         {view === 'all' && (
@@ -90,6 +102,16 @@ function App() {
             onOpen={(id) => {
               setChosen(id);
               setView('update');
+            }}
+            release={{
+              asked,
+              spaceId: inSpace ? null : picked,
+              spaceMissing: !inSpace && picked === null,
+              onCreated: (id) => {
+                void refresh();
+                setChosen(id);
+                setView('update');
+              },
             }}
           />
         )}
