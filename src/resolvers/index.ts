@@ -31,6 +31,7 @@ import { assessRelease, checkRelease, releaseRisks } from '../updates/release';
 import { startOver } from '../updates/reset';
 import { loadReview } from '../updates/review';
 import { saveRevision } from '../updates/revisions';
+import { readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
 import { toApprovalView } from '../view/approval-view';
 import { toAssumptionRows } from '../view/assumption-view';
 import { editableParameters, isUpdateId, parseEdits } from '../view/edits';
@@ -494,6 +495,55 @@ resolver.define(
     if ('error' in plan) return { ok: false, error: plan.error };
     const retryOf = field(payload, 'retryOf');
     return assessRelease(deps(context), plan.plan, releaseIds(payload), isUpdateId(retryOf) ? retryOf : null);
+  }),
+);
+
+/** The work item the viewer is on, or the one they named on the page, as a key or a link. */
+const workItemOf = (context: ViewerContext, payload: unknown): string => {
+  const id = context.extension?.issue?.id;
+  if (id !== undefined) return String(id);
+  return /[A-Za-z][A-Za-z0-9_]*-\d+/.exec(field(payload, 'workItem').split(/[?#]/)[0]!.split('/').at(-1)!)?.[0]?.toUpperCase() ?? '';
+};
+
+resolver.define(
+  'readWorkItem',
+  guarded(async ({ payload, context }) => {
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up. Try again in a minute.' };
+    const issue = workItemOf(context, payload);
+    if (!issue) return { ok: false, error: 'Give the key of the work item, such as ABC-12.' };
+    const { approvalId } = (payload ?? {}) as { approvalId?: unknown };
+    return readWorkItem(deps(context), issue, isApprovalId(approvalId) ? approvalId : undefined);
+  }),
+);
+
+resolver.define(
+  'tryChange',
+  guarded(async ({ payload, context }) => {
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    const opened = await openApproval(d, payload);
+    if ('error' in opened) return { ok: false, error: opened.error };
+    const request = parseNewUpdateRequest(payload, opened.catalog);
+    if (!request.ok) return { ok: false, error: request.error };
+    return { ok: true, trial: await tryChange(d, opened.catalog, { parameters: request.edits, components: request.components }) };
+  }),
+);
+
+resolver.define(
+  'trackWorkItem',
+  guarded(async ({ payload, context }) => {
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    const opened = await openApproval(d, payload);
+    if ('error' in opened) return { ok: false, error: opened.error };
+    const request = parseNewUpdateRequest(payload, opened.catalog);
+    if (!request.ok) return { ok: false, error: request.error };
+    const issue = await d.jira.readText(workItemOf(context, payload));
+    if (!issue) return { ok: false, error: 'There is no such work item that you can open.' };
+    return trackWorkItem(d, opened.catalog, {
+      issue: { id: issue.id, key: issue.key },
+      change: { parameters: request.edits, components: request.components },
+    });
   }),
 );
 

@@ -18,6 +18,8 @@ import type { OverviewRow } from '../updates/overview';
 import type { ReleaseOutcome, ReleaseRisk } from '../updates/release';
 import type { ResetOutcome } from '../updates/reset';
 import type { SaveOutcome } from '../updates/revisions';
+import type { TrialView } from '../updates/trial';
+import type { TrackOutcome, WorkItemReading } from '../updates/work-item';
 import type { ApprovalView } from '../view/approval-view';
 import type { AssumptionRow } from '../view/assumption-view';
 import type { CaseDetail } from '../view/case-detail';
@@ -42,6 +44,13 @@ export interface ApprovalSummary {
   name: string;
   /** Null for the bundled sample. */
   issueKey: string | null;
+}
+
+/** A change as a form holds it: values and component versions as typed. */
+export interface ChangeEdits {
+  approvalId: string;
+  edits: Record<string, string>;
+  components: Record<string, string>;
 }
 
 export type UpdateSummary = KnownUpdate;
@@ -124,6 +133,9 @@ export const api = {
     retryOf: string | null;
     spaceId: string | null;
   }) => call<CreateUpdateOutcome>('createUpdate', request),
+  readWorkItem: (request: { workItem?: string; approvalId?: string }) => call<Outcome<WorkItemReading>>('readWorkItem', request),
+  tryChange: (change: ChangeEdits) => call<Outcome<{ trial: TrialView }>>('tryChange', { ...change }),
+  trackWorkItem: (change: ChangeEdits & { workItem?: string }) => call<TrackOutcome>('trackWorkItem', { ...change }),
   checkRelease: (updateIds: string[]) => call<ReleaseOutcome>('checkRelease', { updateIds }),
   getReleaseRisks: (updateId: string) => call<{ risks: ReleaseRisk[] } | Failure>('getReleaseRisks', { updateId }),
   assessRelease: (updateIds: string[], retryOf: string | null, spaceId: string | null) =>

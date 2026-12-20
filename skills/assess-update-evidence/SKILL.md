@@ -1,7 +1,7 @@
 ---
 name: assess-update-evidence
 description: Assess which UN R152 emergency-braking approval tests still support a vehicle software update, which cases need new runs, and how another calibration value would change that. Use when someone asks about an AEB calibration change, carried-forward braking tests, re-tests for an update such as U-102, or the evidence behind a UN R156 update assessment.
-allowed-tools: list-updates get-update-evidence explain-case preview-parameter-change map-parameter-evidence get-test-plan compare-ways
+allowed-tools: list-updates get-update-evidence explain-case preview-parameter-change map-parameter-evidence get-test-plan compare-ways check-release assess-change
 ---
 
 # Assess update evidence
@@ -20,11 +20,15 @@ Warrant decides, per UN R152 test case, whether existing approval runs still sup
 
 7. For "how can we avoid these runs", call `compare-ways`. A study saves runs only if its result allows an assumption.
 
+8. For "can these updates ship together", call `check-release`. Name the cases that lose their evidence only in the release.
+
+9. For a change request that is not an update yet, call `assess-change`. It reads the open work item, or the user's words. Quote what it read, so the user can correct it. If it could not read a value, ask for it. Do not work one out.
+
 ## States
 
 | State | Meaning |
 |---|---|
-| Keeps evidence | Two passing runs, or one eligible report, driven on the new braking values |
+| Keeps evidence | Two passing runs, driven on the new braking values |
 | Keeps, by assumption | The same, except one value that a named, bounded assumption covers for this case |
 | Needs new runs | No pair that counts; the reason says what is missing |
 | On hold | A run that counts failed and its cause is not documented, or two runs failed |

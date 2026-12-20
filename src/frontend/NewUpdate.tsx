@@ -16,8 +16,12 @@ import {
   Text,
   Textfield,
 } from '@forge/react';
+import type { WorkItemReading } from '../updates/work-item';
 import type { ApprovalView } from '../view/approval-view';
-import { api, failed, message, type ApprovalSummary } from './api';
+import { api, failed, message, type ApprovalSummary, type ChangeEdits } from './api';
+import { ChangeFields, ReadFrom, TrialAnswer, editsOf, useTrial } from './ChangeForm';
+
+const nothing = (approvalId: string): ChangeEdits => ({ approvalId, edits: {}, components: {} });
 
 /** A change to the approved software, assessed against the approval it belongs to. */
 export function NewUpdate({
@@ -33,14 +37,20 @@ export function NewUpdate({
   onCreated: (updateId: string) => void;
 }) {
   const [approvals, setApprovals] = useState<ApprovalSummary[]>([]);
-  const [approvalId, setApprovalId] = useState(initial);
   const [approval, setApproval] = useState<ApprovalView | null>(null);
+  const [change, setChange] = useState<ChangeEdits>(nothing(initial));
   const [title, setTitle] = useState('');
-  const [edits, setEdits] = useState<Record<string, string>>({});
-  const [components, setComponents] = useState<Record<string, string>>({});
+  const [workItem, setWorkItem] = useState('');
+  const [reading, setReading] = useState<WorkItemReading | null>(null);
   const [pending, setPending] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'reading' | 'creating' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { approvalId } = change;
+  const changed = approval
+    ? approval.values.some((v) => change.edits[v.key] !== undefined && Number(change.edits[v.key]) !== v.approved) ||
+      approval.components.some((c) => change.components[c.key] !== undefined && change.components[c.key] !== c.approved)
+    : false;
+  const { trial, problem, busy: deciding } = useTrial(changed ? change : null);
 
   useEffect(() => {
     api
@@ -51,8 +61,6 @@ export function NewUpdate({
   useEffect(() => {
     let current = true;
     setApproval(null);
-    setEdits({});
-    setComponents({});
     setError(null);
     api
       .getApproval(approvalId)
@@ -67,35 +75,77 @@ export function NewUpdate({
     };
   }, [approvalId]);
 
-  const create = async () => {
-    setBusy(true);
+  const read = async () => {
+    setBusy('reading');
     setError(null);
+    setReading(null);
     try {
-      const result = await api.createUpdate({ approvalId, title, edits, components, retryOf: pending, spaceId });
-      if (result.ok) onCreated(result.updateId);
+      const r = await api.readWorkItem({ workItem });
+      if (!r.ok) setError(r.error);
+      else if (r.tracked) {
+        setError(
+          r.tracked.kind === 'approval'
+            ? `${r.issue.key} holds approval ${r.tracked.approvalId}.`
+            : `${r.issue.key} already belongs to ${r.tracked.updateId}.`,
+        );
+      } else if (!r.canEdit) setError(`Only people who can edit ${r.issue.key} can have it assessed.`);
       else {
-        setError(result.error);
-        setPending(result.pending ?? null);
+        setReading(r);
+        setChange(editsOf(r.approvalId, r.read));
       }
     } catch (e) {
       setError(message(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  };
+
+  const create = async () => {
+    setBusy('creating');
+    setError(null);
+    try {
+      const result = reading
+        ? await api.trackWorkItem({ ...change, workItem: reading.issue.key })
+        : await api.createUpdate({ ...change, title, retryOf: pending, spaceId });
+      if (result.ok) onCreated(result.updateId);
+      else {
+        setError(result.error);
+        setPending('pending' in result && typeof result.pending === 'string' ? result.pending : null);
+      }
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(null);
     }
   };
 
   const options = approvals.map((a) => ({ label: a.issueKey ? `${a.id} · ${a.name}` : a.name, value: a.id }));
   return (
-    <Modal onClose={onClose} width="medium" label="Assess a change">
+    <Modal onClose={onClose} width="large" label="Assess a change">
       <ModalHeader>
         <ModalTitle>Assess a change</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <Stack space="space.150">
-          <Text>
-            Change any value or component of the approved software. Warrant creates a Jira work item for the update and decides
-            every case against the approval's runs.
-          </Text>
+        <Stack space="space.200">
+          <Text>Change any value or component of the approved software. The answer appears before anything is saved.</Text>
+          <Stack space="space.050">
+            <Label labelFor="new-update-work-item">Is the change already in a Jira work item? (optional)</Label>
+            <Inline space="space.100" alignBlock="center">
+              <Textfield
+                id="new-update-work-item"
+                name="work-item"
+                placeholder="ABC-12"
+                width="small"
+                value={workItem}
+                onChange={(e) => setWorkItem(String(e.target.value ?? ''))}
+              />
+              <Button onClick={() => void read()} isDisabled={busy !== null || workItem.trim() === ''}>
+                {busy === 'reading' ? 'Reading…' : 'Read the change'}
+              </Button>
+            </Inline>
+            <HelperMessage>Warrant reads the values from its title and description, and tracks that work item instead of creating a new one.</HelperMessage>
+          </Stack>
+          {reading && <ReadFrom read={reading.read} issueKey={reading.issue.key} />}
           {options.length > 1 && (
             <Stack space="space.050">
               <Label labelFor="new-update-approval">Approval</Label>
@@ -103,57 +153,33 @@ export function NewUpdate({
                 inputId="new-update-approval"
                 options={options}
                 value={options.find((o) => o.value === approvalId)}
-                onChange={(o: { value: string } | null) => o && setApprovalId(o.value)}
+                onChange={(o: { value: string } | null) => o && o.value !== approvalId && setChange(nothing(o.value))}
               />
             </Stack>
           )}
-          <Stack space="space.050">
-            <Label labelFor="new-update-title">What is the update for? (optional)</Label>
-            <Textfield
-              id="new-update-title"
-              name="title"
-              placeholder="Earlier collision warning"
-              value={title}
-              onChange={(e) => setTitle(String(e.target.value ?? ''))}
-            />
-          </Stack>
+          {!reading && (
+            <Stack space="space.050">
+              <Label labelFor="new-update-title">What is the update for? (optional)</Label>
+              <Textfield
+                id="new-update-title"
+                name="title"
+                placeholder="Earlier collision warning"
+                value={title}
+                onChange={(e) => setTitle(String(e.target.value ?? ''))}
+              />
+            </Stack>
+          )}
           {!approval && !error && (
             <Inline space="space.100" alignBlock="center">
               <Spinner size="small" label="Reading the approved software" />
               <Text>Reading the approved software…</Text>
             </Inline>
           )}
-          {approval?.values.map((v) => (
-            <Stack key={v.key} space="space.050">
-              <Label labelFor={`new-${v.key}`}>{v.unit ? `${v.label} (${v.unit})` : v.label}</Label>
-              <Textfield
-                id={`new-${v.key}`}
-                name={v.key}
-                type="number"
-                width="small"
-                value={edits[v.key] ?? String(v.approved)}
-                onChange={(e) => setEdits({ ...edits, [v.key]: String(e.target.value ?? '') })}
-              />
-              <HelperMessage>
-                {`The ${v.meaning}. Approved: ${v.approved} ${v.unit}. Affects ${v.affects}.`}
-              </HelperMessage>
-            </Stack>
-          ))}
-          {approval?.components.map((c) => (
-            <Stack key={c.key} space="space.050">
-              <Label labelFor={`new-${c.key}`}>{`${c.label} version`}</Label>
-              <Textfield
-                id={`new-${c.key}`}
-                name={c.key}
-                width="small"
-                value={components[c.key] ?? c.approved}
-                onChange={(e) => setComponents({ ...components, [c.key]: String(e.target.value ?? '') })}
-              />
-              <HelperMessage>{`Approved: ${c.approved}. Affects ${c.affects}; no assumption covers a new version.`}</HelperMessage>
-            </Stack>
-          ))}
+          {approval && <ChangeFields approval={approval} change={change} onChange={setChange} prefix="new" />}
+          {changed && <TrialAnswer trial={trial} busy={deciding} />}
+          {changed && problem && <Text>{problem}</Text>}
           {error && (
-            <SectionMessage appearance={pending ? 'warning' : 'error'} title={pending ? 'Waiting for Jira' : 'Not created'}>
+            <SectionMessage appearance={pending ? 'warning' : 'error'} title={pending ? 'Waiting for Jira' : 'That did not work'}>
               <Text>{error}</Text>
             </SectionMessage>
           )}
@@ -163,8 +189,8 @@ export function NewUpdate({
         <Button appearance="subtle" onClick={onClose}>
           Cancel
         </Button>
-        <Button appearance="primary" onClick={() => void create()} isDisabled={busy || !approval}>
-          {busy ? 'Creating…' : pending ? 'Try again' : 'Create update'}
+        <Button appearance="primary" onClick={() => void create()} isDisabled={busy !== null || !approval || !changed}>
+          {busy === 'creating' ? 'Creating…' : pending ? 'Try again' : reading ? `Track ${reading.issue.key}` : 'Create update'}
         </Button>
       </ModalFooter>
     </Modal>
