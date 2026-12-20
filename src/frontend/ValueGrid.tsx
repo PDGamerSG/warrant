@@ -6,14 +6,14 @@ import { valueGrid } from '../view/value-grid';
 
 const name = xcss({ width: '240px', paddingInlineEnd: 'space.100' });
 const column = xcss({ width: '68px' });
-const cell = xcss({ width: '68px', height: '22px', borderRadius: 'radius.small' });
-const head = xcss({ width: '68px', height: '40px', borderRadius: 'radius.small', padding: 'space.0', ':hover': { backgroundColor: 'color.background.neutral.hovered' } });
-const chosen = xcss({ width: '68px', height: '40px', borderRadius: 'radius.small', padding: 'space.0', backgroundColor: 'color.background.selected' });
-const swatch = xcss({ width: '22px', height: '22px', borderRadius: 'radius.small' });
+const cell = xcss({ width: '68px', height: '24px', paddingBlockStart: 'space.050', borderRadius: 'radius.small' });
+const head = xcss({ width: '68px', height: '28px', borderRadius: 'radius.small', padding: 'space.0', ':hover': { backgroundColor: 'color.background.neutral.hovered' } });
+const chosen = xcss({ width: '68px', height: '28px', borderRadius: 'radius.small', padding: 'space.0', backgroundColor: 'color.background.selected' });
+const swatch = xcss({ width: '24px', height: '24px', paddingBlockStart: 'space.050', borderRadius: 'radius.small' });
 
 const COLOUR = {
   'carried-forward': 'color.background.accent.green.subtle',
-  'carried-forward-under-assumption': 'color.background.accent.green.subtlest',
+  'carried-forward-under-assumption': 'color.background.accent.green.subtler',
   'needs-evidence': 'color.background.accent.yellow.subtler',
   'on-hold': 'color.background.accent.red.subtle',
   'evidence-restricted': 'color.background.neutral',
@@ -54,13 +54,20 @@ export function ValueGrid({
         </Box>
         {map.segments.map((s) => (
           <Pressable key={s.label} xcss={s === at ? chosen : head} onClick={() => onPick(s.sample)}>
-            <Stack alignInline="center">
-              <Text weight={s === at ? 'bold' : 'medium'}>{s.label}</Text>
-              <Text size="small" color="color.text.subtle">
-                {s.marks.map((m) => m.toLowerCase()).join(', ') || ' '}
-              </Text>
-            </Stack>
+            <Text align="center" weight={s === at ? 'bold' : 'medium'}>
+              {s.label}
+            </Text>
           </Pressable>
+        ))}
+      </Inline>
+      <Inline space="space.025">
+        <Box xcss={name} />
+        {map.segments.map((s) => (
+          <Box key={s.label} xcss={column}>
+            <Text align="center" size="small" color="color.text.subtle">
+              {s.marks.map((m) => m.toLowerCase()).join(', ')}
+            </Text>
+          </Box>
         ))}
       </Inline>
       {grid.rows.map((r) => (

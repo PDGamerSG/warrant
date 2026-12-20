@@ -99,7 +99,11 @@ export function toMapView(input: EvaluateInput, parameter: EditableParameter): M
     proposed: map.proposed,
     segments,
     fewestText: fewest
-      ? `Fewest new runs${fewest.leavesOutHolds ? ' with no test on hold' : ''}: ${fewest.runsNeeded} (${ranges}).${map.current === null ? '' : ` ${map.current} ${map.unit} is the approved value.`}`
+      ? `${
+          !fewest.leavesOutHolds && fewest.ranges.some((r) => contains(r, map.proposed)) && map.proposed !== map.current
+            ? `No other change of it needs fewer new runs than the saved value: ${fewest.runsNeeded}.`
+            : `Fewest new runs${fewest.leavesOutHolds ? ' with no test on hold' : ''}: ${fewest.runsNeeded} (${ranges}).`
+        }${map.current === null ? '' : ` ${map.current} ${map.unit} is the approved value.`}`
       : null,
   };
 }

@@ -28,14 +28,15 @@ import { Assessment } from './Assessment';
 import { Assumptions } from './Assumptions';
 import { CaseTable, PreviewTable } from './CaseTable';
 import { EvidenceDrawer } from './EvidenceDrawer';
+import { Fleet } from './Fleet';
 import { History } from './History';
 import { ModeledCases } from './ModeledCases';
 import { NewUpdate } from './NewUpdate';
 import { PasteResult } from './PasteResult';
+import { ReleaseRisks } from './ReleaseRisks';
 import { RetestTasks } from './RetestTasks';
 import { StartOver } from './StartOver';
 import { Stats } from './Stat';
-import { Surroundings } from './Surroundings';
 import { ValueEditor } from './ValueEditor';
 import { ValueMap } from './ValueMap';
 
@@ -237,13 +238,14 @@ export function UpdatePanel({
             </Stack>
             <Stats
               items={[
-                { value: `${shown.kept} of ${total}`, label: shown.assumed > 0 ? `tests still count, ${shown.assumed} of them by assumption` : 'tests still count' },
+                { value: `${shown.kept} of ${total}`, label: shown.assumed > 0 ? `tests still count, ${shown.assumed === shown.kept ? 'all' : `${shown.assumed} of them`} by assumption` : 'tests still count' },
                 { value: String(shown.runs), label: shown.runs < total * 2 ? `new runs, instead of ${total * 2}` : 'new runs: none carry over' },
                 { value: String(shown.held), label: 'tests on hold' },
               ]}
             />
           </Stack>
 
+          <ReleaseRisks risks={review.risks} name={selected} onCheck={(other) => onRelease([selected, other])} />
           {review.view.declarations.map((d) => (
             <SectionMessage key={d.item} appearance="information" title={`${d.item}: ${d.says}`}>
               <Text>
@@ -287,18 +289,15 @@ export function UpdatePanel({
             />
           )}
 
-          {review.stored && (
-            <Surroundings
-              updateId={selected}
-              version={String(reads)}
-              spaceId={spaceId}
-              onRelease={onRelease}
-              onCreated={(id) => {
-                onChanged();
-                setSelected(id);
-              }}
-            />
-          )}
+          {/* Where nothing of the change exists on another vehicle, there is nothing to look at. */}
+          <Fleet
+            rows={review.fleet.filter((r) => r.found !== 'not-there')}
+            spaceId={spaceId}
+            onCreated={(id) => {
+              onChanged();
+              setSelected(id);
+            }}
+          />
 
           <Tabs id="warrant-tabs">
             <TabList>

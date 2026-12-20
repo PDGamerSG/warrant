@@ -28,6 +28,8 @@ export interface TrialView {
   headline: string;
   changes: string[];
   kept: number;
+  /** How many of those rest on an assumption. */
+  assumed: number;
   total: number;
   runsNeeded: number;
   onHold: number;
@@ -43,6 +45,7 @@ export function trialView({ result, view }: Trial): TrialView {
     headline: view.headline,
     changes: [...view.changes, ...view.componentChanges].map((c) => `${c.label}: ${c.from} to ${c.to}`),
     kept: view.rows.length - open.length,
+    assumed: result.counts['carried-forward-under-assumption'],
     total: view.rows.length,
     runsNeeded: runsNeeded(result.cases),
     onHold: result.counts['on-hold'],

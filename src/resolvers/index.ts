@@ -28,7 +28,7 @@ import { createUpdate } from '../updates/create';
 import { changeOf, fleetCheck } from '../updates/fleet';
 import { knownUpdates } from '../updates/known';
 import { overview } from '../updates/overview';
-import { assessRelease, checkRelease, releaseRisks } from '../updates/release';
+import { assessRelease, checkRelease, releaseRisks, riskOfChange } from '../updates/release';
 import { startOver } from '../updates/reset';
 import { loadReview } from '../updates/review';
 import { saveRevision } from '../updates/revisions';
@@ -190,6 +190,8 @@ resolver.define(
         stored: false,
         canEdit: false,
         ...pageOf(result, input, SAMPLE_CATALOG),
+        risks: [],
+        fleet: [],
         assumptions: toAssumptionRows(SAMPLE_CATALOG, NO_STORED_EVIDENCE, result, input.asOf),
         records: [],
         tasks: {},
@@ -198,7 +200,12 @@ resolver.define(
     }
 
     const { result, input, catalog, stored, vector } = review;
-    const [tasks, records] = await Promise.all([d.store.listTasks(updateId), d.store.listRecords(updateId)]);
+    const [tasks, records, risks, fleet] = await Promise.all([
+      d.store.listTasks(updateId),
+      d.store.listRecords(updateId),
+      releaseRisks(d, review.update),
+      fleetCheck(d, catalog, changeOf(catalog, review.revision)),
+    ]);
     const issues = tasks.length > 0 ? await d.jira.readIssues(tasks.map((t) => t.issueId)) : new Map();
     return {
       stored: true,
@@ -209,6 +216,8 @@ resolver.define(
       buildId: review.revision.buildId,
       issueKey: review.update.issueKey,
       ...pageOf(result, input, catalog),
+      risks,
+      fleet,
       assumptions: toAssumptionRows(catalog, stored, result, input.asOf),
       records: toRecordViews(records, review),
       ...(catalog.approval.id === SAMPLE_APPROVAL_ID && {
@@ -482,27 +491,6 @@ resolver.define(
 );
 
 resolver.define(
-  'getSurroundings',
-  guarded(async ({ payload, context }) => {
-    const request = parseReviewRequest(payload);
-    if (!request.ok) return { error: request.error };
-    if (!(await schemaReady())) return { risks: [], fleet: [] };
-    const d = deps(context);
-    const access = await openUpdate(d, request.updateId);
-    if (!access.ok) return { error: access.error };
-    const update = await d.store.getUpdate(request.updateId);
-    const [catalog, revision] = update
-      ? await Promise.all([loadCatalog(d.store, update.approvalId), d.store.getRevision(update.id, update.currentRevision)])
-      : [null, null];
-    const [risks, fleet] = await Promise.all([
-      releaseRisks(d, request.updateId),
-      catalog && revision ? fleetCheck(d, catalog, changeOf(catalog, revision)) : [],
-    ]);
-    return { risks, fleet };
-  }),
-);
-
-resolver.define(
   'assessRelease',
   guarded(async ({ payload, context }) => {
     if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
@@ -541,8 +529,12 @@ resolver.define(
     const request = parseNewUpdateRequest(payload, opened.catalog);
     if (!request.ok) return { ok: false, error: request.error };
     const change = { parameters: request.edits, components: request.components };
-    const [trial, fleet] = await Promise.all([tryChange(d, opened.catalog, change), fleetCheck(d, opened.catalog, change)]);
-    return { ok: true, trial, fleet };
+    const [trial, fleet, risks] = await Promise.all([
+      tryChange(d, opened.catalog, change),
+      fleetCheck(d, opened.catalog, change),
+      riskOfChange(d, opened.catalog, change),
+    ]);
+    return { ok: true, trial, fleet, risks };
   }),
 );
 

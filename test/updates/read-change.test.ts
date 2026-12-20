@@ -31,7 +31,7 @@ describe('reading a change out of a work item', () => {
   it('quotes the sentence it took a value from', () => {
     const r = read('Field feedback from winter tests.\n\nChange the brake threshold from 1.2 s to 1.1 s. Release in March.');
     expect(r.changes).toEqual([
-      { kind: 'parameter', key: 'aeb.ttc_brake_s', label: 'Brake threshold', approved: 1.2, to: 1.1, quote: 'Change the brake threshold from 1.2 s to 1.1 s' },
+      { kind: 'parameter', key: 'aeb.ttc_brake_s', label: 'Brake threshold', unit: 's', approved: 1.2, to: 1.1, quote: 'Change the brake threshold from 1.2 s to 1.1 s' },
     ]);
   });
 

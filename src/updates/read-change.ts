@@ -12,6 +12,8 @@ export interface FoundChange {
   kind: 'parameter' | 'component';
   key: string;
   label: string;
+  /** Empty for a component. */
+  unit: string;
   approved: ParamValue | null;
   to: ParamValue;
   /** The sentence the value was taken from. */
@@ -181,7 +183,7 @@ export function readChange(text: string, catalog: Names): ReadChange {
         unclear.push({ label, why: 'error' in checked ? checked.error : '', quote: first.quote });
         continue;
       }
-      changes.push({ kind, key, label, approved, to, quote: first.quote });
+      changes.push({ kind, key, label, unit: unit ?? '', approved, to, quote: first.quote });
       const from = given.map((u) => u.value.from).find((v) => v !== undefined && v !== approved);
       if (from !== undefined) warnings.push(`The request says ${label} is ${withUnit(from, unit)} today. The approved software has ${withUnit(approved, unit)}.`);
     }

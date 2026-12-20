@@ -85,6 +85,10 @@ export interface UpdateReview {
   ways: WaysView;
   /** What the regulation also asks for and Warrant does not decide. */
   notDecided: OpenQuestion[];
+  /** Updates that do not fit into one release with this one. */
+  risks: ReleaseRisk[];
+  /** The same change on the other vehicles. */
+  fleet: FleetRow[];
   assumptions: AssumptionRow[];
   records: RecordView[];
   /** A failed stationary 40 km/h run on the current build, ready to paste. */
@@ -140,10 +144,9 @@ export const api = {
     spaceId: string | null;
   }) => call<CreateUpdateOutcome>('createUpdate', request),
   readWorkItem: (request: { workItem?: string; approvalId?: string }) => call<Outcome<WorkItemReading>>('readWorkItem', request),
-  tryChange: (change: ChangeEdits) => call<Outcome<{ trial: TrialView; fleet: FleetRow[] }>>('tryChange', { ...change }),
+  tryChange: (change: ChangeEdits) => call<Outcome<{ trial: TrialView; fleet: FleetRow[]; risks: ReleaseRisk[] }>>('tryChange', { ...change }),
   trackWorkItem: (change: ChangeEdits & { workItem?: string }) => call<TrackOutcome>('trackWorkItem', { ...change }),
   checkRelease: (updateIds: string[]) => call<ReleaseOutcome>('checkRelease', { updateIds }),
-  getSurroundings: (updateId: string) => call<{ risks: ReleaseRisk[]; fleet: FleetRow[] } | Failure>('getSurroundings', { updateId }),
   assessRelease: (updateIds: string[], retryOf: string | null, spaceId: string | null) =>
     call<CreateUpdateOutcome>('assessRelease', { updateIds, retryOf, spaceId }),
   startOver: () => call<ResetOutcome>('startOver'),

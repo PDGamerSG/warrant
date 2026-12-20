@@ -268,7 +268,12 @@ describe('a change request in plain words', () => {
   it('answers for words alone, and then offers no tracking', async () => {
     const f = await loaded();
     const answer = await assessChange(f.deps, { change: 'warning lead time 2.2 s' });
-    expect(answer).toMatchObject({ supportedCases: 10, newRunsNeeded: 0, workItem: null });
+    expect(answer).toMatchObject({
+      supportedCases: 10,
+      newRunsNeeded: 0,
+      workItem: null,
+      doesNotFitIntoOneReleaseWith: ['U-102: together 0 of 10 tests still count and 20 new runs are needed.'],
+    });
     expect(answer).not.toHaveProperty('confirmationCode');
   });
 

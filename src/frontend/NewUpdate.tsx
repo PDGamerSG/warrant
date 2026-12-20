@@ -50,7 +50,7 @@ export function NewUpdate({
     ? approval.values.some((v) => change.edits[v.key] !== undefined && Number(change.edits[v.key]) !== v.approved) ||
       approval.components.some((c) => change.components[c.key] !== undefined && change.components[c.key] !== c.approved)
     : false;
-  const { trial, fleet, problem, busy: deciding } = useTrial(changed ? change : null);
+  const { trial, fleet, risks, problem, busy: deciding } = useTrial(changed ? change : null);
 
   useEffect(() => {
     api
@@ -176,7 +176,7 @@ export function NewUpdate({
             </Inline>
           )}
           {approval && <ChangeFields approval={approval} change={change} onChange={setChange} prefix="new" />}
-          {changed && <TrialAnswer trial={trial} fleet={fleet} busy={deciding} />}
+          {changed && <TrialAnswer trial={trial} fleet={fleet} risks={risks} busy={deciding} />}
           {changed && problem && <Text>{problem}</Text>}
           {error && (
             <SectionMessage appearance={pending ? 'warning' : 'error'} title={pending ? 'Waiting for Jira' : 'That did not work'}>

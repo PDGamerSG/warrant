@@ -1,8 +1,10 @@
 // What several updates of one approval come to when one car gets them all.
 
+import type { Catalog } from '../approvals/catalog';
 import { loadCatalog, loadStoredEvidence } from '../approvals/load';
 import { runsNeeded } from '../engine/effort';
 import { mergeRelease, type MergedRelease, type ReleaseConflict } from '../engine/release';
+import type { BuildChange } from '../engine/revision';
 import type { CaseResult } from '../engine/types';
 import type { CreateOnceDeps } from '../jira/create-once';
 import type { IssuePlan } from '../jira/preflight';
@@ -58,7 +60,10 @@ async function reviewsOf({ store }: AccessDeps, updates: StoredUpdate[]): Promis
   return updates.map((update, i) => reviewOf({ update, revision: revisions[i]!, catalog, stored }));
 }
 
-const mergeOf = (reviews: Review[]): MergedRelease =>
+/** What the merging needs of a review. */
+type Decided = Pick<Review, 'catalog' | 'stored' | 'input' | 'result'> & { update: Pick<StoredUpdate, 'id'> };
+
+const mergeOf = (reviews: Decided[]): MergedRelease =>
   mergeRelease(reviews[0]!.catalog.baseline, reviews.map((r) => ({ updateId: r.update.id, build: r.input.revision.toBuild })));
 
 function conflictText(catalog: Review['catalog'], { key, values }: ReleaseConflict): string {
@@ -68,7 +73,7 @@ function conflictText(catalog: Review['catalog'], { key, values }: ReleaseConfli
 }
 
 /** The release decided by the same rule as one update. */
-function decideTogether(reviews: Review[], { change }: MergedRelease): NonNullable<ReleaseView['together']> {
+function decideTogether(reviews: Decided[], { change }: MergedRelease): NonNullable<ReleaseView['together']> {
   const { catalog, stored, input } = reviews[0]!;
   const trial = decideChange(catalog, stored, change, input.asOf);
   const { changes, kept, total, runsNeeded: runs, onHold, open } = trialView(trial);
@@ -127,19 +132,34 @@ export async function checkRelease(deps: AccessDeps, updateIds: string[]): Promi
   };
 }
 
-/** The other updates that this one cannot share a release with, or only at the cost of evidence. Newest first. */
-export async function releaseRisks(deps: AccessDeps, updateId: string): Promise<ReleaseRisk[]> {
+/** Every other update of the approval, the newest first. */
+async function neighbours(deps: AccessDeps, approvalId: string, except: string | null): Promise<StoredUpdate[]> {
   const open = await visibleUpdates(deps, await deps.store.listUpdates());
-  const mine = open.find((u) => u.id === updateId);
-  if (!mine) return [];
-  const others = open
-    .filter((u) => u.approvalId === mine.approvalId && u.id !== mine.id)
+  return open
+    .filter((u) => u.approvalId === approvalId && u.id !== except)
     .sort(byId)
     .reverse()
     .slice(0, MOST_NEIGHBOURS);
+}
+
+/** The other updates that this one cannot share a release with, or only at the cost of evidence. Newest first. */
+export async function releaseRisks(deps: AccessDeps, mine: StoredUpdate): Promise<ReleaseRisk[]> {
+  const others = await neighbours(deps, mine.approvalId, mine.id);
   const reviews = others.length > 0 ? await reviewsOf(deps, [mine, ...others]) : null;
+  return reviews ? risksAmong(reviews[0]!, reviews.slice(1)) : [];
+}
+
+/** The same for a change that is not an update yet. */
+export async function riskOfChange(deps: AccessDeps, catalog: Catalog, change: BuildChange): Promise<ReleaseRisk[]> {
+  const others = await neighbours(deps, catalog.approval.id, null);
+  const reviews = others.length > 0 ? await reviewsOf(deps, others) : null;
   if (!reviews) return [];
-  const [own, ...rest] = reviews as [Review, ...Review[]];
+  const { stored } = reviews[0]!;
+  const { input, result } = decideChange(catalog, stored, change);
+  return risksAmong({ update: { id: 'this change' }, catalog, stored, input, result }, reviews);
+}
+
+function risksAmong(own: Decided, rest: Decided[]): ReleaseRisk[] {
   return rest.flatMap((other): ReleaseRisk[] => {
     const merged = mergeOf([own, other]);
     const [conflict] = merged.conflicts;

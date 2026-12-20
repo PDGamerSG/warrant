@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
 import { createUpdate } from '../../src/updates/create';
-import { assessRelease, checkRelease, releaseRisks } from '../../src/updates/release';
+import { assessRelease, checkRelease, releaseRisks, riskOfChange } from '../../src/updates/release';
 import { loadReview } from '../../src/updates/review';
 import { saveRevision } from '../../src/updates/revisions';
 import { PLAN, fakeDeps } from '../fakes/deps';
@@ -70,14 +70,22 @@ describe('several updates in one release', () => {
   });
 
   it('warns on one update about others it does not go together with', async () => {
-    expect(await releaseRisks(f.deps, 'U-102')).toEqual([]);
+    expect(await releaseRisks(f.deps, (await f.store.getUpdate('U-102'))!)).toEqual([]);
     const warning = await add('Earlier warning', { 'aeb.warn_lead_s': 2.2 });
     const clash = await add('Earlier still', { 'aeb.ttc_brake_s': 1.0 });
-    expect(await releaseRisks(f.deps, 'U-102')).toEqual([
+    expect(await releaseRisks(f.deps, (await f.store.getUpdate('U-102'))!)).toEqual([
       { updateId: clash, conflict: 'Brake threshold: 1.1 s in U-102, 1 s in U-104' },
       { updateId: warning, kept: 0, total: 10, runsNeeded: 20, lost: 5 },
     ]);
-    expect(await releaseRisks(f.deps, 'U-101')).toEqual([]);
+    expect(await releaseRisks(f.deps, (await f.store.getUpdate('U-101'))!)).toEqual([]);
+  });
+
+  it('warns about a change nobody has saved yet, too', async () => {
+    const trial = await riskOfChange(f.deps, SAMPLE_CATALOG, { parameters: { 'aeb.warn_lead_s': 2.2 }, components: {} });
+    expect(trial).toEqual([{ updateId: 'U-102', kept: 0, total: 10, runsNeeded: 20, lost: 5 }]);
+    expect(await riskOfChange(f.deps, SAMPLE_CATALOG, { parameters: { 'aeb.ttc_brake_s': 1.0 }, components: {} })).toEqual([
+      { updateId: 'U-102', conflict: 'Brake threshold: 1 s in this change, 1.1 s in U-102' },
+    ]);
   });
 
   it('turns the release into an update of its own, with every change', async () => {

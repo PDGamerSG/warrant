@@ -18,7 +18,7 @@ import type { StoredUpdate } from '../store/types';
 import { confirmTasks, TASKABLE, type TaskOutcome } from '../tasks/confirm';
 import { visibleUpdates } from '../updates/access';
 import { changeOf, fleetCheck, type FleetRow } from '../updates/fleet';
-import { checkRelease, listed } from '../updates/release';
+import { checkRelease, listed, releaseRisks, riskOfChange, type ReleaseRisk } from '../updates/release';
 import { loadReview, type Review } from '../updates/review';
 import { openCatalogs, readAgainst, readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
 import { toCaseDetails } from '../view/case-detail';
@@ -110,7 +110,7 @@ export async function getUpdateEvidence(deps: AnswerDeps, payload: ActionPayload
   const { review } = found;
   const view = toUpdateView(review.result, review.input);
   const tasks = await deps.store.listTasks(review.update.id);
-  const fleet = await fleetCheck(deps, review.catalog, changeOf(review.catalog, review.revision));
+  const [fleet, risks] = await Promise.all([fleetCheck(deps, review.catalog, changeOf(review.catalog, review.revision)), releaseRisks(deps, review.update)]);
   const readable = tasks.length > 0 ? await deps.jira.readIssues(tasks.map((t) => t.issueId)) : new Map();
   return {
     ...header(review),
@@ -130,6 +130,7 @@ export async function getUpdateEvidence(deps: AnswerDeps, payload: ActionPayload
       };
     }),
     ...openPoints(review.catalog, review.input.revision.toBuild),
+    ...releaseNotes(risks),
     ...otherVehicles(fleet),
   };
 }
@@ -357,6 +358,16 @@ function openPoints(catalog: Catalog, to: Build) {
   return questions.length > 0 ? { notDecidedByWarrant: questions.map((q) => `${q.title}: ${q.why}`) } : {};
 }
 
+/** Updates that cost tests when they ship in one release with this change. */
+function releaseNotes(risks: ReleaseRisk[]) {
+  if (risks.length === 0) return {};
+  return {
+    doesNotFitIntoOneReleaseWith: risks.map((r) =>
+      'conflict' in r ? `${r.updateId}: they contradict each other. ${r.conflict}.` : `${r.updateId}: together ${r.kept} of ${r.total} tests still count and ${r.runsNeeded} new runs are needed.`,
+    ),
+  };
+}
+
 function otherVehicles(fleet: FleetRow[]) {
   const rows = fleet.flatMap((r) =>
     r.answer
@@ -422,8 +433,8 @@ async function readRequest(deps: AnswerDeps, payload: ActionPayload) {
   const issue = item && !item.tracked ? item : null;
   // It covers the work item, the approval and the change, so a "yes" to one answer cannot save another.
   const code = issue?.canEdit ? digestOf({ issue: issue.issue.id, approval: catalog.approval.id, change }).slice(0, 8) : null;
-  const [trial, fleet] = await Promise.all([tryChange(deps, catalog, change), fleetCheck(deps, catalog, change)]);
-  return { issue, catalog, change, quotes: changes.map((c) => c.quote), warnings, trial, fleet, code };
+  const [trial, fleet, risks] = await Promise.all([tryChange(deps, catalog, change), fleetCheck(deps, catalog, change), riskOfChange(deps, catalog, change)]);
+  return { issue, catalog, change, quotes: changes.map((c) => c.quote), warnings, trial, fleet, risks, code };
 }
 
 /** Answers for a change described in a work item or in words. Saves nothing. */
@@ -446,6 +457,7 @@ export async function assessChange(deps: AnswerDeps, payload: ActionPayload) {
     openCases: trial.open.map((c) => ({ case: c.caseLabel, state: c.stateLabel, why: c.why })),
     ...(trial.declarations.length > 0 && { declarations: trial.declarations.map((d) => `${d.item}: ${d.says}, by ${d.by} on ${d.date}. ${d.basis}`) }),
     ...openPoints(catalog, applyChange(catalog.baseline, r.change, 'not-saved', 0)),
+    ...releaseNotes(r.risks),
     ...otherVehicles(r.fleet),
     ...(trial.activationRangeChanged && { alsoNote: 'The speed range of emergency braking changes. Warrant does not judge this; a reviewer has to.' }),
     saved: false,

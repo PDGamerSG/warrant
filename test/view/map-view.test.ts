@@ -32,7 +32,11 @@ describe('map view', () => {
   });
 
   it('says which changed values need the fewest new runs', () => {
-    expect(view.fewestText).toBe('Fewest new runs: 9 (exactly 1.1 s). 1.2 s is the approved value.');
+    expect(view.fewestText).toBe('No other change of it needs fewer new runs than the saved value: 9. 1.2 s is the approved value.');
+  });
+
+  it('names the values that would need fewer', () => {
+    expect(toMapView(sampleInput('U-102', { 'aeb.ttc_brake_s': 0.9 }), { ...PARAMETER, proposed: 0.9 }).fewestText).toBe('Fewest new runs: 9 (exactly 1.1 s). 1.2 s is the approved value.');
   });
 
   it('says that it leaves out values with a test on hold', () => {

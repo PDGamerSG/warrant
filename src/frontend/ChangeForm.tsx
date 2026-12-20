@@ -2,11 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { HelperMessage, Inline, Label, List, ListItem, Lozenge, SectionMessage, Spinner, Stack, Strong, Text, Textfield } from '@forge/react';
 import type { ReadChange } from '../updates/read-change';
 import type { TrialView } from '../updates/trial';
+import type { ReleaseRisk } from '../updates/release';
 import type { ApprovalView } from '../view/approval-view';
+import { withUnit } from '../view/format';
 import type { FleetRow } from '../updates/fleet';
 import { api, message, type ChangeEdits } from './api';
 import { STATE_APPEARANCE } from './appearance';
 import { Fleet } from './Fleet';
+import { ReleaseRisks } from './ReleaseRisks';
 
 /** One field for every value and component of the approved software. */
 export function ChangeFields({
@@ -58,13 +61,15 @@ export interface TrialState {
   trial: TrialView | null;
   /** The same change on the other vehicles. */
   fleet: FleetRow[];
+  /** Updates it does not fit into one release with. */
+  risks: ReleaseRisk[];
   problem: string | null;
   busy: boolean;
 }
 
 /** The answer for a change while it is being typed. Nothing is saved. */
 export function useTrial(change: ChangeEdits | null): TrialState {
-  const [state, setState] = useState<TrialState>({ trial: null, fleet: [], problem: null, busy: false });
+  const [state, setState] = useState<TrialState>({ trial: null, fleet: [], risks: [], problem: null, busy: false });
   const asked = change && JSON.stringify(change);
 
   useEffect(() => {
@@ -75,8 +80,8 @@ export function useTrial(change: ChangeEdits | null): TrialState {
     const timer = setTimeout(() => {
       api
         .tryChange(JSON.parse(asked) as ChangeEdits)
-        .then((r) => current && setState(r.ok ? { trial: r.trial, fleet: r.fleet, problem: null, busy: false } : { trial: null, fleet: [], problem: r.error, busy: false }))
-        .catch((e: unknown) => current && setState({ trial: null, fleet: [], problem: message(e), busy: false }));
+        .then((r) => current && setState(r.ok ? { trial: r.trial, fleet: r.fleet, risks: r.risks, problem: null, busy: false } : { trial: null, fleet: [], risks: [], problem: r.error, busy: false }))
+        .catch((e: unknown) => current && setState({ trial: null, fleet: [], risks: [], problem: message(e), busy: false }));
     }, 400);
     return () => {
       current = false;
@@ -88,7 +93,7 @@ export function useTrial(change: ChangeEdits | null): TrialState {
 }
 
 /** The answer in one message, with the open cases below it. */
-export function TrialAnswer({ trial, fleet, busy }: Pick<TrialState, 'trial' | 'fleet' | 'busy'>) {
+export function TrialAnswer({ trial, fleet, risks, busy }: Pick<TrialState, 'trial' | 'fleet' | 'risks' | 'busy'>) {
   if (!trial) {
     return busy ? (
       <Inline space="space.100" alignBlock="center">
@@ -100,8 +105,12 @@ export function TrialAnswer({ trial, fleet, busy }: Pick<TrialState, 'trial' | '
   return (
     <Stack space="space.100">
       <SectionMessage appearance={trial.open.length > 0 ? 'warning' : 'success'} title={trial.headline}>
-        <Text>{trial.changes.join('; ')}. Nothing is saved yet.</Text>
+        <Text>
+          {trial.changes.join('; ')}. {trial.assumed > 0 ? `${trial.assumed === trial.kept ? 'All' : `${trial.assumed} of them`} count because an engineer accepted an assumption. ` : ''}
+          Nothing is saved yet.
+        </Text>
       </SectionMessage>
+      <ReleaseRisks risks={risks} name="This change" />
       {trial.declarations.map((d) => (
         <Text key={d.item}>
           <Strong>{d.item}</Strong> is {d.says}, by {d.by} on {d.date}. {d.basis}
@@ -134,7 +143,7 @@ export function ReadFrom({ read, issueKey }: { read: ReadChange; issueKey: strin
           <List type="unordered">
             {read.changes.map((c) => (
               <ListItem key={c.key}>
-                {c.label}: {String(c.approved ?? 'new')} to {String(c.to)}, from “{c.quote}”
+                {c.label}: {withUnit(c.approved ?? 'new', c.unit)} to {withUnit(c.to, c.unit)}, from “{c.quote}”
               </ListItem>
             ))}
           </List>
