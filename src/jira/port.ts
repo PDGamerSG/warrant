@@ -63,6 +63,13 @@ export interface AttachmentInfo {
   created: string;
 }
 
+export interface IssueText extends IssueRef {
+  projectId: string;
+  summary: string;
+  /** The description as plain text. */
+  text: string;
+}
+
 export interface JiraPort {
   /** Spaces where the signed-in user can create work items. */
   listSpaces(): Promise<ProjectInfo[]>;
@@ -83,6 +90,10 @@ export interface JiraPort {
   readIssues(ids: string[]): Promise<Map<string, IssueView>>;
   /** Which of these issues still exist, whoever may see them. Reveals nothing else about them. */
   existing(ids: string[]): Promise<Set<string>>;
+  /** Title and description of one issue, by id or key. Null when the signed-in user cannot open it. */
+  readText(issueIdOrKey: string): Promise<IssueText | null>;
+  /** Writes one property of an existing issue. */
+  setProperty(issueId: string, key: string, value: unknown): Promise<void>;
   /** Whether the signed-in user may edit the issue. */
   canEdit(issueId: string): Promise<boolean>;
 }

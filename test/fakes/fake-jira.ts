@@ -1,11 +1,13 @@
 // Fake Jira that can lose responses, lag its search index and reject requests.
 
+import { adfText } from '../../src/jira/adf-text';
 import {
   JiraError,
   OPERATION_PROPERTY,
   type CreateField,
   type CreateIssueBody,
   type IssueRef,
+  type IssueText,
   type IssueView,
   type IssueTypeInfo,
   type JiraPort,
@@ -127,6 +129,34 @@ export class FakeJira implements JiraPort {
   async readIssues(ids: string[]): Promise<Map<string, IssueView>> {
     const visible = this.issues.filter((i) => ids.includes(i.id) && !this.hidden.has(i.id) && !this.deleted.has(i.id));
     return new Map(visible.map((i) => [i.id, { id: i.id, key: i.key, summary: String(i.fields.summary), status: 'To Do', projectId: this.project.id }]));
+  }
+
+  /** Adds an issue someone else wrote, as in a change request. */
+  write(summary: string, ...paragraphs: string[]): FakeIssue {
+    const n = this.issues.length + 1;
+    const content = paragraphs.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] }));
+    const issue: FakeIssue = {
+      id: String(20000 + n),
+      key: `${this.project.key}-${n}`,
+      fields: { summary, description: { type: 'doc', version: 1, content } },
+      properties: {},
+      comments: [],
+      files: [],
+      indexed: true,
+    };
+    this.issues.push(issue);
+    return issue;
+  }
+
+  async readText(idOrKey: string): Promise<IssueText | null> {
+    const i = this.issues.find((x) => (x.id === idOrKey || x.key === idOrKey) && !this.hidden.has(x.id) && !this.deleted.has(x.id));
+    return i ? { id: i.id, key: i.key, projectId: this.project.id, summary: String(i.fields.summary), text: adfText(i.fields.description) } : null;
+  }
+
+  async setProperty(issueId: string, key: string, value: unknown): Promise<void> {
+    const issue = this.issues.find((i) => i.id === issueId && !this.deleted.has(i.id));
+    if (!issue) throw new JiraError('Issue does not exist', 404, false);
+    issue.properties[key] = value;
   }
 
   async existing(ids: string[]): Promise<Set<string>> {

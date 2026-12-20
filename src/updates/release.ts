@@ -1,21 +1,17 @@
 // What several updates of one approval come to when one car gets them all.
 
-import { catalogInput } from '../approvals/catalog';
 import { loadCatalog, loadStoredEvidence } from '../approvals/load';
 import { runsNeeded } from '../engine/effort';
-import { evaluateUpdate } from '../engine/evaluate';
 import { mergeRelease, type MergedRelease, type ReleaseConflict } from '../engine/release';
-import { applyChange } from '../engine/revision';
 import type { CaseResult } from '../engine/types';
 import type { CreateOnceDeps } from '../jira/create-once';
 import type { IssuePlan } from '../jira/preflight';
 import type { StoredUpdate } from '../store/types';
 import { withUnit } from '../view/format';
-import { toUpdateView } from '../view/update-view';
 import { visibleUpdates, type AccessDeps } from './access';
 import { createUpdate, type CreateUpdateOutcome } from './create';
-import { changeText } from './describe';
 import { reviewOf, type Review } from './review';
+import { decideChange, trialView } from './trial';
 
 /** Enough for one release train, and few enough to decide at once. */
 export const MOST_IN_RELEASE = 10;
@@ -73,30 +69,17 @@ function conflictText(catalog: Review['catalog'], { key, values }: ReleaseConfli
 
 /** The release decided by the same rule as one update. */
 function decideTogether(reviews: Review[], { change }: MergedRelease): NonNullable<ReleaseView['together']> {
-  const { catalog, stored } = reviews[0]!;
-  const build = applyChange(catalog.baseline, change, 'release', Number.MAX_SAFE_INTEGER);
-  const input = catalogInput(
-    catalog,
-    'release',
-    { revision: 1, buildId: build.id, buildSeq: build.seq, parameters: build.parameters, components: build.components },
-    {},
-    stored,
-    reviews[0]!.input.asOf,
-  );
-  const result = evaluateUpdate(input);
-  const rows = toUpdateView(result, input).rows;
-  const keptAlone = (i: number) => reviews.every((r) => isKept(r.result.cases[i]!));
-  const names = { parameters: catalog.parameters, components: catalog.components };
+  const { catalog, stored, input } = reviews[0]!;
+  const trial = decideChange(catalog, stored, change, input.asOf);
+  const { changes, kept, total, runsNeeded: runs, onHold, open } = trialView(trial);
+  const keptAlone = new Set(trial.result.cases.filter((_, i) => reviews.every((r) => isKept(r.result.cases[i]!))).map((c) => c.caseId));
   return {
-    changes: [
-      ...Object.entries(change.parameters).map(([k, v]) => changeText(names, k, catalog.baseline.parameters[k] ?? null, v)),
-      ...Object.entries(change.components).map(([k, v]) => changeText(names, k, catalog.baseline.components[k] ?? null, v)),
-    ],
-    kept: keptIn(result.cases),
-    total: result.cases.length,
-    runsNeeded: runsNeeded(result.cases),
-    onHold: result.counts['on-hold'],
-    lost: rows.flatMap((row, i) => (!isKept(result.cases[i]!) && keptAlone(i) ? [{ caseId: row.caseId, caseLabel: row.caseLabel, why: row.why }] : [])),
+    changes,
+    kept,
+    total,
+    runsNeeded: runs,
+    onHold,
+    lost: open.filter((c) => keptAlone.has(c.caseId)).map(({ caseId, caseLabel, why }) => ({ caseId, caseLabel, why })),
   };
 }
 

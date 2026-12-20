@@ -4,6 +4,7 @@
 // of the daily check, when no user is present.
 
 import api, { NeedsAuthenticationError, route } from '@forge/api';
+import { adfText } from './adf-text';
 import { adf } from './issues';
 import {
   JiraError,
@@ -13,6 +14,7 @@ import {
   type CreateField,
   type CreateIssueBody,
   type IssueRef,
+  type IssueText,
   type IssueTypeInfo,
   type IssueView,
   type JiraPort,
@@ -34,7 +36,7 @@ function describeError(status: number, text: string): string {
   return `Jira ${status}: ${text.slice(0, 200) || 'no details'}`;
 }
 
-async function call<T>(method: 'GET' | 'POST', path: Route, body?: unknown, as: 'user' | 'app' = 'user'): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'PUT', path: Route, body?: unknown, as: 'user' | 'app' = 'user'): Promise<T> {
   let response;
   try {
     response = await (as === 'user' ? api.asUser() : api.asApp()).requestJira(path, {
@@ -51,7 +53,9 @@ async function call<T>(method: 'GET' | 'POST', path: Route, body?: unknown, as: 
     throw new JiraError(describeError(response.status, await response.text()), response.status, isAmbiguousStatus(response.status));
   }
   if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  // Writing an issue property answers 200 or 201 without a body.
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export class ForgeJira implements JiraPort {
@@ -185,6 +189,30 @@ export class ForgeJira implements JiraPort {
       'app',
     );
     return new Set((page.issues ?? []).map((i) => i.id));
+  }
+
+  async readText(issueIdOrKey: string): Promise<IssueText | null> {
+    if (!SAFE_ID.test(issueIdOrKey)) return null;
+    try {
+      const issue = await call<{ id: string; key: string; fields?: { summary?: string; description?: unknown; project?: { id?: string } } }>(
+        'GET',
+        route`/rest/api/3/issue/${issueIdOrKey}?fields=summary,description,project`,
+      );
+      return {
+        id: issue.id,
+        key: issue.key,
+        projectId: issue.fields?.project?.id ?? '',
+        summary: issue.fields?.summary ?? '',
+        text: adfText(issue.fields?.description),
+      };
+    } catch (error) {
+      if (error instanceof JiraError && (error.status === 404 || error.status === 403)) return null;
+      throw error;
+    }
+  }
+
+  async setProperty(issueId: string, key: string, value: unknown): Promise<void> {
+    await call('PUT', route`/rest/api/3/issue/${issueId}/properties/${key}`, value);
   }
 
   async canEdit(issueId: string): Promise<boolean> {

@@ -5,11 +5,13 @@ import { applyChange, type BuildChange } from '../engine/revision';
 import type { ParamValue } from '../engine/types';
 import { createIssueOnce, type CreateOnceDeps } from '../jira/create-once';
 import { updateIssueBody } from '../jira/issues';
+import type { IssueRef } from '../jira/port';
 import type { IssuePlan } from '../jira/preflight';
 import type { Catalog } from '../approvals/catalog';
 import { revisionBase } from '../approvals/load';
 import { SAMPLE_APPROVAL_ID, operationSubject } from '../approvals/subjects';
 import { SAMPLE_UPDATES } from '../sample/aeb-sample';
+import type { Store } from '../store/types';
 import { changeLines } from './describe';
 
 export interface NewUpdate {
@@ -37,7 +39,7 @@ export async function createUpdate(
   request: NewUpdate,
 ): Promise<CreateUpdateOutcome> {
   const { store } = deps;
-  const updateId = request.retryOf ?? `U-${FIRST_FREE + (await store.nextSeq('update'))}`;
+  const updateId = request.retryOf ?? (await nextUpdateId(store));
   const approvalId = catalog.approval.id;
   const stored = await store.getUpdate(updateId);
   if (stored) return { ok: true, updateId, issueKey: stored.issueKey };
@@ -64,12 +66,27 @@ export async function createUpdate(
     };
   }
 
-  if (!(await store.getRevision(updateId, 1))) {
+  await storeFirstRevision(deps, catalog, change, { id: updateId, summary: request.title, issue: created.issue });
+  return { ok: true, updateId, issueKey: created.issue.key };
+}
+
+/** The next free update number. */
+export const nextUpdateId = async (store: Store): Promise<string> => `U-${FIRST_FREE + (await store.nextSeq('update'))}`;
+
+/** Stores an update and its first revision behind a Jira issue that exists. Safe to repeat. */
+export async function storeFirstRevision(
+  deps: { store: Store; nowMs: () => number; actor: string },
+  catalog: Catalog,
+  change: BuildChange,
+  update: { id: string; summary: string; issue: IssueRef },
+): Promise<void> {
+  const { store } = deps;
+  if (!(await store.getRevision(update.id, 1))) {
     const seq = 1000 + (await store.nextSeq('build'));
-    const build = applyChange(catalog.baseline, change, `${updateId}-b${seq}`, seq);
+    const build = applyChange(catalog.baseline, change, `${update.id}-b${seq}`, seq);
     await store.insertRevision(
       {
-        updateId,
+        updateId: update.id,
         revision: 1,
         buildId: build.id,
         buildSeq: seq,
@@ -82,9 +99,11 @@ export async function createUpdate(
     );
   }
   await store.insertUpdate(
-    { id: updateId, approvalId, summary: request.title, issueId: created.issue.id, issueKey: created.issue.key, currentRevision: 1 },
+    { id: update.id, approvalId: catalog.approval.id, summary: update.summary, issueId: update.issue.id, issueKey: update.issue.key, currentRevision: 1 },
     deps.nowMs(),
   );
-  await store.audit({ actor: deps.actor, action: 'update-created', subject: updateId, updateId, detail: { issueKey: created.issue.key } }, deps.nowMs());
-  return { ok: true, updateId, issueKey: created.issue.key };
+  await store.audit(
+    { actor: deps.actor, action: 'update-created', subject: update.id, updateId: update.id, detail: { issueKey: update.issue.key } },
+    deps.nowMs(),
+  );
 }
