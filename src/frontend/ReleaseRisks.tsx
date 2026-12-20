@@ -26,7 +26,7 @@ export function ReleaseRisks({
           <Text key={r.updateId}>
             {'conflict' in r
               ? `With ${r.updateId}: the two contradict each other. ${r.conflict}.`
-              : `In one car with ${r.updateId}: only ${r.kept} of ${r.total} tests still count, ${r.runsNeeded} new runs. ${r.lost} ${r.lost === 1 ? 'test counts' : 'tests count'} only while the two ship apart.`}
+              : `In one car with ${r.updateId}: ${r.kept === 0 ? `none of the ${r.total}` : `only ${r.kept} of ${r.total}`} tests still ${r.kept === 1 || r.kept === 0 ? 'counts' : 'count'}, ${r.runsNeeded} new runs. ${r.lost} ${r.lost === 1 ? 'test counts' : 'tests count'} only while the two ship apart.`}
           </Text>
         ))}
         {risks.length > 3 && <Text>And {risks.length - 3} more. See All updates.</Text>}

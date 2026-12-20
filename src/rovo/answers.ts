@@ -464,7 +464,7 @@ export async function assessChange(deps: AnswerDeps, payload: ActionPayload) {
     saved: false,
     ...(code && { confirmationCode: code }),
     ask: code
-      ? `Show the user what was read and the answer. Then ask whether to track ${key} in Warrant as a software update with exactly these changes. Only if they say yes, call track-change with the confirmation code.`
+      ? `Show the user what was read and the answer. Then ask whether to track ${key} in Warrant as a software update with exactly these changes. Only if they say yes, call track-change with the confirmation code and whatChanges "${trial.changes.join('; ')}".`
       : key
         ? `Show the user what was read and the answer. They cannot edit ${key}, so they cannot have it tracked.`
         : 'Show the user what was read and the answer. To track a change, its work item has to be open or named.',
@@ -479,6 +479,11 @@ export async function trackChange(deps: AnswerDeps, payload: ActionPayload) {
   if (failed(r)) return r;
   if (!r.issue || given !== r.code) {
     return { error: 'That confirmation code does not fit the work item and the change as they are now. Call assess-change again, show the user the answer and ask again.' };
+  }
+  const what = r.trial.changes.join('; ');
+  const plainly = (s: string) => s.toLowerCase().replace(/[\s.]+$/, '').trim();
+  if (plainly(words(payload.whatChanges)) !== plainly(what)) {
+    return { error: `What changes must be exactly "${what}", so that the user sees on the review card what is saved.` };
   }
   const { id, key } = r.issue.issue;
   const done = await trackWorkItem(deps, r.catalog, { issue: { id, key }, change: r.change });

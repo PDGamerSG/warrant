@@ -328,9 +328,14 @@ describe('a change request in plain words', () => {
     const answer = await assessChange(f.deps, from(issue.key));
     if ('error' in answer) throw new Error(answer.error);
     const code = answer.confirmationCode!;
-    expect(await trackChange(f.deps, { change: 'brake threshold 0.9 s', workItem: issue.key, confirmationCode: code })).toMatchObject({ error: expect.stringContaining('does not fit') });
+    expect(await trackChange(f.deps, { change: 'brake threshold 0.9 s', workItem: issue.key, confirmationCode: code, whatChanges: 'Brake threshold: 1.2 s to 0.9 s' })).toMatchObject({ error: expect.stringContaining('does not fit') });
     expect(await f.store.listUpdates()).toHaveLength(2);
-    expect(await trackChange(f.deps, { workItem: issue.key, confirmationCode: code })).toMatchObject({ update: 'U-103', issue: issue.key, newRunsNeeded: 9 });
+    // Rovo shows the inputs on its review card, so the change on the card has to be the one that is saved.
+    expect(await trackChange(f.deps, { workItem: issue.key, confirmationCode: code, whatChanges: 'Nothing important' })).toEqual({
+      error: 'What changes must be exactly "Brake threshold: 1.2 s to 1.1 s", so that the user sees on the review card what is saved.',
+    });
+    expect(await f.store.listUpdates()).toHaveLength(2);
+    expect(await trackChange(f.deps, { workItem: issue.key, confirmationCode: code, whatChanges: ' brake threshold: 1.2 s to 1.1 s. ' })).toMatchObject({ update: 'U-103', issue: issue.key, newRunsNeeded: 9 });
     expect(await f.store.getUpdate('U-103')).toMatchObject({ issueKey: issue.key, summary: 'Brake later on motorways' });
   });
 

@@ -274,6 +274,11 @@ modules:
           type: string
           required: true
           description: The Jira key of the change request, as in assess-change.
+        whatChanges:
+          title: What changes
+          type: string
+          required: true
+          description: The changes exactly as assess-change returned them, joined with "; ". The user sees them on the review card.
         change:
           title: Change
           type: string

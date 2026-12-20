@@ -257,7 +257,7 @@ export function Assessment({
               Does the update add, alter or enable a function?
             </Question>
             <Question name="changesApprovalParameter" value={draft.changesApprovalParameter} onChange={(v) => set({ changesApprovalParameter: v })}>
-              Does it change a value the approval rests on?
+              Does it change a parameter the regulation uses to define or test the type?
             </Question>
             <Question name="changesInformationPackage" value={draft.changesInformationPackage} onChange={(v) => set({ changesInformationPackage: v })}>
               Does the information package have to change?

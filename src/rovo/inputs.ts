@@ -14,6 +14,8 @@ export interface ActionPayload {
   value?: unknown;
   /** A software change in plain words. */
   change?: unknown;
+  /** The change in words, as the review card shows it. */
+  whatChanges?: unknown;
   approval?: unknown;
   workItem?: unknown;
   /** What Rovo adds when the chat is open beside an issue. */
