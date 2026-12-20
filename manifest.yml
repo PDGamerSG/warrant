@@ -21,8 +21,9 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: Braking-test evidence
+      title: "Warrant: which braking tests still count"
       label: Warrant
+      icon: resource:icons;warrant.svg
       displayConditions:
         # Every issue Warrant creates carries this property, updates and re-test tasks alike.
         entityPropertyExists:
