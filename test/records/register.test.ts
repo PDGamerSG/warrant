@@ -130,6 +130,23 @@ describe('the assessment as a file', () => {
     expect(said).toContain('Unchanged since it was saved.');
   });
 
+  it('does not call a file unchanged on its own word', async () => {
+    const f = await loaded();
+    const record = await f.assess('U-102');
+    const said = check(auditFile(record).text);
+    expect(said).not.toContain('Unchanged');
+    expect(said).toContain('Compare the SHA-256 above with the one in the Jira comment');
+  });
+
+  it('puts the fingerprint into a comment beside the attached file', async () => {
+    const f = await loaded();
+    const record = await f.assess('U-102');
+    expect(await attachAssessment(f.deps, 'U-102', record.id)).toMatchObject({ ok: true });
+    const issue = f.jira.byKey((await f.store.getUpdate('U-102'))!.issueKey);
+    expect(issue.files.map((x) => x.name)).toEqual(['U-102-A1.json']);
+    expect(issue.comments).toEqual([expect.stringContaining(`SHA-256 ${record.digest}`)]);
+  });
+
   it('shows any change, also when the digest in the file was changed with it', async () => {
     const f = await loaded();
     const record = await f.assess('U-102');
@@ -148,9 +165,12 @@ describe('the assessment as a file', () => {
     const f = await loaded();
     const record = await f.assess('U-102');
     await reportAccounts(f.deps, async (accounts) => accounts.map((a) => ({ accountId: a.accountId, status: 'closed' as const })));
-    const said = check(auditFile((await f.store.listRecords('U-102'))[0]!).text);
-    expect(said).toContain(`Before that: ${record.digest}`);
-    expect(said).toContain('Unchanged since it was saved.');
+    const renewed = (await f.store.listRecords('U-102'))[0]!;
+    const { text } = auditFile(renewed);
+    expect(check(text)).toContain(`Before that: ${record.digest}`);
+    expect(check(text, renewed.digest)).toContain('Unchanged since it was saved.');
+    // The comment still has the old one. The file alone cannot show that only the account id went.
+    expect(check(text, record.digest)).toContain('The digest you gave is the one from before');
   });
 
   it('is attached to the work item of the update', async () => {

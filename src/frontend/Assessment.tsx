@@ -98,7 +98,7 @@ function RecordCard({
       const r = as === 'comment' ? await api.postAssessment(updateId, record.id) : await api.attachAssessment(updateId, record.id);
       setPosted(
         r.ok
-          ? { ok: true, text: as === 'comment' ? `Posted as a comment on ${r.issueKey}.` : `${record.id}.json is attached to ${r.issueKey}. Anyone can verify it without Warrant.` }
+          ? { ok: true, text: as === 'comment' ? `Posted as a comment on ${r.issueKey}.` : `${record.id}.json is attached to ${r.issueKey}, and its fingerprint is in a comment beside it. Anyone can compare the two without Warrant.` }
           : { ok: false, text: r.error },
       );
       if (r.ok) await onPosted();

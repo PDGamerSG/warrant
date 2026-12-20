@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { addAssumption, withdrawAssumption } from '../../src/approvals/assumptions';
 import { exampleApproval } from '../../src/approvals/example';
-import { createApproval } from '../../src/approvals/setup';
+import { checkApproval, createApproval } from '../../src/approvals/setup';
+import type { UpdateResult } from '../../src/engine/types';
 import { importRuns } from '../../src/evidence/import';
 import { parseRunRows } from '../../src/evidence/run-row';
 import { saveAssessment } from '../../src/records/assessment';
@@ -105,6 +106,27 @@ describe('the plan for the test track', () => {
     const { result, input } = await f.review();
     expect(result.counts['needs-evidence']).toBe(0);
     expect(toTestPlan(result, input)).toEqual({ runs: 0, blocks: [], sheet: '' });
+  });
+
+  it('changes the load once and the target as rarely as possible, whatever is open', async () => {
+    const made = checkApproval(exampleApproval(), '2026-12-19');
+    if (!made.ok) throw new Error('the example should be accepted');
+    const { cases } = made.catalog.approval;
+    const input = { ...(await (await loaded()).review()).input, approval: made.catalog.approval };
+    const kinds = ['stationary-car', 'moving-car', 'crossing-pedestrian', 'crossing-bicycle'] as const;
+    const orders = (list: string[]): string[][] => (list.length < 2 ? [list] : list.flatMap((x) => orders(list.filter((y) => y !== x)).map((rest) => [x, ...rest])));
+    const changes = (sequence: string[]) => sequence.filter((x, i) => i > 0 && x !== sequence[i - 1]).length;
+
+    for (let mask = 1; mask < 256; mask += 1) {
+      const open = (load: string, at: number) => kinds.filter((_, i) => mask & (1 << (i + at)));
+      const [light, heavy] = [open('running-order', 0), open('max-mass', 4)];
+      const wanted = new Set(cases.filter((c) => (c.load === 'running-order' ? light : heavy).includes(c.scenario)).map((c) => c.id));
+      const result = { cases: cases.map((c) => ({ caseId: c.id, state: 'needs-evidence', runsNeeded: wanted.has(c.id) ? 2 : 0 })) } as unknown as UpdateResult;
+      const driven = toTestPlan(result, input).blocks.flatMap((b) => b.items.map((i) => ({ load: b.load, scenario: cases.find((c) => c.id === i.caseId)!.scenario })));
+      const best = Math.min(...orders(light).flatMap((a) => orders(heavy).map((b) => changes([...a, ...b]))));
+      expect(changes(driven.map((d) => d.scenario))).toBe(best);
+      expect(changes(driven.map((d) => d.load))).toBe(light.length > 0 && heavy.length > 0 ? 1 : 0);
+    }
   });
 
   it('tells the lab what is still empty when the sheet comes back unfilled', async () => {

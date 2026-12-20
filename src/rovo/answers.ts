@@ -25,7 +25,7 @@ import { rangeText, withUnit } from '../view/format';
 import { toTestPlan } from '../view/test-plan';
 import { toUpdateView, type UpdateViewRow } from '../view/update-view';
 import { toWaysView } from '../view/ways-view';
-import { contextIssueKey, matchCases, matchParameter, numberFrom, updateNames, updateNumber, words, type ActionPayload } from './inputs';
+import { contextIssueKey, fittingParameters, matchCases, numberFrom, updateNames, updateNumber, words, type ActionPayload } from './inputs';
 
 export type AnswerDeps = CreateOnceDeps & { actor: string };
 
@@ -183,7 +183,10 @@ function editable(review: Review, payload: ActionPayload): EditableParameter | F
   const { fromBuild } = review.input.revision;
   const options = editableParameters(review.catalog.parameters, fromBuild, { ...review.input.revision.toBuild, parameters: review.revision.parameters });
   const named = words(payload.parameter);
-  const match = named ? options.find((p) => p.key === matchParameter(named, options)) : options[0];
+  if (!named && options[0]) return options[0];
+  const fits = fittingParameters(named, review.catalog.parameters.filter((p) => options.some((o) => o.key === p.key)));
+  if (fits.length > 1) return { error: `"${named}" can mean ${fits.map((p) => `"${p.label}"`).join(' or ')}. Ask the user which one.` };
+  const match = options.find((p) => p.key === fits[0]?.key);
   return match ?? { error: `${named} cannot be previewed. Use ${options.map((p) => p.label.toLowerCase()).join(', ')}.` };
 }
 
@@ -195,7 +198,7 @@ export async function previewChange(deps: AnswerDeps, payload: ActionPayload) {
   const { review } = found;
   const parameter = editable(review, payload);
   if (failed(parameter)) return parameter;
-  const request = parseEdits({ [parameter.key]: numberFrom(payload.value) }, review.catalog.parameters);
+  const request = parseEdits({ [parameter.key]: numberFrom(payload.value, parameter.unit) }, review.catalog.parameters);
   if (!request.ok) return { error: request.error };
 
   const draft = await loadReview(deps.store, review.update.id, request.edits);

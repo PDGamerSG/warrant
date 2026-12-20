@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRetestTasks, explainCase, getUpdateEvidence, listUpdates, mapParameter, planRetestTasks, previewChange } from '../../src/rovo/answers';
 import { MODELED_CASES } from '../../src/engine/regulation';
 import { SAMPLE_PARAMETERS } from '../../src/sample/aeb-sample';
-import { matchCases, matchParameter, updateNumber } from '../../src/rovo/inputs';
+import { matchCases, matchParameter, numberFrom, updateNumber } from '../../src/rovo/inputs';
 import { loadSample } from '../../src/sample/loader';
 import { confirmTasks } from '../../src/tasks/confirm';
 import { saveRevision } from '../../src/updates/revisions';
@@ -38,6 +38,19 @@ describe('words an agent passes on', () => {
     ['steering angle', undefined],
   ])('parameter "%s"', (text, key) => {
     expect(matchParameter(text, SAMPLE_PARAMETERS)).toBe(key);
+  });
+
+  it.each([
+    ['0.9 s', 's', 0.9],
+    ['900 ms', 's', 0.9],
+    ['0,9 s', 's', 0.9],
+    ['0.9', 's', 0.9],
+    [0.9, 's', 0.9],
+    ['80 km/h', 'km/h', 80],
+    ['80 km/h', 's', NaN],
+    ['0.9 or 1.0', 's', NaN],
+  ])('value %j in %s', (value, unit, expected) => {
+    expect(numberFrom(value, unit)).toBe(expected);
   });
 
   it('does not take "unladen" for maximum mass', () => {

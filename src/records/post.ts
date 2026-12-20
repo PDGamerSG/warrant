@@ -53,7 +53,10 @@ export async function postAssessment(
   return { ok: true, issueKey: update.issueKey };
 }
 
-/** Attaches the assessment as a file that can be verified without Warrant. */
+/**
+ * Attaches the assessment as a file that can be checked without Warrant. The fingerprint
+ * inside the file proves nothing alone, so the same one goes into a comment first.
+ */
 export async function attachAssessment(
   deps: PostDeps,
   updateId: string,
@@ -63,6 +66,11 @@ export async function attachAssessment(
   if ('error' in found) return { ok: false, error: found.error! };
   const { update } = found.review;
   const file = auditFile(found.record);
+  await deps.jira.addComment(update.issueId, [
+    `${file.name} is UN R156 assessment ${recordId} of ${updateId}, revision ${found.record.revision}.`,
+    `SHA-256 ${found.record.digest}`,
+    'A copy of the file is unchanged if this fingerprint can be made from it again. The file says how.',
+  ]);
   await deps.jira.attach(update.issueId, file);
   await deps.store.audit({ actor: deps.actor, action: 'assessment-attached', subject: recordId, updateId }, deps.nowMs());
   return { ok: true, issueKey: update.issueKey, name: file.name };

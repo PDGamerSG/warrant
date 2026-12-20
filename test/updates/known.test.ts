@@ -26,7 +26,13 @@ describe('the updates a page offers', () => {
     expect(rows([stored('U-104', 'A-1')])).toEqual([['U-101', false], ['U-102', false], ['U-104', true]]);
   });
 
-  it('hide the key of a work item the viewer cannot open', () => {
+  it('leave out an update whose work item the viewer cannot open, title included', () => {
+    const list = knownUpdates([stored('U-103'), stored('U-104')], new Set(['U-104']));
+    expect(list.map((u) => u.id)).toEqual(['U-101', 'U-102', 'U-104']);
+    expect(JSON.stringify(list)).not.toContain('U-103');
+  });
+
+  it('keep a sample update whose work item is gone, without its key, so that starting over stays possible', () => {
     expect(knownUpdates([stored('U-101'), stored('U-102')], new Set(['U-102'])).map((u) => u.issueKey)).toEqual([null, 'KAN-U-102']);
   });
 });

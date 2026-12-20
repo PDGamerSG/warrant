@@ -44,7 +44,7 @@ modules:
       render: native
       title: "Warrant: software updates and their evidence"
       description: Which software updates still need braking tests, which cases are on hold, and whether their assessments are current.
-      thumbnail: https://raw.githubusercontent.com/PDGamerSG/warrant/main/icons/warrant.svg
+      thumbnail: resource:icons;warrant.svg
   jira:workflowValidator:
     - key: warrant-evidence-gate
       name: Braking-test evidence is complete (Warrant)

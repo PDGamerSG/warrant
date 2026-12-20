@@ -10,10 +10,12 @@ export interface KnownUpdate {
   summary: string;
   approvalId: string;
   stored: boolean;
-  /** Null for a preview, and for an update whose work item the viewer cannot open. */
+  /** Null for a preview, and for a sample update whose work item the viewer cannot open. */
   issueKey: string | null;
   currentRevision: number;
 }
+
+const isSample = (id: string) => SAMPLE_UPDATES.some((u) => u.id === id);
 
 export function knownUpdates(stored: StoredUpdate[], visible: ReadonlySet<string>): KnownUpdate[] {
   const have = new Set(stored.map((u) => u.id));
@@ -26,7 +28,8 @@ export function knownUpdates(stored: StoredUpdate[], visible: ReadonlySet<string
       issueKey: null,
       currentRevision: 0,
     })),
-    ...stored.map((u) => ({
+    // The sample is open to everyone. Any other update is as hidden as its work item.
+    ...stored.filter((u) => visible.has(u.id) || isSample(u.id)).map((u) => ({
       id: u.id,
       // Updates stored before titles were kept take the sample's.
       summary: u.summary || (SAMPLE_UPDATES.find((s) => s.id === u.id)?.summary ?? ''),

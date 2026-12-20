@@ -13,7 +13,7 @@ export function auditFile(record: AssessmentRecord): { name: string; text: strin
     text: `${JSON.stringify(
       {
         format: AUDIT_FORMAT,
-        howToVerify: 'SHA-256 of "record" as JSON with sorted keys and no spaces, in UTF-8, equals "digest".',
+        howToVerify: 'SHA-256 of "record" as JSON with sorted keys and no spaces, in UTF-8, equals the SHA-256 in the Jira comment beside this file. "digest" repeats it.',
         digest: record.digest,
         ...(record.resealed && { renewedDigest: { ...record.resealed, why: 'The id of a closed Atlassian account was erased.' } }),
         // Sorted, so that two exports of the same record are the same file.

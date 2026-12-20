@@ -3,7 +3,7 @@
 
 import type { EvaluateInput } from '../engine/evaluate';
 import { GROUP_LABEL, caseLabel, conditionsFor, groupOfCase, limitFor } from '../engine/regulation';
-import type { LoadState, TestCase, TestGroup, UpdateResult } from '../engine/types';
+import type { LoadState, Scenario, TestCase, UpdateResult } from '../engine/types';
 import { RUN_COLUMNS } from '../evidence/run-row';
 import { csvLine } from '../evidence/table';
 
@@ -35,8 +35,28 @@ export interface TestPlan {
   sheet: string;
 }
 
-const LOADS: LoadState[] = ['running-order', 'max-mass'];
-const GROUPS: TestGroup[] = ['car', 'pedestrian', 'bicycle'];
+const TARGETS: Scenario[] = ['stationary-car', 'moving-car', 'crossing-pedestrian', 'crossing-bicycle'];
+
+/**
+ * The order of targets for each load. The load changes once, and where both loads need a
+ * common target, the first ends with it and the second starts with it. Nothing can do with
+ * fewer changes of target.
+ */
+function trackOrder(open: readonly TestCase[]): Array<{ load: LoadState; targets: Scenario[] }> {
+  const needed = (load: LoadState) => TARGETS.filter((t) => open.some((c) => c.load === load && c.scenario === t));
+  const [light, heavy] = [needed('running-order'), needed('max-mass')];
+  const shared = light.find((t) => heavy.includes(t));
+  // Standing and moving cars stay together: both are the same test group.
+  const fromShared = (targets: Scenario[]) => {
+    if (!shared) return targets;
+    const rank = (t: Scenario) => (t === shared ? 0 : groupOfCase({ scenario: t }) === groupOfCase({ scenario: shared }) ? 1 : 2);
+    return [...targets].sort((a, b) => rank(a) - rank(b));
+  };
+  return [
+    { load: 'running-order', targets: shared ? fromShared(light).reverse() : light },
+    { load: 'max-mass', targets: fromShared(heavy) },
+  ];
+}
 
 const span = (s: { nominal: number; plus: number; minus: number }) => `${s.nominal - s.minus} to ${s.nominal + s.plus} km/h`;
 
@@ -48,11 +68,12 @@ function targetText(c: TestCase): string {
 
 export function toTestPlan(result: UpdateResult, { approval, revision }: Pick<EvaluateInput, 'approval' | 'revision'>): TestPlan {
   const needed = new Map(result.cases.filter((c) => c.runsNeeded > 0).map((c) => [c.caseId, c]));
-  const blocks = LOADS.flatMap((load) =>
-    GROUPS.flatMap((group): PlanBlock[] => {
-      const items = approval.cases
-        .filter((c) => c.load === load && groupOfCase(c) === group && needed.has(c.id))
-        .sort((a, b) => Number(a.targetSpeed !== null) - Number(b.targetSpeed !== null) || a.subjectSpeed.nominal - b.subjectSpeed.nominal)
+  const open = approval.cases.filter((c) => needed.has(c.id));
+  const blocks = trackOrder(open).flatMap(({ load, targets }) =>
+    [...new Set(targets.map((scenario) => groupOfCase({ scenario })))].flatMap((group): PlanBlock[] => {
+      const items = open
+        .filter((c) => c.load === load && groupOfCase(c) === group)
+        .sort((a, b) => targets.indexOf(a.scenario) - targets.indexOf(b.scenario) || a.subjectSpeed.nominal - b.subjectSpeed.nominal)
         .map((c): PlanItem => {
           const nominal = { subjectSpeed: c.subjectSpeed.nominal, targetSpeed: c.targetSpeed?.nominal ?? null };
           return {

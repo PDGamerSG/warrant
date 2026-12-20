@@ -36,8 +36,8 @@ describe('the agent on an approval of your own', () => {
     if ('error' in plan) throw new Error(plan.error);
     expect(plan.runsToDrive).toBe(24);
     expect(plan.blocks.map((b) => b.block)).toEqual([
-      'Running order, pedestrian tests',
       'Running order, bicycle tests',
+      'Running order, pedestrian tests',
       'Maximum mass, pedestrian tests',
       'Maximum mass, bicycle tests',
     ]);
@@ -93,6 +93,24 @@ describe('what the page says about an approval of your own', () => {
       cases: 22,
       runs: 44,
       updates: [updateId],
+    });
+  });
+
+  it.each([
+    ['pedestrian brake threshold', 'Brake threshold, crossing'],
+    ['bicycle threshold', 'Brake threshold, crossing'],
+    ['car brake threshold', 'Brake threshold, cars'],
+    ['brake threshold for cars', 'Brake threshold, cars'],
+  ])('knows which value "%s" is', async (parameter, label) => {
+    const { deps, updateId } = await van();
+    const preview = await previewChange(deps, { update: updateId, parameter, value: '1.2 s' });
+    expect(preview).toMatchObject({ parameter: expect.stringContaining(label) });
+  });
+
+  it('asks which of two values "brake threshold" is, instead of picking one', async () => {
+    const { deps, updateId } = await van();
+    expect(await previewChange(deps, { update: updateId, parameter: 'brake threshold', value: '1.2 s' })).toEqual({
+      error: '"brake threshold" can mean "Brake threshold, cars" or "Brake threshold, crossing". Ask the user which one.',
     });
   });
 });
