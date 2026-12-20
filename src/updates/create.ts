@@ -88,6 +88,7 @@ export async function storeFirstRevision(
       {
         updateId: update.id,
         revision: 1,
+        fromBuildId: catalog.baseline.id,
         buildId: build.id,
         buildSeq: seq,
         parameters: build.parameters,

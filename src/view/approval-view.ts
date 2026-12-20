@@ -1,8 +1,11 @@
 // An approval as the "new update" form and the approvals page show it.
 
+import type { ApprovedSoftware } from '../approvals/approved';
 import type { Catalog, Tryable } from '../approvals/catalog';
 import { influencesGroup } from '../engine/evaluate';
 import { ALL_GROUPS, GROUP_LABEL, groupOfCase } from '../engine/regulation';
+import { changeOf } from '../updates/change-of';
+import { changeText } from '../updates/describe';
 import { withUnit } from './format';
 
 export interface ApprovalView {
@@ -55,4 +58,32 @@ export function toApprovalView(catalog: Catalog): ApprovalView {
       .filter((p) => !p.tryable)
       .map((p) => ({ label: p.label, approved: withUnit(baseline.parameters[p.key], p.unit), affects: affects(p.influences) })),
   };
+}
+
+/** One line for each piece of software that is or was the approved one. */
+export interface ApprovedHistoryRow {
+  what: string;
+  since: string | null;
+  rxswin: string;
+  build: string;
+  changes: string[];
+}
+
+export function toApprovedHistory(catalog: Catalog, history: ApprovedSoftware[]): ApprovedHistoryRow[] {
+  return history.map((h, i) => {
+    const before = history[i - 1]?.build;
+    const { parameters, components } = before ? changeOf({ baseline: before }, h.build) : { parameters: {}, components: {} };
+    return {
+      what: h.updateId ? `Extension ${h.reference}`.trim() : 'First approval',
+      since: h.since,
+      rxswin: h.rxswin,
+      build: h.build.id,
+      changes: before
+        ? [
+            ...Object.entries(parameters).map(([k, v]) => changeText(catalog, k, before.parameters[k] ?? null, v)),
+            ...Object.entries(components).map(([k, v]) => changeText(catalog, k, before.components[k] ?? null, v)),
+          ]
+        : [],
+    };
+  });
 }

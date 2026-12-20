@@ -1,7 +1,6 @@
 import type { Catalog } from '../approvals/catalog';
 import { AUTHORITY_LABEL } from '../records/record-labels';
 import { rxswinRegister, type RegisterEntry } from '../records/register';
-import type { AssessmentRecord } from '../records/types';
 import { visibleUpdates, type AccessDeps } from '../updates/access';
 import { withUnit } from './format';
 
@@ -24,9 +23,8 @@ export interface RegisterRow {
 /** The register of one approval, from the updates the viewer can open. */
 export async function approvalRegister(deps: AccessDeps, catalog: Catalog): Promise<RegisterRow[]> {
   const updates = (await visibleUpdates(deps, await deps.store.listUpdates())).filter((u) => u.approvalId === catalog.approval.id);
-  const latest = (await Promise.all(updates.map(async (u) => (await deps.store.listRecords(u.id)).at(-1)))).filter(
-    (r): r is AssessmentRecord => r !== undefined,
-  );
+  const open = new Set(updates.map((u) => u.id));
+  const latest = (await deps.store.listLatestRecords(catalog.approval.id)).filter((r) => open.has(r.updateId));
   const items = (of: Pick<RegisterEntry, 'parameters' | 'components'>) => [
     ...catalog.components.map((c) => ({ label: c.label, value: of.components[c.key] ?? '—' })),
     ...catalog.parameters.map((p) => ({ label: p.label, value: withUnit(of.parameters[p.key], p.unit) })),

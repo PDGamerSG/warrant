@@ -1,6 +1,6 @@
 // Every update at a glance, for the overview and the dashboard gadget.
 
-import { loadCatalog, loadStoredEvidence } from '../approvals/load';
+import { catalogOf, loadStoredEvidence, originalCatalog } from '../approvals/load';
 import type { Catalog, StoredEvidence } from '../approvals/catalog';
 import { runsNeeded } from '../engine/effort';
 import type { RecordView } from '../records/record-labels';
@@ -36,7 +36,7 @@ export async function overview(deps: AccessDeps): Promise<OverviewRow[]> {
   const approvals = new Map<string, { catalog: Catalog; stored: StoredEvidence }>();
   await Promise.all(
     [...new Set(updates.map((u) => u.approvalId))].map(async (id) => {
-      const [catalog, stored] = await Promise.all([loadCatalog(store, id), loadStoredEvidence(store, id)]);
+      const [catalog, stored] = await Promise.all([originalCatalog(store, id), loadStoredEvidence(store, id)]);
       if (catalog) approvals.set(id, { catalog, stored });
     }),
   );
@@ -45,7 +45,8 @@ export async function overview(deps: AccessDeps): Promise<OverviewRow[]> {
       const approval = approvals.get(update.approvalId);
       const [revision, records] = await Promise.all([store.getRevision(update.id, update.currentRevision), store.listRecords(update.id)]);
       if (!approval || !revision) return null;
-      const review = reviewOf({ update, revision, ...approval });
+      const { catalog, stored } = approval;
+      const review = reviewOf({ update, revision, stored, catalog: catalogOf(catalog, revision, stored.builds) });
       const view = toUpdateView(review.result, review.input);
       const total = view.rows.length;
       const kept = view.rows.filter((r) => r.state.startsWith('carried-forward')).length;

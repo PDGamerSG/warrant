@@ -8,6 +8,7 @@ import {
   Link,
   ModalTransition,
   SectionMessage,
+  SectionMessageAction,
   Select,
   Spinner,
   Stack,
@@ -21,6 +22,7 @@ import {
 } from '@forge/react';
 import { SAMPLE_APPROVAL_ID } from '../approvals/subjects';
 import type { CaseState } from '../engine/types';
+import type { SaveOutcome } from '../updates/revisions';
 import { segmentFor } from '../view/map-view';
 import { plainChange } from '../view/value-grid';
 import { api, failed, message, type UpdateReview, type UpdateSummary } from './api';
@@ -130,12 +132,16 @@ export function UpdatePanel({
   const isDraft = map !== null && at !== undefined && Number(text) !== map.proposed;
   const trying = isDraft ? `${map.label.toLowerCase()} ${text} ${map.unit}` : null;
 
-  const save = async () => {
-    if (!map || !review?.stored || review.revision === undefined) return;
+  const save = () => map && keep((revision) => api.saveRevision(selected, revision, { [map.parameter]: text }));
+  const rebase = () => keep((revision) => api.rebaseUpdate(selected, revision));
+
+  /** Saves the next revision, whichever way, and shows it. */
+  const keep = async (next: (revision: number) => Promise<SaveOutcome>) => {
+    if (!review?.stored || review.revision === undefined) return;
     setLoading(true);
     setError(null);
     try {
-      const result = await api.saveRevision(selected, review.revision, { [map.parameter]: text });
+      const result = await next(review.revision);
       if (result.ok) {
         // The list will report the new revision; this review already has it.
         loadedKey.current = `${selected}-true-${result.revision}`;
@@ -245,6 +251,15 @@ export function UpdatePanel({
             />
           </Stack>
 
+          {review.movedOn && (
+            <SectionMessage appearance="warning" title="The approved software has moved on">
+              <Text>
+                An extension was granted since: {review.movedOn.rxswin}, build {review.movedOn.build}. This update is still compared with the software
+                before it.
+              </Text>
+              {review.canEdit && <SectionMessageAction onClick={() => void rebase()}>Put this change on the newest software</SectionMessageAction>}
+            </SectionMessage>
+          )}
           <ReleaseRisks risks={review.risks} name={selected} onCheck={(other) => onRelease([selected, other])} />
           {review.view.declarations.map((d) => (
             <SectionMessage key={d.item} appearance="information" title={`${d.item}: ${d.says}`}>

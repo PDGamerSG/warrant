@@ -21,7 +21,7 @@ import type { ResetOutcome } from '../updates/reset';
 import type { SaveOutcome } from '../updates/revisions';
 import type { TrialView } from '../updates/trial';
 import type { TrackOutcome, WorkItemReading } from '../updates/work-item';
-import type { ApprovalView } from '../view/approval-view';
+import type { ApprovalView, ApprovedHistoryRow } from '../view/approval-view';
 import type { AssumptionRow } from '../view/assumption-view';
 import type { CaseDetail } from '../view/case-detail';
 import type { HistoryLine } from '../view/history';
@@ -89,6 +89,8 @@ export interface UpdateReview {
   risks: ReleaseRisk[];
   /** The same change on the other vehicles. */
   fleet: FleetRow[];
+  /** The newest approved software, when this update starts from an older one. */
+  movedOn: { rxswin: string; build: string } | null;
   assumptions: AssumptionRow[];
   records: RecordView[];
   /** A failed stationary 40 km/h run on the current build, ready to paste. */
@@ -108,7 +110,7 @@ export const api = {
   getOverview: () => call<{ updates: OverviewRow[] } | Failure>('getOverview'),
   getHistory: (updateId: string) => call<{ entries: HistoryLine[] } | Failure>('getHistory', { updateId }),
   listApprovals: () => call<{ approvals: ApprovalSummary[] } | Failure>('listApprovals'),
-  getApproval: (approvalId: string) => call<{ approval: ApprovalView } | Failure>('getApproval', { approvalId }),
+  getApproval: (approvalId: string) => call<{ approval: ApprovalView & { history: ApprovedHistoryRow[] } } | Failure>('getApproval', { approvalId }),
   getExampleApproval: () => call<{ draft: ApprovalDraft }>('getExampleApproval'),
   checkApproval: (draft: ApprovalDraft) => call<{ ok: true; check: ApprovalCheck } | { ok: false; errors: string[] } | Failure>('checkApproval', { draft }),
   createApproval: (draft: ApprovalDraft, retryOf: string | null, spaceId: string | null) =>
@@ -119,6 +121,7 @@ export const api = {
     call<AssumptionOutcome>('withdrawAssumption', { approvalId, assumptionId, reason }),
   saveRevision: (updateId: string, baseRevision: number, edits: Record<string, string>) =>
     call<SaveOutcome>('saveRevision', { updateId, baseRevision, edits }),
+  rebaseUpdate: (updateId: string, baseRevision: number) => call<SaveOutcome>('rebaseUpdate', { updateId, baseRevision }),
   confirmTasks: (updateId: string, revision: number, caseIds: string[]) =>
     call<ConfirmResult>('confirmTasks', { updateId, revision, caseIds }),
   importRuns: async (updateId: string, text: string): Promise<ImportOutcome> => {

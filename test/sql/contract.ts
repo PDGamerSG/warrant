@@ -11,7 +11,7 @@ import type { Store, StoredRevision } from '../../src/store/types';
 
 const NOW = Date.parse('2026-12-19T10:00:00Z');
 const SAMPLE = 'sample-approval';
-const base = (approvalId: string) => ({ approvalId, baselineBuildId: 'base', lineage: 'main', rxswin: 'RX-1' });
+const base = (approvalId: string) => ({ approvalId, lineage: 'main', rxswin: 'RX-1' });
 
 let n = 0;
 /** Ids that no other test uses, because a database keeps its rows between tests. */
@@ -23,6 +23,7 @@ const fresh = () => {
 const revision = (updateId: string, number: number, seq: number): StoredRevision => ({
   updateId,
   revision: number,
+  fromBuildId: 'base',
   buildId: `${updateId}-b${seq}`,
   buildSeq: seq,
   parameters: { 'aeb.ttc_brake_s': 1.15, 'ivi.theme': 'dark' },
@@ -216,6 +217,15 @@ export function storeContract(name: string, open: () => Store): void {
       expect(await store.insertRecord(good, u.approval, 1)).toBe(true);
       expect(await store.insertRecord(good, u.approval, 1)).toBe(false);
       expect(await store.listRecords(u.update)).toEqual([good]);
+    });
+
+    it('gives the newest assessment of each update of an approval', async () => {
+      const store = open();
+      const [u, other] = [await withUpdate(store), await withUpdate(store)];
+      for (const i of [9, 10]) await store.insertRecord(record(u.update, { revision: 1, evidence: 0 }, `${u.update}-A${i}`), u.approval, 0);
+      await store.insertRecord(record(other.update, { revision: 1, evidence: 0 }), other.approval, 0);
+      expect((await store.listLatestRecords(u.approval)).map((r) => r.id)).toEqual([`${u.update}-A10`]);
+      expect(await store.listLatestRecords('A-none')).toEqual([]);
     });
 
     it('lists them by number, so the tenth comes after the ninth', async () => {

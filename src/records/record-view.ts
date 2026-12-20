@@ -3,7 +3,7 @@
 
 import { failedShares } from '../engine/effort';
 import { GROUP_LABEL } from '../engine/regulation';
-import { isIntact } from './assessment';
+import { isIntact } from './seal';
 import { AUTHORITY_LABEL, type RecordView } from './record-labels';
 import { rxswinMustChange } from './register';
 import type { AssessmentRecord, InputVector } from './types';

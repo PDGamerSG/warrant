@@ -4,7 +4,8 @@ import { appDeps, schemaReady } from '../app/deps';
 import { addAssumption, withdrawAssumption } from '../approvals/assumptions';
 import { NO_STORED_EVIDENCE, today, type Catalog } from '../approvals/catalog';
 import { exampleApproval } from '../approvals/example';
-import { loadCatalog } from '../approvals/load';
+import { approvedSoftware } from '../approvals/approved';
+import { loadCatalog, originalCatalog } from '../approvals/load';
 import { checkApproval, createApproval } from '../approvals/setup';
 import { SAMPLE_APPROVAL_ID } from '../approvals/subjects';
 import { runsNeeded } from '../engine/effort';
@@ -25,15 +26,16 @@ import { readSchemaStatus, requestSchemaSetup } from '../setup/schema';
 import { confirmTasks, TASKABLE } from '../tasks/confirm';
 import { approvalEditor, openUpdate, reviewerFor, visibleUpdates, type Reviewer } from '../updates/access';
 import { createUpdate } from '../updates/create';
-import { changeOf, fleetCheck } from '../updates/fleet';
+import { changeOf } from '../updates/change-of';
+import { fleetCheck } from '../updates/fleet';
 import { knownUpdates } from '../updates/known';
 import { overview } from '../updates/overview';
 import { assessRelease, checkRelease, releaseRisks, riskOfChange } from '../updates/release';
 import { startOver } from '../updates/reset';
 import { loadReview } from '../updates/review';
-import { saveRevision } from '../updates/revisions';
+import { rebaseUpdate, saveRevision } from '../updates/revisions';
 import { readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
-import { toApprovalView } from '../view/approval-view';
+import { toApprovalView, toApprovedHistory } from '../view/approval-view';
 import { toAssumptionRows } from '../view/assumption-view';
 import { editableParameters, isUpdateId, parseEdits } from '../view/edits';
 import { toCaseDetails } from '../view/case-detail';
@@ -157,7 +159,8 @@ function pageOf(result: UpdateResult, input: EvaluateInput, catalog: Catalog) {
       id: catalog.approval.id,
       name: catalog.approval.name,
       sample: catalog.approval.id === SAMPLE_APPROVAL_ID,
-      runs: catalog.runs.filter((r) => r.buildId === catalog.baseline.id).length,
+      // The first build is the one the approval was granted on.
+      runs: catalog.runs.filter((r) => r.buildId === catalog.builds[0]!.id).length,
     },
     view: toUpdateView(result, input),
     details: toCaseDetails(result, input),
@@ -192,6 +195,7 @@ resolver.define(
         ...pageOf(result, input, SAMPLE_CATALOG),
         risks: [],
         fleet: [],
+        movedOn: null,
         assumptions: toAssumptionRows(SAMPLE_CATALOG, NO_STORED_EVIDENCE, result, input.asOf),
         records: [],
         tasks: {},
@@ -200,9 +204,10 @@ resolver.define(
     }
 
     const { result, input, catalog, stored, vector } = review;
-    const [tasks, records, risks, fleet] = await Promise.all([
+    const [tasks, records, newest, risks, fleet] = await Promise.all([
       d.store.listTasks(updateId),
       d.store.listRecords(updateId),
+      loadCatalog(d.store, catalog.approval.id),
       releaseRisks(d, review.update),
       fleetCheck(d, catalog, changeOf(catalog, review.revision)),
     ]);
@@ -218,6 +223,10 @@ resolver.define(
       ...pageOf(result, input, catalog),
       risks,
       fleet,
+      movedOn:
+        newest && newest.baseline.id !== catalog.baseline.id && newest.baseline.id !== review.revision.buildId
+          ? { rxswin: newest.approval.rxswin, build: newest.baseline.id }
+          : null,
       assumptions: toAssumptionRows(catalog, stored, result, input.asOf),
       records: toRecordViews(records, review),
       ...(catalog.approval.id === SAMPLE_APPROVAL_ID && {
@@ -256,7 +265,7 @@ resolver.define(
     const access = await openUpdate(d, request.updateId);
     if (!access.ok) return { error: access.error };
     const update = await d.store.getUpdate(request.updateId);
-    const catalog = update && (await loadCatalog(d.store, update.approvalId));
+    const catalog = update && (await originalCatalog(d.store, update.approvalId));
     if (!update || !catalog) return { entries: [] };
     return { entries: toHistory(await d.store.listHistory(update.id, update.approvalId, update.createdMs, 100), catalog) };
   }),
@@ -272,7 +281,7 @@ async function openApproval(d: ReturnType<typeof deps>, payload: unknown): Promi
     const visible = approval && (await d.jira.readIssues([approval.issueId])).has(approval.issueId);
     if (!visible) return { error: `${approvalId} does not exist, or you cannot open its Jira work item.` };
   }
-  const catalog = await loadCatalog(d.store, approvalId);
+  const catalog = (await schemaReady()) ? await loadCatalog(d.store, approvalId) : approvalId === SAMPLE_APPROVAL_ID ? SAMPLE_CATALOG : null;
   return catalog ? { catalog } : { error: `${approvalId} does not exist.` };
 }
 
@@ -294,8 +303,12 @@ resolver.define(
 resolver.define(
   'getApproval',
   guarded(async ({ payload, context }) => {
-    const opened = await openApproval(deps(context), payload);
-    return 'error' in opened ? opened : { approval: toApprovalView(opened.catalog) };
+    const d = deps(context);
+    const opened = await openApproval(d, payload);
+    if ('error' in opened) return opened;
+    const ready = await schemaReady();
+    const original = ready ? await originalCatalog(d.store, opened.catalog.approval.id) : null;
+    return { approval: { ...toApprovalView(opened.catalog), history: original ? toApprovedHistory(original, await approvedSoftware(d.store, original)) : [] } };
   }),
 );
 
@@ -305,7 +318,8 @@ resolver.define(
     const d = deps(context);
     if (!(await schemaReady())) return { rows: [] };
     const opened = await openApproval(d, payload);
-    return 'error' in opened ? opened : { rows: await approvalRegister(d, opened.catalog) };
+    if ('error' in opened) return opened;
+    return { rows: await approvalRegister(d, (await originalCatalog(d.store, opened.catalog.approval.id))!) };
   }),
 );
 
@@ -361,7 +375,7 @@ resolver.define(
 /** The catalog behind a stored update. */
 async function catalogOf(d: ReturnType<typeof deps>, updateId: string): Promise<Catalog | null> {
   const update = await d.store.getUpdate(updateId);
-  return update && loadCatalog(d.store, update.approvalId);
+  return update && originalCatalog(d.store, update.approvalId);
 }
 
 resolver.define(
@@ -377,6 +391,13 @@ resolver.define(
     if (!edits.ok) return edits;
     return saveRevision(d, { ...request, edits: edits.edits });
   }),
+);
+
+resolver.define(
+  'rebaseUpdate',
+  guarded(({ payload, context }) =>
+    asReviewer(payload, context, (d, updateId) => rebaseUpdate(d, { updateId, baseRevision: Number((payload as { baseRevision?: unknown }).baseRevision) })),
+  ),
 );
 
 resolver.define(

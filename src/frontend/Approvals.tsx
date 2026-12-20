@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, DynamicTable, Heading, Inline, Label, Link, ModalTransition, SectionMessage, Select, Spinner, Stack, Strong, Text } from '@forge/react';
-import type { ApprovalView } from '../view/approval-view';
+import type { ApprovalView, ApprovedHistoryRow } from '../view/approval-view';
 import { api, failed, message, type ApprovalSummary } from './api';
 import { NewUpdate } from './NewUpdate';
 import { Register } from './Register';
@@ -8,7 +8,7 @@ import { SetUpApproval } from './SetUpApproval';
 
 const VEHICLE = { M1: 'Passenger car (M1)', N1: 'Van (N1)' } as const;
 
-function Details({ a }: { a: ApprovalView }) {
+function Details({ a }: { a: ApprovalView & { history: ApprovedHistoryRow[] } }) {
   const rows = [
     ...a.values.map((v) => ({ key: v.key, name: v.label, approved: `${v.approved} ${v.unit}`.trim(), affects: v.affects, range: `${v.lo} to ${v.hi} ${v.unit}`.trim() })),
     ...a.components.map((c) => ({ key: c.key, name: c.label, approved: c.approved, affects: c.affects, range: '—' })),
@@ -40,6 +40,35 @@ function Details({ a }: { a: ApprovalView }) {
           ],
         }))}
       />
+      {a.history.length > 1 && (
+        <Stack space="space.050">
+          <Heading size="small">Approved software over time</Heading>
+          <Text>
+            Each extension the authority granted, from the saved assessments. New updates start from the last one. Runs are still compared with the
+            software they were driven on, so small steps never add up unseen.
+          </Text>
+          <DynamicTable
+            label="Approved software over time"
+            head={{
+              cells: [
+                { key: 'what', content: 'Step' },
+                { key: 'rxswin', content: 'RXSWIN' },
+                { key: 'build', content: 'Software' },
+                { key: 'changes', content: 'Changed' },
+              ],
+            }}
+            rows={a.history.map((h) => ({
+              key: h.build,
+              cells: [
+                { key: 'what', content: h.since ? `${h.what}, ${h.since}` : h.what },
+                { key: 'rxswin', content: h.rxswin },
+                { key: 'build', content: h.build },
+                { key: 'changes', content: h.changes.join('; ') || '—' },
+              ],
+            }))}
+          />
+        </Stack>
+      )}
     </Stack>
   );
 }
@@ -57,7 +86,7 @@ export function Approvals({
 }) {
   const [approvals, setApprovals] = useState<ApprovalSummary[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [details, setDetails] = useState<ApprovalView | null>(null);
+  const [details, setDetails] = useState<(ApprovalView & { history: ApprovedHistoryRow[] }) | null>(null);
   const [adding, setAdding] = useState(false);
   const [assessing, setAssessing] = useState(false);
   const [created, setCreated] = useState<{ id: string; issueKey: string } | null>(null);

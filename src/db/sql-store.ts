@@ -189,7 +189,7 @@ export class SqlStore implements Store {
 
   async getRevision(updateId: string, revision: number): Promise<StoredRevision | null> {
     const [row] = await rows(
-      `SELECT r.update_id, r.revision, r.to_build_id, r.created_by, r.created_at, b.seq, b.parameters, b.components
+      `SELECT r.update_id, r.revision, r.from_build_id, r.to_build_id, r.created_by, r.created_at, b.seq, b.parameters, b.components
        FROM update_revision r JOIN sw_build b ON b.id = r.to_build_id
        WHERE r.update_id = ? AND r.revision = ?`,
       updateId,
@@ -199,6 +199,7 @@ export class SqlStore implements Store {
     return {
       updateId: str(row.update_id),
       revision: Number(row.revision),
+      fromBuildId: str(row.from_build_id),
       buildId: str(row.to_build_id),
       buildSeq: Number(row.seq),
       parameters: json<Record<string, ParamValue>>(row.parameters),
@@ -231,7 +232,7 @@ export class SqlStore implements Store {
       revision.updateId,
       revision.revision,
       revision.buildSeq,
-      base.baselineBuildId,
+      revision.fromBuildId,
       revision.buildId,
       revision.createdBy,
       at,
@@ -402,7 +403,20 @@ export class SqlStore implements Store {
   }
 
   async listRecords(updateId: string): Promise<AssessmentRecord[]> {
-    return (await rows('SELECT * FROM assessment_record WHERE update_id = ? ORDER BY saved_at, id', updateId))
+    return this.toRecords(await rows('SELECT * FROM assessment_record WHERE update_id = ? ORDER BY saved_at, id', updateId));
+  }
+
+  async listLatestRecords(approvalId: string): Promise<AssessmentRecord[]> {
+    const all = this.toRecords(
+      await rows('SELECT r.* FROM assessment_record r JOIN software_update u ON u.id = r.update_id WHERE u.approval_id = ?', approvalId),
+    );
+    const latest = new Map(all.map((r) => [r.updateId, r]));
+    return [...latest.values()].sort((a, b) => (a.updateId < b.updateId ? -1 : 1));
+  }
+
+  /** In the order they were saved. */
+  private toRecords(found: Row[]): AssessmentRecord[] {
+    return found
       .map((r): AssessmentRecord => {
         const scope = json<ScopeAnswers>(r.scope);
         const notification = json<Omit<AssessmentAnswers, keyof ScopeAnswers | 'authorityStatus'>>(r.notification);

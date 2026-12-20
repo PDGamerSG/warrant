@@ -7,7 +7,6 @@ import { loadStoredEvidence } from '../approvals/load';
 import { SAMPLE_APPROVAL_ID } from '../approvals/subjects';
 import type { BuildChange } from '../engine/revision';
 import type { ParamValue } from '../engine/types';
-import type { StoredRevision } from '../store/types';
 import { visibleUpdates, type AccessDeps } from './access';
 import { decideChange, trialView, type TrialView } from './trial';
 import { openCatalogs } from './work-item';
@@ -39,13 +38,6 @@ const counterpart = <T extends Item>(item: Item, among: readonly T[]): T | undef
 
 const sameValues = (a: Record<string, ParamValue>, b: Record<string, ParamValue>) =>
   [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => a[k] === b[k]);
-
-/** What a stored revision changes in the approved software. */
-export function changeOf({ baseline }: Pick<Catalog, 'baseline'>, revision: Pick<StoredRevision, 'parameters' | 'components'>): BuildChange {
-  const differing = <T extends ParamValue>(now: Record<string, T>, approved: Record<string, T>) =>
-    Object.fromEntries(Object.entries(now).filter(([k, v]) => approved[k] !== v));
-  return { parameters: differing(revision.parameters, baseline.parameters), components: differing(revision.components, baseline.components) };
-}
 
 export async function fleetCheck(deps: AccessDeps, source: Catalog, change: BuildChange): Promise<FleetRow[]> {
   const updates = await visibleUpdates(deps, await deps.store.listUpdates());

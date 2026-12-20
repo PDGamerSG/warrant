@@ -36,7 +36,7 @@ describe('several updates in one release', () => {
     expect(release.together).toMatchObject({ kept: 0, total: 10, runsNeeded: 20 });
     expect(release.together!.changes).toEqual(['Brake threshold: 1.2 s to 1.1 s', 'Warning lead time: 2 s to 2.2 s']);
     expect(release.together!.lost).toHaveLength(5);
-    expect(release.together!.lost[0]).toMatchObject({ caseId: 'stat-mm-20', why: 'More than one braking value changed; assumptions never combine.' });
+    expect(release.together!.lost[0]).toMatchObject({ caseId: 'stat-mm-20', why: 'More than one braking value differs from the tested ones; assumptions never combine.' });
   });
 
   it('says that nothing is lost where the updates do not touch each other', async () => {

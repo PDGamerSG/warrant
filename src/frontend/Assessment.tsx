@@ -3,6 +3,7 @@ import {
   Button,
   Code,
   Heading,
+  HelperMessage,
   Inline,
   Label,
   Lozenge,
@@ -324,6 +325,7 @@ export function Assessment({
               value={AUTHORITY_OPTIONS.find((o) => o.value === draft.authorityStatus)}
               onChange={(o: { value: AuthorityStatus } | null) => o && set({ authorityStatus: o.value })}
             />
+            {draft.authorityStatus === 'extension-granted' && <HelperMessage>New updates of this approval will start from this software.</HelperMessage>}
             <Label labelFor="warrant-reference">Reference of the authority's document</Label>
             <Textfield
               id="warrant-reference"

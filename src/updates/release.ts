@@ -1,7 +1,7 @@
 // What several updates of one approval come to when one car gets them all.
 
 import type { Catalog } from '../approvals/catalog';
-import { loadCatalog, loadStoredEvidence } from '../approvals/load';
+import { catalogOf, loadStoredEvidence, originalCatalog } from '../approvals/load';
 import { runsNeeded } from '../engine/effort';
 import { mergeRelease, type MergedRelease, type ReleaseConflict } from '../engine/release';
 import type { BuildChange } from '../engine/revision';
@@ -52,16 +52,19 @@ const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id, 
 async function reviewsOf({ store }: AccessDeps, updates: StoredUpdate[]): Promise<Review[] | null> {
   const approvalId = updates[0]!.approvalId;
   const [catalog, stored, revisions] = await Promise.all([
-    loadCatalog(store, approvalId),
+    originalCatalog(store, approvalId),
     loadStoredEvidence(store, approvalId),
     Promise.all(updates.map((u) => store.getRevision(u.id, u.currentRevision))),
   ]);
   if (!catalog || revisions.some((r) => !r)) return null;
-  return updates.map((update, i) => reviewOf({ update, revision: revisions[i]!, catalog, stored }));
+  return updates.map((update, i) => reviewOf({ update, revision: revisions[i]!, catalog: catalogOf(catalog, revisions[i]!, stored.builds), stored }));
 }
 
 /** What the merging needs of a review. */
 type Decided = Pick<Review, 'catalog' | 'stored' | 'input' | 'result'> & { update: Pick<StoredUpdate, 'id'> };
+
+/** Changes can only be merged when they change the same software. */
+const sameStart = (a: Decided, b: Decided) => a.catalog.baseline.id === b.catalog.baseline.id;
 
 const mergeOf = (reviews: Decided[]): MergedRelease =>
   mergeRelease(reviews[0]!.catalog.baseline, reviews.map((r) => ({ updateId: r.update.id, build: r.input.revision.toBuild })));
@@ -103,6 +106,9 @@ async function openTogether(deps: AccessDeps, updateIds: string[]): Promise<{ ok
     return { ok: false, error: 'These updates belong to different approvals. A release is checked against one approval at a time.' };
   }
   const reviews = await reviewsOf(deps, updates);
+  if (reviews?.some((r) => !sameStart(r, reviews[0]!))) {
+    return { ok: false, error: 'These updates start from different approved software. Move the older ones to the newest first.' };
+  }
   return reviews ? { ok: true, reviews } : { ok: false, error: 'The approval behind these updates is missing.' };
 }
 
@@ -160,7 +166,7 @@ export async function riskOfChange(deps: AccessDeps, catalog: Catalog, change: B
 }
 
 function risksAmong(own: Decided, rest: Decided[]): ReleaseRisk[] {
-  return rest.flatMap((other): ReleaseRisk[] => {
+  return rest.filter((other) => sameStart(own, other)).flatMap((other): ReleaseRisk[] => {
     const merged = mergeOf([own, other]);
     const [conflict] = merged.conflicts;
     if (conflict) return [{ updateId: other.update.id, conflict: conflictText(own.catalog, conflict) }];

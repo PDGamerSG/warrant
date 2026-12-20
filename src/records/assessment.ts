@@ -6,16 +6,10 @@ import type { UpdateResult } from '../engine/types';
 import type { Store } from '../store/types';
 import { loadReview } from '../updates/review';
 import { digestOf } from './digest';
+import type { Sealed } from './seal';
 import type { AssessmentAnswers, AssessmentRecord, EvidenceSnapshot } from './types';
 
 export type { AssessmentAnswers } from './types';
-
-type Sealed = Omit<AssessmentRecord, 'digest' | 'resealed'>;
-
-/** The part of a record its digest covers: all of it but the digest and the note about a renewed one. */
-export const sealed = ({ digest: _digest, resealed: _resealed, ...rest }: AssessmentRecord): Sealed => rest;
-
-export const isIntact = (record: AssessmentRecord): boolean => digestOf(sealed(record)) === record.digest;
 
 export function toSnapshot(result: UpdateResult, input: EvaluateInput, purpose: string): EvidenceSnapshot {
   const { approval, evidence } = input;

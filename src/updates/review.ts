@@ -1,7 +1,7 @@
 // Evaluates the current stored revision of an update, with optional draft edits.
 
 import { assumptionsVersion, catalogInput, today, type Catalog, type StoredEvidence } from '../approvals/catalog';
-import { loadCatalog, loadStoredEvidence } from '../approvals/load';
+import { catalogOf, loadStoredEvidence, originalCatalog } from '../approvals/load';
 import { evaluateUpdate, type EvaluateInput } from '../engine/evaluate';
 import { R152_SOURCE } from '../engine/regulation';
 import type { ParamValue, UpdateResult } from '../engine/types';
@@ -29,11 +29,11 @@ export async function loadReview(
   if (!update) return null;
   const [revision, catalog, stored] = await Promise.all([
     store.getRevision(updateId, update.currentRevision),
-    loadCatalog(store, update.approvalId),
+    originalCatalog(store, update.approvalId),
     loadStoredEvidence(store, update.approvalId),
   ]);
   if (!revision || !catalog) return null;
-  return reviewOf({ update, revision, catalog, stored }, draftEdits, asOf);
+  return reviewOf({ update, revision, catalog: catalogOf(catalog, revision, stored.builds), stored }, draftEdits, asOf);
 }
 
 /** The review of inputs already read, for callers that look at many updates of one approval. */

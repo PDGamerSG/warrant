@@ -179,6 +179,11 @@ export class MemoryStore implements Store {
     return this.add(this.withdrawals, withdrawal.assumptionId, approvalId, withdrawal);
   }
 
+  async listLatestRecords(approvalId: string): Promise<AssessmentRecord[]> {
+    const ids = [...this.updates.values()].filter((u) => u.approvalId === approvalId).map((u) => u.id).sort();
+    return (await Promise.all(ids.map((id) => this.listRecords(id)))).flatMap((r) => r.slice(-1));
+  }
+
   async listRecords(updateId: string): Promise<AssessmentRecord[]> {
     const number = (id: string) => Number(id.slice(id.lastIndexOf('A') + 1));
     return [...this.records.values()]

@@ -1,8 +1,9 @@
 // A saved assessment as a file that can be checked without Warrant: the record, its
 // digest, and how the digest is made. scripts/verify-assessment.mjs does the check.
 
-import { sealed } from './assessment';
+
 import { canonicalJson, digestOf } from './digest';
+import { sealed } from './seal';
 import type { AssessmentRecord } from './types';
 
 export const AUDIT_FORMAT = 'warrant-assessment-1';

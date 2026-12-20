@@ -43,6 +43,7 @@ function sentence(e: HistoryEntry, catalog: Catalog): string {
         const p = catalog.parameters.find((x) => x.key === k);
         return `${p?.label ?? k} ${withUnit(v, p?.unit)}`;
       });
+      if (d.onto) return `Saved revision ${d.revision}: the same change on the newest approved software, ${d.onto}.`;
       return `Saved revision ${d.revision}: ${edits.join(', ')}.`;
     }
     case 'tasks-confirmed': {

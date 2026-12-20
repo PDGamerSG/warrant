@@ -45,6 +45,8 @@ export interface StoredUpdate {
 export interface StoredRevision {
   updateId: string;
   revision: number;
+  /** The approved software it starts from. */
+  fromBuildId: string;
   buildId: string;
   buildSeq: number;
   parameters: Record<string, ParamValue>;
@@ -97,10 +99,9 @@ export interface WatchState {
   states: Record<string, string>;
 }
 
-/** The approved software a revision starts from. */
+/** What a revision's build takes from the approved software it starts from. */
 export interface RevisionBase {
   approvalId: string;
-  baselineBuildId: string;
   lineage: string;
   rxswin: string;
 }
@@ -167,6 +168,8 @@ export interface Store {
 
   /** Saved assessments of an update, oldest first. */
   listRecords(updateId: string): Promise<AssessmentRecord[]>;
+  /** The newest assessment of each update of an approval. */
+  listLatestRecords(approvalId: string): Promise<AssessmentRecord[]>;
   /**
    * Stores an assessment in one statement that also checks its inputs: returns false
    * when the update revision, the evidence or the assumptions are no longer the ones

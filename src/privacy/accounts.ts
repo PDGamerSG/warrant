@@ -3,7 +3,7 @@
 // only: who saved, resolved or withdrew something. Names come from Jira at the moment a
 // page shows them, so an account that merely changed leaves nothing to refresh.
 
-import { isIntact, sealed } from '../records/assessment';
+import { isIntact, sealed } from '../records/seal';
 import { digestOf } from '../records/digest';
 import type { AssessmentRecord } from '../records/types';
 import type { Store } from '../store/types';

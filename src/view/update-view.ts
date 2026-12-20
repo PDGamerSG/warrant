@@ -24,7 +24,7 @@ const REASON_TEXT: Record<NeedsEvidenceReason, string> = {
   'outside-assumption-range': "The new value is outside the assumption's range.",
   'assumption-baseline-mismatch': "Another braking value differs from what the assumption states.",
   'no-assumption-for-case': 'This value changed, and no assumption names this test.',
-  'multiple-parameters-changed': 'More than one braking value changed; assumptions never combine.',
+  'multiple-parameters-changed': 'More than one braking value differs from the tested ones; assumptions never combine.',
   'component-changed': 'The braking software itself changed.',
   'no-compatible-evidence': 'No compatible runs exist for this test.',
 };

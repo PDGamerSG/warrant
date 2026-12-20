@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { attachSheet, readResultFile, resultFiles } from '../src/evidence/files';
-import { attachAssessment } from '../src/records/post';
+import { attachAssessment, attachDossier } from '../src/records/post';
 import { approvalRegister } from '../src/view/register-view';
 import { toWaysView } from '../src/view/ways-view';
 import { exampleApproval } from '../src/approvals/example';
@@ -18,8 +18,11 @@ import { SAMPLE_APPROVAL, SAMPLE_CATALOG } from '../src/sample/aeb-sample';
 import { loadSample } from '../src/sample/loader';
 import { confirmTasks, TASKABLE } from '../src/tasks/confirm';
 import { createUpdate } from '../src/updates/create';
+import { fleetCheck } from '../src/updates/fleet';
+import { checkRelease } from '../src/updates/release';
 import { loadReview } from '../src/updates/review';
 import { saveRevision } from '../src/updates/revisions';
+import { readWorkItem, trackWorkItem, tryChange } from '../src/updates/work-item';
 import { editableParameters } from '../src/view/edits';
 import { segmentFor, toMapView } from '../src/view/map-view';
 import { toTestPlan } from '../src/view/test-plan';
@@ -57,12 +60,20 @@ describe('the judge path', () => {
     expect([brake!.label, warning!.label]).toEqual(['Brake threshold', 'Warning lead time']);
     expect(segmentFor(toMapView(first.input, brake!), 0.9)).toMatchObject({ supported: 0, runsNeeded: 20 });
     expect(segmentFor(toMapView(first.input, warning!), 2.2)).toMatchObject({ supported: 0 });
-    expect(await createUpdate(deps, PLAN, SAMPLE_CATALOG, { title: 'Earlier warning', edits: { 'aeb.warn_lead_s': 2.2 }, components: {}, retryOf: null })).toMatchObject({
-      updateId: 'U-103',
-    });
-    expect((await review('U-103')).result.counts['carried-forward-under-assumption']).toBe(10);
 
-    // 4. Act on it
+    // 4. Start from a work item
+    const request = jira.write('Warn the driver earlier', 'Change the warning lead time from 2.0 s to 2.2 s.');
+    const read = await readWorkItem(deps, request.key);
+    if (!read.ok) throw new Error(read.error);
+    expect(read.read).toMatchObject({ changes: [{ label: 'Warning lead time', approved: 2, to: 2.2 }], unclear: [], warnings: [] });
+    const change = { parameters: { 'aeb.warn_lead_s': 2.2 }, components: {} };
+    expect(await tryChange(deps, SAMPLE_CATALOG, change)).toMatchObject({ headline: 'All 10 tests still count', assumed: 10 });
+    expect(await trackWorkItem(deps, SAMPLE_CATALOG, { issue: request, change })).toMatchObject({ updateId: 'U-103', issueKey: request.key });
+    expect((await review('U-103')).result.counts['carried-forward-under-assumption']).toBe(10);
+    const release = await checkRelease(deps, ['U-102', 'U-103']);
+    expect(release.ok && release.release.together).toMatchObject({ kept: 0, total: 10, runsNeeded: 20, lost: { length: 5 } });
+
+    // 5. Act on it
     const before = jira.issues.length;
     await confirmTasks(deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: await taskable() });
     expect(jira.issues).toHaveLength(before + 5);
@@ -106,16 +117,17 @@ describe('the judge path', () => {
       ['R152-SAMPLE-0002', 'U-102-A1'],
     ]);
     expect(await attachAssessment(deps, 'U-102', 'U-102-A1')).toMatchObject({ ok: true, name: 'U-102-A1.json' });
+    expect(await attachDossier(deps, 'U-102', 'U-102-A1')).toMatchObject({ ok: true, name: 'U-102-A1-dossier.pdf' });
     expect(await saveRevision(deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } })).toEqual({ ok: true, revision: 3 });
     expect(toRecordViews(await store.listRecords('U-102'), await review())[0]!.status).toBe('out-of-date');
 
-    // 5. Ask Rovo
+    // 6. Ask Rovo
     expect(await previewChange(deps, { update: 'U-102', value: '1.15 s' })).toMatchObject({
       supportedCases: { preview: 5 },
       newRunsNeeded: { preview: 10 },
     });
 
-    // 6. Your own approval
+    // 7. Your own approval
     const van = await createApproval(deps, PLAN, exampleApproval(), '2026-12-19', null);
     if (!van.ok) throw new Error(van.errors.join(' '));
     expect(van.check).toEqual({ cases: 22, runs: 44, complete: 22, warnings: [] });
@@ -126,5 +138,10 @@ describe('the judge path', () => {
     const own = await review(crossing.updateId);
     expect(toUpdateView(own.result, own.input).headline).toBe('10 of 22 tests still count: drive 24 new runs, not 44');
     expect(toTestPlan(own.result, own.input).runs).toBe(24);
+    // The same change on every vehicle: fine on the car, 44 runs on the van.
+    expect(await fleetCheck(deps, SAMPLE_CATALOG, { parameters: { 'aeb.warn_lead_s': 2.4 }, components: {} })).toMatchObject([
+      { approvalId: van.approvalId, answer: { kept: 0, total: 22, runsNeeded: 44 } },
+    ]);
+    expect((await tryChange(deps, SAMPLE_CATALOG, { parameters: { 'aeb.warn_lead_s': 2.4 }, components: {} })).kept).toBe(10);
   });
 });

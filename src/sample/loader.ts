@@ -53,6 +53,7 @@ export async function loadSample(deps: LoaderDeps, plan: IssuePlan): Promise<Loa
         {
           updateId: update.id,
           revision,
+          fromBuildId: BASELINE.id,
           buildId: build.id,
           buildSeq: seq,
           parameters: build.parameters,
