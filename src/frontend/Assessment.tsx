@@ -272,7 +272,7 @@ export function Assessment({
               value={draft.integrityReference}
               onChange={(e) => set({ integrityReference: String(e.target.value ?? '') })}
             />
-            <Label labelFor="warrant-scope">What else did you look at, outside these cases?</Label>
+            <Label labelFor="warrant-scope">What else did you look at, such as false reactions and failure warning?</Label>
             <TextArea
               id="warrant-scope"
               name="otherSystems"

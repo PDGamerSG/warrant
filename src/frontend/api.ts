@@ -13,6 +13,7 @@ import type { SchemaReport } from '../setup/schema';
 import type { TaskState } from '../store/types';
 import type { ConfirmResult } from '../tasks/confirm';
 import type { CreateUpdateOutcome } from '../updates/create';
+import type { FleetRow } from '../updates/fleet';
 import type { KnownUpdate } from '../updates/known';
 import type { OverviewRow } from '../updates/overview';
 import type { ReleaseOutcome, ReleaseRisk } from '../updates/release';
@@ -26,6 +27,7 @@ import type { CaseDetail } from '../view/case-detail';
 import type { HistoryLine } from '../view/history';
 import type { IssueSummary } from '../view/issue-summary';
 import type { MapView } from '../view/map-view';
+import type { OpenQuestion } from '../view/not-decided';
 import type { RegisterRow } from '../view/register-view';
 import type { TestPlan } from '../view/test-plan';
 import type { UpdateView } from '../view/update-view';
@@ -81,6 +83,8 @@ export interface UpdateReview {
   newRunsNeeded: number;
   plan: TestPlan;
   ways: WaysView;
+  /** What the regulation also asks for and Warrant does not decide. */
+  notDecided: OpenQuestion[];
   assumptions: AssumptionRow[];
   records: RecordView[];
   /** A failed stationary 40 km/h run on the current build, ready to paste. */
@@ -134,10 +138,10 @@ export const api = {
     spaceId: string | null;
   }) => call<CreateUpdateOutcome>('createUpdate', request),
   readWorkItem: (request: { workItem?: string; approvalId?: string }) => call<Outcome<WorkItemReading>>('readWorkItem', request),
-  tryChange: (change: ChangeEdits) => call<Outcome<{ trial: TrialView }>>('tryChange', { ...change }),
+  tryChange: (change: ChangeEdits) => call<Outcome<{ trial: TrialView; fleet: FleetRow[] }>>('tryChange', { ...change }),
   trackWorkItem: (change: ChangeEdits & { workItem?: string }) => call<TrackOutcome>('trackWorkItem', { ...change }),
   checkRelease: (updateIds: string[]) => call<ReleaseOutcome>('checkRelease', { updateIds }),
-  getReleaseRisks: (updateId: string) => call<{ risks: ReleaseRisk[] } | Failure>('getReleaseRisks', { updateId }),
+  getSurroundings: (updateId: string) => call<{ risks: ReleaseRisk[]; fleet: FleetRow[] } | Failure>('getSurroundings', { updateId }),
   assessRelease: (updateIds: string[], retryOf: string | null, spaceId: string | null) =>
     call<CreateUpdateOutcome>('assessRelease', { updateIds, retryOf, spaceId }),
   startOver: () => call<ResetOutcome>('startOver'),

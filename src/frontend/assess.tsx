@@ -19,7 +19,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<string | null>(null);
-  const { trial, problem, busy: deciding } = useTrial(made ? null : change);
+  const { trial, fleet, problem, busy: deciding } = useTrial(made ? null : change);
 
   const read = useCallback(async (approvalId?: string) => {
     setError(null);
@@ -123,7 +123,7 @@ function App() {
           <ReadFrom read={reading.read} issueKey={reading.issue.key} />
           {change && Object.keys(change.edits).length + Object.keys(change.components).length > 0 && (
             <>
-              <TrialAnswer trial={trial} busy={deciding} />
+              <TrialAnswer trial={trial} fleet={fleet} busy={deciding} />
               {problem && <Text>{problem}</Text>}
             </>
           )}

@@ -303,7 +303,12 @@ describe('a change request in plain words', () => {
     expect(await assessChange(f.deps, { change: 'warning lead time 2.4 s' })).toEqual({
       error: 'This change fits more than one approval: sample-approval (Sample M1 AEBS approval (fictional)) and A-1 (Sample N1 van AEBS approval (fictional)). Ask the user which one, and pass its id.',
     });
-    expect(await assessChange(f.deps, { change: 'warning lead time 2.4 s', approval: 'A-1' })).toMatchObject({ cases: 22 });
+    expect(await assessChange(f.deps, { change: 'warning lead time 2.4 s', approval: 'A-1' })).toMatchObject({
+      cases: 22,
+      newRunsNeeded: 44,
+      sameChangeOnOtherVehicles: [{ approval: 'Sample M1 AEBS approval (fictional)', supportedCases: 10, newRunsNeeded: 0, assessedAs: 'not assessed yet' }],
+      notDecidedByWarrant: [expect.stringContaining('False reactions'), expect.stringContaining('Failure warning')],
+    });
   });
 
   it('points to the update when the work item is already assessed', async () => {

@@ -8,20 +8,23 @@
 import { runsNeeded } from '../engine/effort';
 import { evidenceMap } from '../engine/evidence-map';
 import { caseLabel } from '../engine/regulation';
-import type { BuildChange } from '../engine/revision';
-import type { CaseResult } from '../engine/types';
+import type { Catalog } from '../approvals/catalog';
+import { applyChange, type BuildChange } from '../engine/revision';
+import type { Build, CaseResult } from '../engine/types';
 import type { CreateOnceDeps } from '../jira/create-once';
 import { runPreflight } from '../jira/preflight';
 import { digestOf } from '../records/digest';
 import type { StoredUpdate } from '../store/types';
 import { confirmTasks, TASKABLE, type TaskOutcome } from '../tasks/confirm';
 import { visibleUpdates } from '../updates/access';
+import { changeOf, fleetCheck, type FleetRow } from '../updates/fleet';
 import { checkRelease, listed } from '../updates/release';
 import { loadReview, type Review } from '../updates/review';
 import { openCatalogs, readAgainst, readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
 import { toCaseDetails } from '../view/case-detail';
 import { editableParameters, parseEdits, type EditableParameter } from '../view/edits';
 import { rangeText, withUnit } from '../view/format';
+import { notDecided } from '../view/not-decided';
 import { toTestPlan } from '../view/test-plan';
 import { toUpdateView, type UpdateViewRow } from '../view/update-view';
 import { toWaysView } from '../view/ways-view';
@@ -107,6 +110,7 @@ export async function getUpdateEvidence(deps: AnswerDeps, payload: ActionPayload
   const { review } = found;
   const view = toUpdateView(review.result, review.input);
   const tasks = await deps.store.listTasks(review.update.id);
+  const fleet = await fleetCheck(deps, review.catalog, changeOf(review.catalog, review.revision));
   const readable = tasks.length > 0 ? await deps.jira.readIssues(tasks.map((t) => t.issueId)) : new Map();
   return {
     ...header(review),
@@ -125,6 +129,8 @@ export async function getUpdateEvidence(deps: AnswerDeps, payload: ActionPayload
         ...(issue && { retestTask: `${issue.key} (${issue.status})` }),
       };
     }),
+    ...openPoints(review.catalog, review.input.revision.toBuild),
+    ...otherVehicles(fleet),
   };
 }
 
@@ -345,6 +351,32 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
   };
 }
 
+/** What the regulation also asks for, so that no answer sounds like the whole of it. */
+function openPoints(catalog: Catalog, to: Build) {
+  const questions = notDecided(catalog, catalog.baseline, to);
+  return questions.length > 0 ? { notDecidedByWarrant: questions.map((q) => `${q.title}: ${q.why}`) } : {};
+}
+
+function otherVehicles(fleet: FleetRow[]) {
+  const rows = fleet.flatMap((r) =>
+    r.answer
+      ? [
+          {
+            approval: r.approvalName,
+            vehicle: r.vehicle,
+            changes: r.answer.changes,
+            supportedCases: r.answer.kept,
+            cases: r.answer.total,
+            newRunsNeeded: r.answer.runsNeeded,
+            assessedAs: r.assessedAs ?? 'not assessed yet',
+            ...(r.missing.length > 0 && { notFoundThere: r.missing }),
+          },
+        ]
+      : [],
+  );
+  return rows.length > 0 ? { sameChangeOnOtherVehicles: rows } : {};
+}
+
 const SAY_WHAT = 'Say what changes, such as "brake threshold 1.1 s", or open the work item that describes it.';
 
 /** A change nobody has saved: the words of the user, or the text of the work item they have open. */
@@ -390,7 +422,8 @@ async function readRequest(deps: AnswerDeps, payload: ActionPayload) {
   const issue = item && !item.tracked ? item : null;
   // It covers the work item, the approval and the change, so a "yes" to one answer cannot save another.
   const code = issue?.canEdit ? digestOf({ issue: issue.issue.id, approval: catalog.approval.id, change }).slice(0, 8) : null;
-  return { issue, catalog, change, quotes: changes.map((c) => c.quote), warnings, trial: await tryChange(deps, catalog, change), code };
+  const [trial, fleet] = await Promise.all([tryChange(deps, catalog, change), fleetCheck(deps, catalog, change)]);
+  return { issue, catalog, change, quotes: changes.map((c) => c.quote), warnings, trial, fleet, code };
 }
 
 /** Answers for a change described in a work item or in words. Saves nothing. */
@@ -412,6 +445,8 @@ export async function assessChange(deps: AnswerDeps, payload: ActionPayload) {
     newRunsNeeded: trial.runsNeeded,
     openCases: trial.open.map((c) => ({ case: c.caseLabel, state: c.stateLabel, why: c.why })),
     ...(trial.declarations.length > 0 && { declarations: trial.declarations.map((d) => `${d.item}: ${d.says}, by ${d.by} on ${d.date}. ${d.basis}`) }),
+    ...openPoints(catalog, applyChange(catalog.baseline, r.change, 'not-saved', 0)),
+    ...otherVehicles(r.fleet),
     ...(trial.activationRangeChanged && { alsoNote: 'The speed range of emergency braking changes. Warrant does not judge this; a reviewer has to.' }),
     saved: false,
     ...(code && { confirmationCode: code }),

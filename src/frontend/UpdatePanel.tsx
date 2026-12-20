@@ -32,10 +32,10 @@ import { History } from './History';
 import { ModeledCases } from './ModeledCases';
 import { NewUpdate } from './NewUpdate';
 import { PasteResult } from './PasteResult';
-import { ReleaseRisks } from './ReleaseRisks';
 import { RetestTasks } from './RetestTasks';
 import { StartOver } from './StartOver';
 import { Stats } from './Stat';
+import { Surroundings } from './Surroundings';
 import { ValueEditor } from './ValueEditor';
 import { ValueMap } from './ValueMap';
 
@@ -265,8 +265,6 @@ export function UpdatePanel({
             </SectionMessage>
           )}
 
-          {review.stored && !isDraft && <ReleaseRisks updateId={selected} version={String(reads)} onRelease={onRelease} />}
-
           {map && (
             <ValueEditor
               updateId={selected}
@@ -289,6 +287,19 @@ export function UpdatePanel({
             />
           )}
 
+          {review.stored && (
+            <Surroundings
+              updateId={selected}
+              version={String(reads)}
+              spaceId={spaceId}
+              onRelease={onRelease}
+              onCreated={(id) => {
+                onChanged();
+                setSelected(id);
+              }}
+            />
+          )}
+
           <Tabs id="warrant-tabs">
             <TabList>
               <Tab>Tests</Tab>
@@ -303,6 +314,7 @@ export function UpdatePanel({
             <TabPanel>
               <Box xcss={panel}>
                 {isDraft && at ? <PreviewTable review={review} at={at} /> : <CaseTable review={review} onOpen={setOpenCase} />}
+                <NotDecided questions={review.notDecided} />
               </Box>
             </TabPanel>
             <TabPanel>
@@ -412,6 +424,21 @@ export function UpdatePanel({
           />
         )}
       </ModalTransition>
+    </Stack>
+  );
+}
+
+/** The rest of the regulation, so that the table above never reads as the whole answer. */
+function NotDecided({ questions }: { questions: UpdateReview['notDecided'] }) {
+  if (questions.length === 0) return null;
+  return (
+    <Stack space="space.050">
+      <Heading size="small">Warrant does not decide these. An engineer has to.</Heading>
+      {questions.map((q) => (
+        <Text key={q.title}>
+          <Strong>{q.title}:</Strong> {q.why}
+        </Text>
+      ))}
     </Stack>
   );
 }

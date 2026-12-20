@@ -25,6 +25,7 @@ import { readSchemaStatus, requestSchemaSetup } from '../setup/schema';
 import { confirmTasks, TASKABLE } from '../tasks/confirm';
 import { approvalEditor, openUpdate, reviewerFor, visibleUpdates, type Reviewer } from '../updates/access';
 import { createUpdate } from '../updates/create';
+import { changeOf, fleetCheck } from '../updates/fleet';
 import { knownUpdates } from '../updates/known';
 import { overview } from '../updates/overview';
 import { assessRelease, checkRelease, releaseRisks } from '../updates/release';
@@ -37,6 +38,7 @@ import { toAssumptionRows } from '../view/assumption-view';
 import { editableParameters, isUpdateId, parseEdits } from '../view/edits';
 import { toCaseDetails } from '../view/case-detail';
 import { toHistory } from '../view/history';
+import { notDecided } from '../view/not-decided';
 import { issueSummary } from '../view/issue-summary';
 import { toMapView } from '../view/map-view';
 import {
@@ -162,6 +164,7 @@ function pageOf(result: UpdateResult, input: EvaluateInput, catalog: Catalog) {
     maps: editableParameters(catalog.parameters, fromBuild, toBuild).map((p) => toMapView(input, p)),
     newRunsNeeded: runsNeeded(result.cases),
     plan: toTestPlan(result, input),
+    notDecided: notDecided(catalog, fromBuild, toBuild),
     ways: toWaysView(input, result),
   };
 }
@@ -479,11 +482,23 @@ resolver.define(
 );
 
 resolver.define(
-  'getReleaseRisks',
+  'getSurroundings',
   guarded(async ({ payload, context }) => {
     const request = parseReviewRequest(payload);
     if (!request.ok) return { error: request.error };
-    return { risks: (await schemaReady()) ? await releaseRisks(deps(context), request.updateId) : [] };
+    if (!(await schemaReady())) return { risks: [], fleet: [] };
+    const d = deps(context);
+    const access = await openUpdate(d, request.updateId);
+    if (!access.ok) return { error: access.error };
+    const update = await d.store.getUpdate(request.updateId);
+    const [catalog, revision] = update
+      ? await Promise.all([loadCatalog(d.store, update.approvalId), d.store.getRevision(update.id, update.currentRevision)])
+      : [null, null];
+    const [risks, fleet] = await Promise.all([
+      releaseRisks(d, request.updateId),
+      catalog && revision ? fleetCheck(d, catalog, changeOf(catalog, revision)) : [],
+    ]);
+    return { risks, fleet };
   }),
 );
 
@@ -525,7 +540,9 @@ resolver.define(
     if ('error' in opened) return { ok: false, error: opened.error };
     const request = parseNewUpdateRequest(payload, opened.catalog);
     if (!request.ok) return { ok: false, error: request.error };
-    return { ok: true, trial: await tryChange(d, opened.catalog, { parameters: request.edits, components: request.components }) };
+    const change = { parameters: request.edits, components: request.components };
+    const [trial, fleet] = await Promise.all([tryChange(d, opened.catalog, change), fleetCheck(d, opened.catalog, change)]);
+    return { ok: true, trial, fleet };
   }),
 );
 
