@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { exampleApproval } from '../../src/approvals/example';
+import { checkApproval } from '../../src/approvals/setup';
+import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
+import { readChange } from '../../src/updates/read-change';
+
+const read = (text: string) => readChange(text, SAMPLE_CATALOG);
+const found = (text: string) => Object.fromEntries(read(text).changes.map((c) => [c.key, c.to]));
+
+describe('reading a change out of a work item', () => {
+  it.each([
+    ['from and to', 'Change the brake threshold from 1.2 s to 1.1 s.', { 'aeb.ttc_brake_s': 1.1 }],
+    ['only the new value', 'Set brake threshold to 1.1 s', { 'aeb.ttc_brake_s': 1.1 }],
+    ['the key with an arrow', 'aeb.ttc_brake_s: 1.2 → 1.1', { 'aeb.ttc_brake_s': 1.1 }],
+    ['a typed arrow', 'Warning lead time 2.0 s -> 2.2 s', { 'aeb.warn_lead_s': 2.2 }],
+    ['the new value first', 'Brake threshold is 1.1 s instead of 1.2 s', { 'aeb.ttc_brake_s': 1.1 }],
+    ['the old value in brackets', 'Brake threshold: 1.1 s (was 1.2 s)', { 'aeb.ttc_brake_s': 1.1 }],
+    ['milliseconds', 'TTC threshold goes from 1200 ms to 1100 ms', { 'aeb.ttc_brake_s': 1.1 }],
+    ['a decimal comma', 'Brake threshold: 1,2 s to 1,1 s', { 'aeb.ttc_brake_s': 1.1 }],
+    ['a table row', '| Brake threshold | 1.2 | 1.1 |', { 'aeb.ttc_brake_s': 1.1 }],
+    ['a value before the name', 'We want to use 1.1 s as the brake threshold.', { 'aeb.ttc_brake_s': 1.1 }],
+    ['a speed in the same sentence', 'At 60 km/h the brake threshold moves from 1.2 s to 1.1 s', { 'aeb.ttc_brake_s': 1.1 }],
+    ['two changes in one sentence', 'Change the brake threshold from 1.2 s to 1.1 s and the warning lead time to 2.2 s', { 'aeb.ttc_brake_s': 1.1, 'aeb.warn_lead_s': 2.2 }],
+    ['a component', 'Braking controller 4.1.0 to 4.2.0', { 'aeb-ctrl': '4.2.0' }],
+    ['a component and a value', 'Update the braking controller to v4.2.0.\nSet the maximum active speed to 80 km/h.', { 'aeb-ctrl': '4.2.0', 'aeb.max_speed_kph': 80 }],
+  ])('understands %s', (_name, text, expected) => {
+    expect(found(text)).toEqual(expected);
+    expect(read(text).unclear).toEqual([]);
+  });
+
+  it('quotes the sentence it took a value from', () => {
+    const r = read('Field feedback from winter tests.\n\nChange the brake threshold from 1.2 s to 1.1 s. Release in March.');
+    expect(r.changes).toEqual([
+      { kind: 'parameter', key: 'aeb.ttc_brake_s', label: 'Brake threshold', approved: 1.2, to: 1.1, quote: 'Change the brake threshold from 1.2 s to 1.1 s' },
+    ]);
+  });
+
+  it.each([
+    ['a relative change', 'Lower the brake threshold by 0.1 s.', 'The text gives a difference, not the new value.'],
+    ['several numbers', 'Brake threshold 1.0, 1.1 or 1.15 s', 'The text gives several values.'],
+    ['a range', 'Try a brake threshold between 1.0 and 1.15 s', 'The text gives several values.'],
+    ['no number', 'The brake threshold should be lower.', 'The text gives no value.'],
+    ['a value nobody can try', 'Brake threshold to 9 s', 'Brake threshold must be a number between 0.6 and 1.8 s.'],
+    ['two sentences that disagree', 'Set brake threshold to 1.1 s. Set brake threshold to 1.0 s.', 'The text gives several values.'],
+  ])('does not guess: %s', (_name, text, why) => {
+    const r = read(text);
+    expect(r.changes).toEqual([]);
+    expect(r.unclear).toMatchObject([{ label: 'Brake threshold', why }]);
+  });
+
+  it('warns when the request starts from a value the approved software does not have', () => {
+    expect(read('Brake threshold from 1.3 s to 1.1 s')).toMatchObject({
+      changes: [{ to: 1.1 }],
+      warnings: ['The request says Brake threshold is 1.3 s today. The approved software has 1.2 s.'],
+    });
+  });
+
+  it('keeps a value that is mentioned again without a number', () => {
+    const r = read('Brake threshold to 1.1 s. The brake threshold matters for UN R152 and for U-102, see CS-14.');
+    expect(r.changes).toHaveLength(1);
+    expect(r.unclear).toEqual([]);
+  });
+
+  it('leaves out a value that stays as approved, and finds nothing in other text', () => {
+    expect(read('Brake threshold stays 1.2 s')).toEqual({ changes: [], unclear: [], warnings: [] });
+    expect(read('The new navigation map has 1.1 million roads.')).toEqual({ changes: [], unclear: [], warnings: [] });
+  });
+
+  it('tells the crossing threshold of a van from the other one', () => {
+    const checked = checkApproval(exampleApproval(), '2026-12-20');
+    if (!checked.ok) throw new Error('the example should pass');
+    const van = (text: string) => readChange(text, checked.catalog).changes.map((c) => [c.label, c.to]);
+    expect(van('Brake threshold, crossing: 1.0 to 1.1 s')).toEqual([['Brake threshold, crossing', 1.1]]);
+    expect(van('Set the brake threshold for crossing targets to 1.1 s')).toEqual([['Brake threshold, crossing', 1.1]]);
+    expect(van('Crossing brake threshold from 1.0 s to 1.1 s')).toEqual([['Brake threshold, crossing', 1.1]]);
+    expect(readChange('Set the brake threshold to 1.1 s', checked.catalog)).toMatchObject({
+      changes: [],
+      unclear: [{ label: 'brake threshold', why: 'This fits Brake threshold, cars and Brake threshold, crossing.' }],
+    });
+  });
+});

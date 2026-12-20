@@ -1,0 +1,190 @@
+// Reads a software change out of plain text, such as the description of a Jira work item.
+// It finds the approval's own braking values and components by name and takes the new value
+// only where the text leaves no doubt. Everything else is listed as unclear, never guessed.
+
+import type { Catalog, CatalogParameter } from '../approvals/catalog';
+import { VERSION } from '../approvals/setup';
+import type { ComponentDef, ParamValue } from '../engine/types';
+import { parseEdits } from '../view/edits';
+import { withUnit } from '../view/format';
+
+export interface FoundChange {
+  kind: 'parameter' | 'component';
+  key: string;
+  label: string;
+  approved: ParamValue | null;
+  to: ParamValue;
+  /** The sentence the value was taken from. */
+  quote: string;
+}
+
+export interface UnclearChange {
+  label: string;
+  why: string;
+  quote: string;
+}
+
+export interface ReadChange {
+  changes: FoundChange[];
+  unclear: UnclearChange[];
+  warnings: string[];
+}
+
+type Names = Pick<Catalog, 'parameters' | 'components' | 'baseline'>;
+type Item = { kind: 'parameter'; def: CatalogParameter } | { kind: 'component'; def: ComponentDef };
+
+/** Other words people use for a value, by key. */
+const ALIASES: Record<string, string[]> = {
+  'aeb.ttc_brake_s': ['brak(?:e|ing) threshold', 'ttc threshold', 'time[- ]to[- ]collision threshold', 'ttc'],
+  'aeb.warn_lead_s': ['warning lead(?: time)?', 'lead time of the warning'],
+  'aeb.max_speed_kph': ['(?:highest|max(?:imum)?|top) active speed', 'max(?:imum)? activation speed'],
+};
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+
+/** Ways to write a name. "Brake threshold, crossing" is also "crossing brake threshold" or "brake threshold for crossing targets". */
+function spellings(def: { key: string; label: string }): string[] {
+  const [head, ...rest] = def.label.split(/,\s*/);
+  const tail = rest.join(', ');
+  const part = escaped(tail.replace(/s$/, ''));
+  const both = tail
+    ? [`${escaped(head!)}[,\\s(]+(?:(?:for|on|at|with)\\s+)?(?:the\\s+)?${part}(?:s|\\b)(?:\\s+targets?)?`, `${part}s?[-\\s]+(?:target[-\\s]+)?${escaped(head!)}`]
+    : [];
+  return [escaped(def.key), escaped(def.label), ...both, ...(ALIASES[def.key] ?? [])];
+}
+
+interface Mention {
+  start: number;
+  end: number;
+  /** Several when the words fit more than one item. */
+  items: Item[];
+  words: string;
+}
+
+function mentionsIn(sentence: string, items: Item[]): Mention[] {
+  const all: Mention[] = [];
+  const add = (pattern: string, matching: Item[]) => {
+    for (const m of sentence.matchAll(new RegExp(`(?<![\\w.])(?:${pattern})(?![\\w]|\\.\\w)`, 'gi'))) {
+      all.push({ start: m.index, end: m.index + m[0].length, items: matching, words: m[0] });
+    }
+  };
+  for (const item of items) for (const spelling of spellings(item.def)) add(spelling, [item]);
+  // "Brake threshold" alone, where the approval has one for cars and one for crossing targets.
+  const heads = new Map<string, Item[]>();
+  for (const item of items) {
+    const head = item.def.label.split(',')[0]!;
+    if (head !== item.def.label) heads.set(head, [...(heads.get(head) ?? []), item]);
+  }
+  for (const [head, matching] of heads) add(escaped(head), matching);
+
+  const taken: Mention[] = [];
+  for (const m of all.sort((a, b) => b.end - b.start - (a.end - a.start))) {
+    if (!taken.some((t) => m.start < t.end && t.start < m.end)) taken.push(m);
+  }
+  return taken.sort((a, b) => a.start - b.start);
+}
+
+type Value = { value: ParamValue; from?: ParamValue } | { unchanged: true } | { why: string } | null;
+
+const NUMBER = /(?<![\w.-])(\d+(?:\.\d+)?)(?![\w-]*\d|\.\d)(?:\s*(ms|milliseconds?|seconds?|secs?|s|km\/h|kph|kmh)(?![A-Za-z]))?/gi;
+const SECONDS = /^s/i;
+const MILLISECONDS = /^m/i;
+
+/** The numbers of a text that can be this value, in its own unit. */
+function numbersFor(text: string, unit: string): number[] {
+  const fits = [...text.matchAll(NUMBER)].flatMap((m): Array<{ n: number; named: boolean }> => {
+    const [n, given] = [Number(m[1]), m[2]];
+    if (!given) return [{ n, named: false }];
+    if (unit === 's' && MILLISECONDS.test(given)) return [{ n: Number((n / 1000).toFixed(6)), named: true }];
+    const same = unit === 's' ? SECONDS.test(given) : unit === 'km/h' ? /^k/i.test(given) : given === unit;
+    return same ? [{ n, named: true }] : [];
+  });
+  return fits.map((f) => f.n);
+}
+
+const versionsIn = (text: string): string[] => [...text.matchAll(/(?<![\w.-])v?(\d+(?:\.\d+)+)(?![\w.]*\d)/gi)].map((m) => m[1]!);
+
+const SEVERAL = 'The text gives several values.';
+
+/** The new value among the ones a text names. The approved one only says where the change starts. */
+function newValue<T extends ParamValue>(text: string, approved: ParamValue | null, valuesIn: (text: string) => T[]): Value {
+  const absolute = text.replace(/\bby\s+(?:about\s+)?\d+(?:\.\d+)?\s*(?:ms|s|km\/h|kph|%)?/gi, ' ');
+  const values = valuesIn(absolute);
+  if (values.length === 0) return valuesIn(text).length > 0 ? { why: 'The text gives a difference, not the new value.' } : null;
+  if (/\b(?:between|range)\b/i.test(absolute) && values.length > 1) return { why: SEVERAL };
+
+  const fromTo = /\bfrom\b(.+?)\bto\b(.+)/i.exec(absolute) ?? /^([^A-Za-z]*\d[^A-Za-z]*(?:ms|s|km\/h|kph)?\s*)\bto\b(.+)/i.exec(absolute.trim());
+  if (fromTo) {
+    const [from, to] = [valuesIn(fromTo[1]!), valuesIn(fromTo[2]!)];
+    if (from.length === 1 && to.length === 1) return to[0] === approved ? { unchanged: true } : { value: to[0]!, from: from[0]! };
+  }
+  const instead = /(.+?)(?:\binstead of\b|\bwas\b|\bpreviously\b|\brather than\b)(.+)/i.exec(absolute);
+  if (instead) {
+    const [to, from] = [valuesIn(instead[1]!), valuesIn(instead[2]!)];
+    if (from.length === 1 && to.length === 1) return to[0] === approved ? { unchanged: true } : { value: to[0]!, from: from[0]! };
+  }
+  const others = [...new Set(values)].filter((v) => v !== approved);
+  if (others.length === 0) return { unchanged: true };
+  return others.length === 1 ? { value: others[0]! } : { why: SEVERAL };
+}
+
+/** Arrows as "to" and decimal commas as points, for matching. Quotes keep the original text. */
+const plain = (text: string) => text.replace(/\s*(?:→|➔|⇒|-+>|=+>)\s*/g, ' to ').replace(/(?<![\d,])(\d+),(\d{1,2})(?![\d,])/g, '$1.$2');
+
+const joined = (names: string[]) => `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+export function readChange(text: string, catalog: Names): ReadChange {
+  const items: Item[] = [
+    ...catalog.parameters.filter((p) => p.tryable).map((def): Item => ({ kind: 'parameter', def })),
+    ...catalog.components.map((def): Item => ({ kind: 'component', def })),
+  ];
+  const seen = new Map<Item, Array<{ value: Value; quote: string }>>();
+  const unclear: UnclearChange[] = [];
+
+  for (const raw of text.split(/\n|;|\.(?=\s|$)/)) {
+    const quote = raw.trim().slice(0, 240);
+    const sentence = plain(raw);
+    const mentions = mentionsIn(sentence, items);
+    mentions.forEach((m, i) => {
+      if (m.items.length > 1) {
+        unclear.push({ label: m.words, why: `This fits ${joined(m.items.map((x) => x.def.label))}.`, quote });
+        return;
+      }
+      const item = m.items[0]!;
+      const { def } = item;
+      const approved = (item.kind === 'parameter' ? catalog.baseline.parameters[def.key] : catalog.baseline.components[def.key]) ?? null;
+      const valuesIn = item.kind === 'parameter' ? (t: string) => numbersFor(t, item.def.unit) : versionsIn;
+      const after = sentence.slice(m.end, mentions[i + 1]?.start);
+      const value = newValue<ParamValue>(after, approved, valuesIn) ?? (mentions.length === 1 ? newValue<ParamValue>(sentence.slice(0, m.start), approved, valuesIn) : null);
+      seen.set(item, [...(seen.get(item) ?? []), { value, quote }]);
+    });
+  }
+
+  const changes: FoundChange[] = [];
+  const warnings: string[] = [];
+  for (const [item, uses] of seen) {
+    const { kind, def } = item;
+    const { key, label } = def;
+    const unit = item.kind === 'parameter' ? item.def.unit : undefined;
+    const approved = (kind === 'parameter' ? catalog.baseline.parameters[key] : catalog.baseline.components[key]) ?? null;
+    const doubtful = uses.find((u) => u.value && 'why' in u.value);
+    const given = uses.filter((u): u is { value: { value: ParamValue; from?: ParamValue }; quote: string } => u.value !== null && 'value' in u.value);
+    const [first] = given;
+    if (doubtful) unclear.push({ label, why: (doubtful.value as { why: string }).why, quote: doubtful.quote });
+    else if (new Set(given.map((u) => u.value.value)).size > 1) unclear.push({ label, why: SEVERAL, quote: first!.quote });
+    else if (!first) {
+      if (uses.every((u) => u.value === null)) unclear.push({ label, why: `The text gives no ${kind === 'parameter' ? 'value' : 'version'}.`, quote: uses[0]!.quote });
+    } else {
+      const to = first.value.value;
+      const checked = kind === 'parameter' ? parseEdits({ [key]: to }, catalog.parameters) : { ok: VERSION.test(String(to)), error: 'This is not a version Warrant can read.' };
+      if (!checked.ok) {
+        unclear.push({ label, why: 'error' in checked ? checked.error : '', quote: first.quote });
+        continue;
+      }
+      changes.push({ kind, key, label, approved, to, quote: first.quote });
+      const from = given.map((u) => u.value.from).find((v) => v !== undefined && v !== approved);
+      if (from !== undefined) warnings.push(`The request says ${label} is ${withUnit(from, unit)} today. The approved software has ${withUnit(approved, unit)}.`);
+    }
+  }
+  return { changes, unclear, warnings };
+}
