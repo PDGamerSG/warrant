@@ -3,7 +3,6 @@ import ForgeReconciler, { Box, Button, ButtonGroup, Heading, Inline, SectionMess
 import { updateFromLocation } from '../view/location';
 import { api, failed, type UpdateSummary } from './api';
 import { Approvals } from './Approvals';
-import { NextStep } from './NextStep';
 import { Overview } from './Overview';
 import { SetupCard } from './SetupCard';
 import { SpacePicker } from './SpacePicker';
@@ -30,6 +29,9 @@ function App() {
   const [chosen, setChosen] = useState<string | null>(null);
   const [asked, setAsked] = useState<string[] | null>(null);
   const selected = chosen ?? updateFromLocation(location, updates);
+  // With an update on the page, the answer is the title, and the space matters only for the next work item.
+  const loaded = updates.some((u) => u.stored);
+  const spacePicker = context && !inSpace && <SpacePicker value={picked} issueKeys={updates.map((u) => u.issueKey)} onChange={setPicked} />;
 
   const refresh = useCallback(async () => {
     try {
@@ -57,12 +59,11 @@ function App() {
   return (
     <Box xcss={pageStyle}>
       <Stack space="space.200">
-        <Heading size="large">Which braking tests still count after this software change?</Heading>
-        {context && !inSpace && <SpacePicker value={picked} issueKeys={updates.map((u) => u.issueKey)} onChange={setPicked} />}
+        {!(loaded && view === 'update') && <Heading size="large">Which braking tests still count after this software change?</Heading>}
+        {!loaded && spacePicker}
         {context && (
           <SetupCard updates={updates} space={inSpace ? null : (picked ?? 'none')} onReady={onReady} onLoaded={() => void refresh()} />
         )}
-        {ready && view === 'update' && selected === 'U-102' && updates.some((u) => u.stored) && <NextStep loaded={updates.map((u) => `${u.id}:${u.stored}`).join(' ')} />}
         {error && (
           <SectionMessage appearance="error" title="Updates could not be read">
             <Text>{error}</Text>
@@ -138,6 +139,7 @@ function App() {
             }}
           />
         )}
+        {loaded && spacePicker}
       </Stack>
     </Box>
   );

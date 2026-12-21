@@ -19,12 +19,12 @@ export function NextStep({ loaded }: { /** Changes whenever the updates were rea
 
   if (!issueKey || away) return null;
   return (
-    <SectionMessage appearance="discovery" title="The sample is ready. Everything in it is fictional">
+    <SectionMessage appearance="discovery" title="Next: see what a second change does in the same car">
       <Text>
-        Read the answer for U-102 below. Then open the change request <Link href={`/browse/${issueKey}`}>{issueKey}</Link> and choose Assess braking
-        tests in its ••• menu: alone it costs nothing, in one car with U-102 no test is left.
+        Open <Link href={`/browse/${issueKey}`}>{issueKey}</Link>, a change request to warn the driver earlier. Alone it costs no test. In one car with
+        U-102, none of the 10 counts. The Warrant panel on the work item says so. All of this is sample data.
       </Text>
-      <SectionMessageAction onClick={() => setAway(true)}>Put this away</SectionMessageAction>
+      <SectionMessageAction onClick={() => setAway(true)}>Hide</SectionMessageAction>
     </SectionMessage>
   );
 }

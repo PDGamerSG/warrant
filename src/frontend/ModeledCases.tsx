@@ -40,6 +40,10 @@ export function ModeledCases({ cases }: { cases: TestCase[] }) {
       <Stack space="space.050">
         <Heading size="small">Words used here</Heading>
         <Text>
+          <Strong>Approval:</Strong> before a vehicle may be sold, an authority accepts proof that it passes the tests of a regulation. Here these are the
+          emergency-braking tests.
+        </Text>
+        <Text>
           <Strong>Test and run:</Strong> a test is one thing the regulation asks for: a target, a speed and a load. A run is one
           drive. Each test needs two passing runs.
         </Text>

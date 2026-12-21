@@ -195,7 +195,7 @@ export function Release({
             </Inline>
             <Text>
               {spaceMissing
-                ? 'Choose a Jira space at the top first.'
+                ? 'Choose a Jira space for new work items first.'
                 : 'Creates a Jira work item and an update with every change above. Plan its runs and save its assessment there.'}
             </Text>
           </Stack>
