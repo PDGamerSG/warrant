@@ -4,11 +4,11 @@
 
 A carmaker changes one number in the emergency-braking software: brake 1.1 s before impact instead of 1.2 s. The car was approved on twenty test-track runs driven with the old number. Which of them still count?
 
-UN R156 makes the manufacturer assess, for every software update, whether "test results no longer cover the vehicle" (paragraph 7.1.1.9 b; 7.1.1.10 b in its 01 series). India's emergency-braking standard AIS-185 says that further tests cover "only those parameters which are affected" (9.2). Changes reach further than planned: in 2025, 11,469 cars in the US could lose their brakes going downhill, and NHTSA traced the defect to an over-the-air fix for a rear camera ([recall 25V-392](https://static.nhtsa.gov/odi/rcl/2025/RCLRPT-25V392-9331.pdf), [NHTSA's release, archived](http://web.archive.org/web/20261208111624/https://www.nhtsa.gov/press-releases/volvo-recall-urgent-brake-failure-warning-select-vehicles)).
+UN R156 makes the manufacturer assess, for every software update, whether "test results no longer cover the vehicle" (paragraph 7.1.1.9 b; 7.1.1.10 b in its 01 series). India's emergency-braking standard AIS-185 says that further tests cover "only those parameters which are affected" (9.2). In November 2026 the Dutch authority had to decide this for a driver assistance system already on the road, and [found that the approval still holds](https://www.rdw.nl/en/news/2026/rdw-approves-changes-to-tesla-driver-assistance-system).
 
 The question comes up often and is not cheap. By our count of [NHTSA data](https://data.transportation.gov/resource/6axg-epim), 179 of 891 US vehicle recalls in 2025 were fixed with software; in 2020 it was 64 of 782. One published estimate puts a full UN R152 test programme at [four working days and €24,000](https://www.mdpi.com/2673-7590/6/1/1).
 
-Warrant gives the answer in Jira, test by test, with the runs behind it. Then it creates the re-tests the answer calls for.
+Warrant is for the homologation engineer who has to give that answer. It works it out in Jira, test by test, with the runs behind it, and creates the re-tests the answer calls for.
 
 ![The answer for one changed number: 5 of 10 tests still count, and a grid shows what every other value would cost](docs/images/answer.png)
 
@@ -18,7 +18,8 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 
 **Starts where the change is**
 
-- **Reads a change request you already have.** On any Jira work item, *Assess braking tests* finds "change the warning lead time from 2.0 s to 2.2 s" in its text, quotes the sentence and shows the answer. It reads the comments too: when a later one gives another value, or turns the change down, it asks which is meant. It never guesses a value. One more press makes that work item the tracked update.
+- **Reads a change request you already have.** On any Jira work item, *Assess braking tests* finds "change the warning lead time from 2.0 s to 2.2 s" in its text, quotes the sentence and shows the answer. It takes a value only when nothing else in the title, the text or the comments speaks against it; otherwise it asks. [Tested on requests it had never met](docs/reading.md), it still took a wrong value in about one of twenty, so the sentence always stands beside the answer and a person confirms. One more press makes that work item the tracked update.
+- **Answers on the work item itself.** The Warrant panel on a change request shows how many tests still count, the sentence it was read from and the updates it cannot ship with, before anybody has opened Warrant. Where something is unclear, it shows the question.
 - **Finds the ones nobody assessed.** Warrant looks through the open work items for texts that name a value of your approval, and lists each with its answer.
 - **Answers by itself.** As a step in a Jira automation rule, it comments on a new change request: which tests still count, what it read, or which value is missing. Where a text only comes close to emergency braking, such as new camera software, it asks a person to look. Work items that have nothing to do with braking get no comment.
 - **Works out every performance test:** still counts, still counts by a named assumption, needs new runs, or on hold. Each row names the lab reports and the reason. All 44 tests of UN R152 are modeled, for passenger cars and vans, and all of UN R131, for trucks and buses. One rule decides both.
@@ -26,7 +27,7 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 
 ![Change requests nobody has assessed, and the releases planned in Jira, each with its answer](docs/images/jira-work.png)
 
-![A comment that answers a new change request by itself, and the agent asked whether a release can ship](docs/images/by-itself.png)
+![The panel on a change request: all 10 tests still count, but in one car with another update none does](docs/images/panel.png)
 
 **Finds what a single answer hides**
 
@@ -59,7 +60,7 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 - **Works on your own approval.** Paste two tables, the approved software values and the approval runs. Warrant checks every row before it stores anything. A bundled sample shows the whole flow without any data.
 - **Lives with version numbers.** Nearly every update raises the controller's version, and that alone would cost every test. An engineer can state, by name and with a basis, that nothing else in braking changed. The answer, the assessment and the dossier say that they rest on it.
 - **Keeps assumptions honest.** Each has an author, a basis, named tests and, if you want, a last valid day. It can be withdrawn but not edited, and before that Warrant names every update that rests on it and the runs it would cost.
-- **Answers and acts in Rovo.** "Which braking tests does the change in this work item affect?" The rules compute the answer; the agent phrases it. It can also track the change, leave its answer on the work item and create the re-test tasks. For each it needs a code that only its own preview gives out, and Rovo shows its review card, with everything that will be written on it. [A recorded session](docs/agent-session.md) shows both.
+- **Answers and acts in Rovo.** "Which braking tests does the change in this work item affect?" The rules compute the answer; the agent phrases it. It can also track the change, leave its answer on the work item and create the re-test tasks. For each it needs a code that only its own preview gives out, and Rovo shows its review card, with everything that will be written on it. [A recorded session](docs/agent-session.md) shows both, and [twelve fixed questions](docs/agent-check.md) show how well it answers.
 
 ![The agent names the last day to start driving, and what an unassessed change does to it](docs/images/agent-release.png)
 
@@ -71,7 +72,8 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 
 | Check | Result | Run it |
 |---|---|---|
-| Automated tests | 661 pass | `npm test` |
+| Automated tests | 814 pass | `npm test` |
+| Change requests written without sight of the reader, first run on each set | a wrong value in 12 of 60, then 6 of 80, then 5 of 100 | [how it was done](docs/reading.md) |
 | Database code and all migrations on an empty TiDB, the database behind Forge SQL | pass, with the same tests as the in-memory store | `npm run test:sql` (needs Docker) |
 | Second implementation of the rule, compared on 20,000 random scenarios, half for each regulation (339,000 decisions) | 0 disagreements | `npx vitest run test/reference` |
 | Mistakes planted in the engine, one at a time | 31 of 31 caught by that comparison | `npm run check:mistakes` |
@@ -128,7 +130,7 @@ flowchart LR
 | `src/view/`, `src/frontend/` | View models and UI Kit pages |
 | `skills/assess-update-evidence/` | The Rovo skill |
 | `test/reference/` | The second implementation and the scenario generator |
-| `docs/` | The written rule, how large it can get, and a recorded session with the agent |
+| `docs/` | The written rule, how well a change request is read, how well the agent answers, how large it can get, and a recorded session |
 | `test/sql/` | One set of storage tests, run on the in-memory store and on TiDB |
 
 Decisions worth knowing:
@@ -146,13 +148,13 @@ Decisions worth knowing:
 - An approval is set up by pasting tables, up to 100 runs and 80 software values; results can be added after that. After that only a granted extension moves its software. A table in the lab's own columns is matched by name; there is no direct connection to a test-management system.
 - Only UN R152 and UN R131 are modeled, and of them the performance tests. False reactions, failure warning, switching off, the electronic-systems assessment and other regulations are named, and a person answers them; Warrant does not decide them. See [what the rule leaves out](docs/evidence-rule.md#what-it-leaves-out).
 - Trucks and buses are assessed against R131 02 series, as published in OJ L 2025/1329. Where the target meets the front of the vehicle (6.6.1) has no column in the results, so the lab has to confirm it.
-- Cars and vans are assessed against R152 02 series, Supplement 3. Supplements 4 and 5, in force since September 2025 and January 2026, change no speed or limit. Supplement 4 allows validated simulation for some tests, and for an extension the share of driven tests is agreed with the authority (6.11.3.1), so it may accept fewer driven runs than Warrant counts.
+- Cars and vans are assessed against R152 02 series, Supplement 3. Supplements 4 and 5, in force since September 2025 and January 2026, and [Supplement 6](https://docs.un.org/en/ECE/TRANS/WP.29/2026/84), adopted in June 2026, change no speed or limit. Supplement 4 allows validated simulation for some tests, and for an extension the share of driven tests is agreed with the authority (6.11.3.1), so it may accept fewer driven runs than Warrant counts.
 - The assessment covers what UN R156 asks about evidence, notification and approval. Target vehicles, safe execution of the update and informing the driver are not part of it.
-- A change is read from a work item by fixed rules, in English, for the values and components of your approval.
+- A change is read from a work item by fixed rules, in English, for the values and components of your approval. New ways to write it can be misread: see [how well a change request is read](docs/reading.md).
 - A second person's signature was tested automatically only, because our test sites have one user. That the author is refused was seen in Jira.
 - The browser may ask once whether Warrant may download several files.
 - The dashboard widget needs Jira's new dashboards, which Atlassian is still rolling out. Our test sites do not have them yet, so the widget has been deployed but not seen running.
-- MCP access from outside Atlassian needs a site admin to turn it on. The MCP tools only read.
+- MCP access from outside Atlassian needs an admin to turn it on: admin.atlassian.com, **Apps > Connected apps > Warrant > Tools**. The MCP tools only read.
 
 ## Development
 
@@ -165,3 +167,5 @@ npx forge login      # once, with an Atlassian API token
 npx forge deploy
 npx forge install
 ```
+
+The source is public so that it can be reviewed. All rights reserved.

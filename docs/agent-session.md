@@ -1,6 +1,6 @@
 # A session with the agent
 
-Recorded on 21 December 2026 in Rovo chat on our demo site, with Warrant 3.17 and 3.18. The questions and the answers are copied from the chat; tables are written as lists, and `[…]` marks what was left out. All test results are fictional sample data.
+Recorded on 21 December 2026 in Rovo chat on our demo site, with Warrant 3.17 to 3.26. The questions and the answers are copied from the chat; tables are written as lists, and `[…]` marks what was left out. All test results are fictional sample data.
 
 The state before: U-102 changes the brake threshold of the sample car from 1.2 s to 1.1 s and is in the Jira release 2027.01, planned for 15 January 2027. TD-38, *Warn the driver earlier in city traffic*, is in the same release, and nobody has assessed it. U-111 changes the brake threshold of a sample truck from 1.6 s to 1.5 s.
 
@@ -10,19 +10,19 @@ The state before: U-102 changes the brake threshold of the sample car from 1.2 s
 
 The agent calls `check-release` with the name of the Jira version.
 
-> For release 2027.01, you must start driving by **2027-01-06** to meet the planned release date of 2027-01-15.
+> Not on these tests: 5 of 10 no longer count, and 9 new runs have to be driven first. A person decides on the release. This leaves out 1 change in it that nobody has assessed.
 >
-> The release currently includes update U-102 (TD-37), which requires 9 new runs. Testing is estimated to take 2 days on the track, based on a pace of 6 runs a day with 5 working days allowed before the release.
+> The last day to start driving is **2027-01-06**. This rests on an example pace that comes with the sample: 6 runs a day, then 5 working days before the release.
 >
-> **Unassessed Changes:** The work item TD-38 ("Warn the driver earlier in city traffic") is part of this release but has not been assessed yet. The current numbers leave this change out.
+> **Not assessed in this release:** TD-38 Warn the driver earlier in city traffic (Warning lead time: 2 s to 2.2 s)
 >
-> **Impact of All Changes:** If TD-38 is included in the same car, 0 of 10 tests will still count, requiring 20 new runs. In that case, you would need to start driving by **2027-01-04** (4 days on the track).
+> **With those changes in the same car:** If TD-38 is included, 0 of 10 tests would count, requiring 20 new runs (4 days on the track) starting by **2027-01-04**.
 >
-> Nothing was saved. […]
+> Would you like me to assess the change request TD-38 to see how it affects the evidence?
 
 ![The answer beside the page](images/agent-release.png)
 
-Each number is on the page as well: *All updates*, *Releases planned in Jira*. The agent does not say that the release can ship, because no tool says so.
+Each number is on the page as well: *All updates*, *Releases planned in Jira*. The first sentence comes from the tool word for word: the agent never answers such a question with yes.
 
 ## 2. Tasks for a truck
 
