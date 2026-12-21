@@ -225,6 +225,16 @@ export const MIGRATIONS: ReadonlyArray<readonly [name: string, ddl: string]> = [
       KEY idx_signature_update (update_id)
     )`,
   ],
+  [
+    // How many runs a team drives in a day (src/approvals/pace.ts). It changes no decision.
+    'v029_create_approval_pace',
+    `CREATE TABLE IF NOT EXISTS approval_pace (
+      approval_id VARCHAR(64) NOT NULL PRIMARY KEY,
+      runs_per_day INT NOT NULL,
+      days_after INT NOT NULL,
+      updated_at DATETIME NOT NULL
+    )`,
+  ],
 ];
 
 const last = MIGRATIONS[MIGRATIONS.length - 1];

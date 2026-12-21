@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MODELED_CASES } from '../../src/engine/regulation';
 import { exampleApproval } from '../../src/approvals/example';
+import { setPace } from '../../src/approvals/pace';
 import { createApproval } from '../../src/approvals/setup';
-import { assessChange, checkReleaseAnswer, commentAnswer, compareWays, explainCase, getUpdateEvidence, listUpdates, mapParameter, previewChange, trackChange } from '../../src/rovo/answers';
+import { assessChange, checkReleaseAnswer, commentAnswer, compareWays, explainCase, getTestPlan, getUpdateEvidence, listUpdates, mapParameter, previewChange, trackChange } from '../../src/rovo/answers';
 import { matchCases } from '../../src/rovo/inputs';
 import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
@@ -60,6 +61,25 @@ describe('ways to close the open tests', () => {
   });
 });
 
+describe('the plan for the test track', () => {
+  it('turns the runs into days only when the pace of the team is known', async () => {
+    const f = await loaded();
+    expect(await getTestPlan(f.deps, { update: 'U-102' })).toMatchObject({
+      runsToDrive: 9,
+      daysOnTheTrack: { days: 2, insteadOf: 4, basis: 'An example pace that comes with the sample: 6 runs a day.' },
+    });
+    await setPace(f.deps, 'sample-approval', { runsPerDay: 10, daysAfter: 0 });
+    expect(await getTestPlan(f.deps, { update: 'U-102' })).toMatchObject({ daysOnTheTrack: { days: 1, insteadOf: 2, basis: "The team's own pace: 10 runs a day." } });
+
+    const made = await createApproval(f.deps, PLAN, exampleApproval(), '2026-12-19', null);
+    if (!made.ok) throw new Error('not created');
+    const catalog = (await f.store.getApproval(made.approvalId))!.catalog;
+    const van = await createUpdate(f.deps, PLAN, catalog, { title: 'Van', edits: { 'aeb.crossing_ttc_s': 1.1 }, components: {}, retryOf: null });
+    if (!van.ok) throw new Error(van.error);
+    expect(await getTestPlan(f.deps, { update: van.updateId })).not.toHaveProperty('daysOnTheTrack');
+  });
+});
+
 describe('several updates in one release', () => {
   const withWarning = async () => {
     const f = await loaded();
@@ -110,11 +130,20 @@ describe('several updates in one release', () => {
           release: 'Release 2026.12',
           planned: '2026-12-18',
           alone: { length: 2 },
+          testTrack: { days: 4, startBy: '2026-12-07', basis: 'An example pace that comes with the sample: 6 runs a day, then 5 working days before the release.' },
           inOneRelease: { supportedCases: 0, newRunsNeeded: 20 },
           notAssessedInThisRelease: [`${request.key} Look further ahead (Highest active speed: 60 km/h to 70 km/h)`],
           withThoseChangesInTheSameCar: { supportedCases: 0, cases: 10, newRunsNeeded: 20 },
         });
       }
+    });
+
+    it('says so when the last day to start driving has passed', async () => {
+      const { f } = await planned();
+      const track = async () => ((await checkReleaseAnswer(f.deps, { updates: '2026.12' })) as { testTrack: object }).testTrack;
+      expect(await track()).not.toHaveProperty('tooLate');
+      f.advance(7 * 86_400_000);
+      expect(await track()).toMatchObject({ startBy: '2026-12-07', tooLate: expect.stringContaining('last day to start driving has passed') as string });
     });
 
     it('lists the planned releases when none is named', async () => {

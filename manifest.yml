@@ -255,7 +255,7 @@ modules:
       actionVerb: GET
       description: >-
         Returns the test runs to drive for an update, grouped by load and target so that both change rarely, with speeds,
-        conditions and the highest impact speed allowed.
+        conditions, the highest impact speed allowed and the days it takes at the team's own pace.
       inputs:
         update:
           title: Update

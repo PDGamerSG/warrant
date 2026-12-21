@@ -390,6 +390,15 @@ export function storeContract(name: string, open: () => Store): void {
       expect(await store.getWatch(update)).toEqual({ updateId: update, vector: '2|0|x', states: { a: 'carried-forward' } });
     });
 
+    it('keeps the newest pace of an approval', async () => {
+      const store = open();
+      const { approval } = fresh();
+      expect(await store.getPace(approval)).toBeNull();
+      await store.savePace(approval, { runsPerDay: 6, daysAfter: 5 }, NOW);
+      await store.savePace(approval, { runsPerDay: 12, daysAfter: 0 }, NOW);
+      expect(await store.getPace(approval)).toEqual({ runsPerDay: 12, daysAfter: 0 });
+    });
+
     it('clears one approval and leaves the others alone', async () => {
       const store = open();
       const [mine, other] = [await withUpdate(store), await withUpdate(store)];
@@ -403,12 +412,14 @@ export function storeContract(name: string, open: () => Store): void {
         await store.insertRecord(record(u.update, { revision: 1, evidence: 2 }), u.approval, 1);
         await store.insertSignature({ recordId: `${u.update}-A1`, updateId: u.update, digest: 'a'.repeat(64), decision: 'agreed', note: '', reviewer: 'a', signedAt: new Date(NOW).toISOString() });
         await store.saveWatch({ updateId: u.update, vector: 'v', states: {} }, NOW);
+        await store.savePace(u.approval, { runsPerDay: 6, daysAfter: 5 }, NOW);
       }
       await store.clear(mine.approval);
       const left = async (u: typeof mine) => [
         await store.getUpdate(u.update),
         await store.getApproval(u.approval),
         await store.getWatch(u.update),
+        await store.getPace(u.approval),
         ...(await store.listRuns(u.approval)),
         ...(await store.listResolutions(u.approval)),
         ...(await store.listAssumptions(u.approval)),
@@ -417,7 +428,7 @@ export function storeContract(name: string, open: () => Store): void {
         ...(await store.listSignatures(u.update)),
       ].filter((x) => x !== null).length;
       expect(await left(mine)).toBe(0);
-      expect(await left(other)).toBe(9);
+      expect(await left(other)).toBe(10);
       const again = (u: typeof mine) => store.claimOperation(operationSubject('update', u.approval, u.update), `op-again-${u.seq}`, NOW);
       expect((await again(mine)).fresh).toBe(true);
       expect((await again(other)).fresh).toBe(false);

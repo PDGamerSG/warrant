@@ -63,6 +63,8 @@ function sentence(e: HistoryEntry, catalog: Catalog): string {
     }
     case 'assumption-withdrawn':
       return `Withdrew assumption ${e.subject}: ${d.reason}`;
+    case 'pace-set':
+      return `Set the pace on the track: ${several(Number(d.runsPerDay), 'run', 'runs')} a day, ${several(Number(d.daysAfter), 'working day', 'working days')} after the last run.`;
     case 'assessment-saved':
       return `Saved assessment ${e.subject} for revision ${d.revision}.`;
     case 'assessment-signed':

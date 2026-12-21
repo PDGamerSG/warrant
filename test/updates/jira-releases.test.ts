@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { setPace } from '../../src/approvals/pace';
 import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
 import { createUpdate } from '../../src/updates/create';
@@ -19,7 +20,7 @@ describe('releases that are planned in Jira', () => {
     if (!made.ok) throw new Error(made.error);
     return made.updateId;
   };
-  const releases = async () => (await jiraWork(f.deps, null)).releases;
+  const releases = async () => (await jiraWork(f.deps, null, '2026-12-19')).releases;
 
   beforeEach(async () => {
     f = fakeDeps();
@@ -36,11 +37,21 @@ describe('releases that are planned in Jira', () => {
         id: '501',
         name: '2026.12',
         date: '2026-12-18',
-        approvals: [{ approvalId: 'sample-approval', approvalName: expect.any(String), updateIds: ['U-102', other], kept: 0, total: 10, runsNeeded: 20, lost: 5, conflicts: [], withRequests: null }],
+        approvals: [{ approvalId: 'sample-approval', approvalName: expect.any(String), updateIds: ['U-102', other], kept: 0, total: 10, runsNeeded: 20, lost: 5, conflicts: [], withRequests: null, track: { days: 4, startBy: '2026-12-07', late: true } }],
         notAssessed: [],
       },
       { id: '502', name: '2027.01', date: null, approvals: [expect.objectContaining({ updateIds: ['U-101'], kept: 10, runsNeeded: 0, lost: 0 })], notAssessed: [] },
     ]);
+  });
+
+  it('says when driving has to start for the release, at the pace of the team', async () => {
+    await plan('U-102', { ...DECEMBER, releaseDate: '2027-02-15' });
+    // Nine runs are two days at six a day; the report takes five more.
+    expect((await releases())[0]!.approvals[0]!.track).toEqual({ days: 2, startBy: '2027-02-04', late: false });
+    await setPace(f.deps, 'sample-approval', { runsPerDay: 9, daysAfter: 0 });
+    expect((await releases())[0]!.approvals[0]!.track).toEqual({ days: 1, startBy: '2027-02-12', late: false });
+    await plan('U-102', { id: '503', name: '2027.02' });
+    expect((await releases())[0]!.approvals[0]!.track).toEqual({ days: 1, startBy: null, late: false });
   });
 
   it('finds a change request in the release that nobody has assessed', async () => {

@@ -117,7 +117,7 @@ export function RetestTasks({
         </SectionMessage>
       )}
       <Ways ways={review.ways} runs={review.newRunsNeeded} />
-      <TestDay plan={review.plan} updateId={updateId} revision={review.revision ?? 1} issueKey={review.issueKey ?? updateId} />
+      <TestDay review={review} updateId={updateId} onChanged={onDone} />
     </Stack>
   );
 }

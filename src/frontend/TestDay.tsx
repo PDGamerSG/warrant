@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Button, DynamicTable, Heading, Inline, Label, Lozenge, Stack, Strong, Text, TextArea } from '@forge/react';
-import type { TestPlan } from '../view/test-plan';
-import { api, message } from './api';
+import { api, message, type UpdateReview } from './api';
+import { Pace } from './Pace';
 import { SaveFile } from './SaveFile';
 
 /** The runs to drive in track order, and the sheet the lab fills in. */
-export function TestDay({ plan, updateId, revision, issueKey }: { plan: TestPlan; updateId: string; revision: number; issueKey: string }) {
+export function TestDay({ review, updateId, onChanged }: { review: UpdateReview; updateId: string; onChanged: () => Promise<void> }) {
+  const { plan, revision = 1, issueKey = updateId } = review;
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -29,6 +30,7 @@ export function TestDay({ plan, updateId, revision, issueKey }: { plan: TestPlan
         <Heading size="small">Plan for the test track: {plan.runs} runs</Heading>
         <Text>Ordered so that the load and the target change as rarely as possible.</Text>
       </Stack>
+      <Pace review={review} onSaved={onChanged} />
       {plan.blocks.map((b, i) => (
         <Stack key={b.title} space="space.050">
           <Strong>
