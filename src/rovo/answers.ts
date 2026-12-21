@@ -139,6 +139,16 @@ export async function listUpdates(deps: AnswerDeps) {
   };
 }
 
+/** The approval a user means by its id, a part of its name, or the kind of vehicle. Undefined when that fits none, or several. */
+function approvalNamed(catalogs: readonly Catalog[], named: string): Catalog | undefined {
+  const exact = catalogs.find(({ approval }) => approval.id.toLowerCase() === named || approval.name.toLowerCase() === named);
+  if (exact) return exact;
+  const kind = /\bvans?\b/.test(named) ? 'van' : /\b(?:trucks?|lorry|lorries|bus|buses)\b/.test(named) ? 'truck' : /\b(?:cars?|passenger)\b/.test(named) ? 'car' : null;
+  const kindOf = ({ approval }: Catalog) => ({ M1: 'car', N1: 'van' })[approval.cases[0]?.category as 'M1'] ?? 'truck';
+  const fitting = catalogs.filter((c) => (kind ? kindOf(c) === kind : c.approval.name.toLowerCase().includes(named)));
+  return fitting.length === 1 ? fitting[0] : undefined;
+}
+
 /** Who vouches for what. An account id says nothing to a reader, so it is not passed on. */
 const declarationText = (d: UpdateView['declarations'][number]) => `${d.item}: ${d.says}, by ${d.byAccount ? 'a reviewer named on the Warrant page' : d.by} on ${d.date}. ${d.basis}`;
 
@@ -534,7 +544,7 @@ async function readRequest(deps: AnswerDeps, payload: ActionPayload) {
 
   const named = words(payload.approval).toLowerCase();
   const catalogs = await (named ? openCatalogs(deps) : catalogsToRead(deps));
-  const wanted = named ? catalogs.find(({ approval }) => approval.id.toLowerCase() === named || approval.name.toLowerCase() === named) : undefined;
+  const wanted = named ? approvalNamed(catalogs, named) : undefined;
   if (named && !wanted) return { error: `There is no approval ${words(payload.approval)} that you can open. You can open ${listed(catalogs.map((c) => c.approval.id))}.` };
 
   const item = key ? await readWorkItem(deps, key, wanted?.approval.id) : null;

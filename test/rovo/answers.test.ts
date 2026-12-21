@@ -503,6 +503,14 @@ describe('a change request in plain words', () => {
     expect(await assessChange(f.deps, { change: 'warning lead time 2.4 s' })).toEqual({
       error: 'This change fits more than one approval: A-1 (Sample N1 van AEBS approval (fictional)) and sample-approval (Sample M1 AEBS approval (fictional)). Ask the user which one, and pass its id.',
     });
+    // The user said which vehicle, or which value it has today.
+    for (const asked of [{ approval: 'car' }, { approval: 'the sample car' }, { change: 'warning lead time from 2.0 s to 2.4 s' }]) {
+      expect(await assessChange(f.deps, { change: 'warning lead time 2.4 s', ...asked })).toMatchObject({ cases: 10, newRunsNeeded: 0 });
+    }
+    for (const asked of [{ approval: 'van' }, { approval: 'Sample N1 van' }, { change: 'warning lead time from 2.2 s to 2.4 s' }]) {
+      expect(await assessChange(f.deps, { change: 'warning lead time 2.4 s', ...asked })).toMatchObject({ cases: 22, newRunsNeeded: 44 });
+    }
+    expect(await assessChange(f.deps, { change: 'warning lead time 2.4 s', approval: 'truck' })).toEqual({ error: 'There is no approval truck that you can open. You can open sample-approval and A-1.' });
     expect(await assessChange(f.deps, { change: 'warning lead time 2.4 s', approval: 'A-1' })).toMatchObject({
       cases: 22,
       newRunsNeeded: 44,

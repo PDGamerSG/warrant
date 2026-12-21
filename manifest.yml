@@ -313,13 +313,13 @@ modules:
           type: string
           required: false
           description: >-
-            The new values in the user's words, such as "brake threshold 1.1 s; warning lead time 2.2 s". Leave empty to
-            read them from the work item.
+            The change in the user's words, with the old value if they gave it, such as "brake threshold from 1.2 s to 1.1 s".
+            Leave empty to read it from the work item.
         approval:
           title: Approval
           type: string
           required: false
-          description: The approval id, only when an earlier answer asked which approval is meant.
+          description: The vehicle the user named, such as car, van or truck, or the approval id. Leave empty if they named none.
     - key: track-change
       name: Track a change request
       function: fn-track-change
