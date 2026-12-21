@@ -53,10 +53,11 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 
 | Check | Result | Run it |
 |---|---|---|
-| Automated tests | 531 pass | `npm test` |
+| Automated tests | 600 pass | `npm test` |
 | Database code and all migrations on an empty TiDB, the database behind Forge SQL | pass, with the same tests as the in-memory store | `npm run test:sql` (needs Docker) |
 | Second implementation of the rule, compared on 10,000 random scenarios (220,000 decisions) | 0 disagreements | `npx vitest run test/reference` |
 | Mistakes planted in the engine, one at a time | 23 of 23 caught by that comparison | `npm run check:mistakes` |
+| Size: 40 approvals, 2,000 updates, 20,000 runs | opening an update takes 16 database queries; [measured, not on Forge](docs/scale.md) | |
 | Speeds, tolerances, conditions and impact limits | checked against OJ L 2024/2497 on 19 December 2026 | [`regulation.ts`](src/engine/regulation.ts) |
 
 About 95% of the random decisions are tests without usable evidence. The other 10,500 or so cover every state and every reason. Both implementations come from the same author and the same [written rule](docs/evidence-rule.md), so this shows that the code follows the rule. It does not show that the rule is right. No homologation engineer has reviewed it yet.
@@ -109,6 +110,7 @@ flowchart LR
 | `src/view/`, `src/frontend/` | View models and UI Kit pages |
 | `skills/assess-update-evidence/` | The Rovo skill |
 | `test/reference/` | The second implementation and the scenario generator |
+| `docs/` | The written rule, and how large it can get |
 | `test/sql/` | One set of storage tests, run on the in-memory store and on TiDB |
 
 Decisions worth knowing:
@@ -117,12 +119,13 @@ Decisions worth knowing:
 - **No duplicate issues.** Each issue Warrant creates has an operation record written first and a marker set in the same request. If Jira's response is lost, Warrant looks for the marker before it tries again.
 - **Approvals cannot leak into each other.** Every query is scoped to one approval, and starting over with the sample leaves yours alone.
 - **No stale decisions.** A revision, a task confirmation and an assessment each name the version they were based on. The database rejects them if something newer exists.
+- **Built for thousands of updates.** What belongs to an approval is read once for all of its updates, heavy comparisons follow the answer, and queries are spread to stay under Forge's limit. [Numbers](docs/scale.md).
 - **A fingerprint outside the file.** A saved assessment can be attached as a file. Its SHA-256 goes into a comment beside it, because a fingerprint inside a file proves nothing about that file. [`verify-assessment.mjs`](scripts/verify-assessment.mjs) compares the two without Warrant.
 - **No data leaves Atlassian.** There are no external calls and no model calls in the app's own code. Scopes: `read:jira-work`, `write:jira-work`, and `report:personal-data` to report the stored account IDs to Atlassian and erase closed ones. [PRIVACY.md](PRIVACY.md) lists what is stored.
 
 ## Limits
 
-- An approval is set up by pasting tables, up to 100 runs and 80 software values. After that only a granted extension moves its software. A table in the lab's own columns is matched by name; there is no direct connection to a test-management system.
+- An approval is set up by pasting tables, up to 100 runs and 80 software values; results can be added after that. After that only a granted extension moves its software. A table in the lab's own columns is matched by name; there is no direct connection to a test-management system.
 - Only UN R152 is modeled, and of it the performance tests. False reactions, failure warning, switching off, the electronic-systems assessment and other regulations are named, and a person answers them; Warrant does not decide them. See [what the rule leaves out](docs/evidence-rule.md#what-it-leaves-out).
 - Every approval is assessed against R152 02 series, Supplement 3. Supplements 4 and 5, in force since September 2025 and January 2026, change no speed or limit. Supplement 4 allows validated simulation for some tests, and for an extension the share of driven tests is agreed with the authority (6.11.3.1), so it may accept fewer driven runs than Warrant counts.
 - The assessment covers what UN R156 asks about evidence, notification and approval. Target vehicles, safe execution of the update and informing the driver are not part of it.
