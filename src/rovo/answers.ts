@@ -101,7 +101,19 @@ export async function listUpdates(deps: AnswerDeps) {
     const review = await loadReview(deps.store, u.id);
     if (review) updates.push(header(review));
   }
-  return updates.length > 0 ? { updates } : { updates, note: 'No update is loaded, or you cannot open any of them.' };
+  const { requests } = await jiraWork(deps, null);
+  const waiting = requests.map((r) => ({
+    workItem: r.issueKey,
+    summary: r.summary,
+    changes: r.names,
+    ...(r.releases.length > 0 && { release: r.releases.join(', ') }),
+    ...(r.answer ? { supportedCases: r.answer.kept, cases: r.answer.total, newRunsNeeded: r.answer.runsNeeded } : { note: 'The new value cannot be read with certainty.' }),
+  }));
+  return {
+    updates,
+    ...(waiting.length > 0 && { changeRequestsNobodyHasAssessed: waiting }),
+    ...(updates.length === 0 && { note: 'No update is loaded, or you cannot open any of them.' }),
+  };
 }
 
 const assumptionText = (row: UpdateViewRow) =>

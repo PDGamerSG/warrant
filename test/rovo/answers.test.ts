@@ -129,6 +129,15 @@ describe('list updates', () => {
     });
   });
 
+  it('names the change requests in Jira that nobody has assessed, with the answer for each', async () => {
+    const f = await loaded();
+    const issue = f.jira.write('Brake later', 'Change the brake threshold from 1.2 s to 1.1 s.');
+    expect(await listUpdates(f.deps)).toMatchObject({
+      updates: { length: 2 },
+      changeRequestsNobodyHasAssessed: [{ workItem: issue.key, summary: 'Brake later', changes: ['Brake threshold: 1.2 s to 1.1 s'], supportedCases: 5, cases: 10, newRunsNeeded: 9 }],
+    });
+  });
+
   it('leaves out updates whose issue the viewer cannot open', async () => {
     const f = await loaded();
     f.jira.hidden.add((await issueOf(f, 'U-102')).issueId);

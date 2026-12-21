@@ -81,7 +81,7 @@ modules:
         - Which braking tests still count for U-102?
         - What happens to U-102 if the brake threshold is 0.9 s?
         - Which braking tests does the change in this work item affect?
-        - Can U-102 and U-103 ship in one release?
+        - Which change requests in Jira has nobody assessed yet?
         - Create the re-test tasks for U-102
       skills:
         - assess-update-evidence
@@ -174,8 +174,8 @@ modules:
       function: fn-list-updates
       actionVerb: GET
       description: >-
-        Lists the vehicle software updates the user can open, with the Jira issue, revision, changed values, UN R152
-        tests that still count and new test runs needed. Use it first when no update is named.
+        Lists the vehicle software updates the user can open, with the Jira issue, changed values, UN R152 tests that still
+        count and new runs needed, and the change requests in Jira that nobody has assessed. Use it first when no update is named.
       inputs: {}
     - key: get-update-evidence
       name: Get the evidence state of an update
