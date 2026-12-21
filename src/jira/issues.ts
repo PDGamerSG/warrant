@@ -10,6 +10,9 @@ export const UPDATE_PROPERTY = 'warrant-update';
 export const TASK_PROPERTY = 'warrant-task';
 export const APPROVAL_PROPERTY = 'warrant-approval';
 
+/** Whether Warrant wrote a comment. Each of them starts with its name, or with the name of an assessment. */
+export const commentOfWarrant = (text: string): boolean => /^(?:Warrant: |UN R156 assessment U-|U-\d+-A\d+[.\w-]* is UN R156)/.test(text);
+
 /** Whether Warrant wrote a work item. One that people wrote and had tracked carries the same mark, but not such a title. */
 export const writtenByWarrant = (summary: string, properties: Record<string, unknown> | undefined): boolean =>
   properties?.[OPERATION_PROPERTY] !== undefined && /^(?:U-\d+ (?:·|re-test:)|A-\d+ ·)/.test(summary);

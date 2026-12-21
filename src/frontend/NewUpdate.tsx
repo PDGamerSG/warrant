@@ -151,7 +151,7 @@ export function NewUpdate({
                 {busy === 'reading' ? 'Reading…' : 'Read the change'}
               </Button>
             </Inline>
-            <HelperMessage>Warrant reads the values from its title and description, and tracks that work item instead of creating a new one.</HelperMessage>
+            <HelperMessage>Warrant reads the values from its title, description and comments, and tracks that work item instead of creating a new one.</HelperMessage>
           </Stack>
           {reading && <ReadFrom read={reading.read} issueKey={reading.issue.key} />}
           {options.length > 1 && (

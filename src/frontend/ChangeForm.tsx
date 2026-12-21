@@ -144,7 +144,7 @@ export function ReadFrom({ read, issueKey }: { read: ReadChange; issueKey: strin
           <List type="unordered">
             {read.changes.map((c) => (
               <ListItem key={c.key}>
-                {c.label}: {withUnit(c.approved ?? 'new', c.unit)} to {withUnit(c.to, c.unit)}, from “{c.quote}”
+                {c.label}: {withUnit(c.approved ?? 'new', c.unit)} to {withUnit(c.to, c.unit)}, from {c.inComment ? 'a comment: ' : ''}“{c.quote}”
               </ListItem>
             ))}
           </List>

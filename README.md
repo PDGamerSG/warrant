@@ -18,7 +18,7 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 
 **Starts where the change is**
 
-- **Reads a change request you already have.** On any Jira work item, *Assess braking tests* finds "change the warning lead time from 2.0 s to 2.2 s" in its text, quotes the sentence and shows the answer. It never guesses a value: what it cannot read for certain, it asks for. One more press makes that work item the tracked update.
+- **Reads a change request you already have.** On any Jira work item, *Assess braking tests* finds "change the warning lead time from 2.0 s to 2.2 s" in its text, quotes the sentence and shows the answer. It reads the comments too: when a later one gives another value, or turns the change down, it asks which is meant. It never guesses a value. One more press makes that work item the tracked update.
 - **Finds the ones nobody assessed.** Warrant looks through the open work items for texts that name a value of your approval, and lists each with its answer.
 - **Answers by itself.** As a step in a Jira automation rule, it comments on a new change request: which tests still count, what it read, or which value is missing. Where a text only comes close to emergency braking, such as new camera software, it asks a person to look. Work items that have nothing to do with braking get no comment.
 - **Works out every performance test:** still counts, still counts by a named assumption, needs new runs, or on hold. Each row names the lab reports and the reason. All 44 tests of UN R152 are modeled, for passenger cars and vans, and all of UN R131, for trucks and buses. One rule decides both.

@@ -109,6 +109,8 @@ export interface JiraPort {
   readText(issueIdOrKey: string): Promise<IssueText | null>;
   /** Fix versions that are not out yet, for each of these issues. Asked as the app, for the daily check. */
   releasesOf(issueIds: string[]): Promise<Map<string, JiraRelease[]>>;
+  /** What people wrote below these issues, oldest first, without Warrant's own comments. */
+  commentsOf(issueIds: string[]): Promise<Map<string, string[]>>;
   /** Work items in these spaces that are planned for a fix version not out yet, as far as the signed-in user can open them. */
   planned(projectIds: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }>;
   /** Work items in these spaces that are not done and contain one of these names anywhere in their text. */

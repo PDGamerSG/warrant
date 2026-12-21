@@ -16,7 +16,7 @@ import { withUnit } from '../view/format';
 import { issueSummary } from '../view/issue-summary';
 import { notDecided } from '../view/not-decided';
 import type { AccessDeps } from './access';
-import { readForBraking, type ReadChange } from './read-change';
+import { readForBraking, readWithComments, type ReadChange } from './read-change';
 import { restsOnAssumptions, type TrialView } from './trial';
 import { catalogsInUse, changeIn, readWorkItem, tryChange } from './work-item';
 
@@ -132,10 +132,10 @@ export async function ruleStep(deps: AccessDeps, issueIdOrKey: string): Promise<
     return { status: 'tracked', headline: 'Warrant created this work item.', newRuns: 0, commented: false };
   }
 
-  const text = await deps.jira.readText(item.issue.id);
-  const words = `${text?.summary ?? ''}\n${text?.text ?? ''}`;
+  const [text, comments] = await Promise.all([deps.jira.readText(item.issue.id), deps.jira.commentsOf([item.issue.id])]);
+  const words = { summary: text?.summary ?? '', text: text?.text ?? '', comments: comments.get(item.issue.id) ?? [] };
   const catalogs = await catalogsInUse(deps);
-  const fits = catalogs.map((catalog): Fit => ({ catalog, read: readForBraking(words, catalog) }));
+  const fits = catalogs.map((catalog): Fit => ({ catalog, read: readWithComments(words, catalog, readForBraking) }));
   const readable = fits.filter((f) => f.read.changes.length > 0 && f.read.unclear.length === 0);
   // A text that says where the value starts is about the vehicles that have that value.
   const meant = readable.filter((f) => f.read.startElsewhere === 0);
@@ -157,7 +157,7 @@ export async function ruleStep(deps: AccessDeps, issueIdOrKey: string): Promise<
     const lines = valueNeeded(unclear);
     return { status: 'value-needed', headline: 'This work item names a braking value, but not its new value.', newRuns: 0, commented: await commentOnce(deps, item.issue.id, lines) };
   }
-  const word = closeToBraking(words);
+  const word = closeToBraking(`${words.summary}\n${words.text}`);
   if (word && catalogs[0]) {
     const headline = 'This work item can touch emergency braking, but names no value or component of an approval.';
     return { status: 'look-needed', headline, newRuns: 0, commented: await commentOnce(deps, item.issue.id, lookNeeded(word, catalogs[0])) };

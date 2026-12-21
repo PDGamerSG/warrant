@@ -5,7 +5,7 @@
 
 import api, { NeedsAuthenticationError, route } from '@forge/api';
 import { adfText } from './adf-text';
-import { adf, writtenByWarrant } from './issues';
+import { adf, commentOfWarrant, writtenByWarrant } from './issues';
 import {
   JiraError,
   OPERATION_PROPERTY,
@@ -200,6 +200,22 @@ export class ForgeJira implements JiraPort {
     for (const pages of inGroups(inGroups(ids, 100), AT_ONCE)) {
       const read = pages.map((some) => call<{ issues?: Array<{ id: string }> }>('POST', route`/rest/api/3/issue/bulkfetch`, { issueIdsOrKeys: some, fields: ['id'] }, 'app'));
       for (const page of await Promise.all(read)) for (const issue of page.issues ?? []) found.add(issue.id);
+    }
+    return found;
+  }
+
+  async commentsOf(ids: string[]): Promise<Map<string, string[]>> {
+    const found = new Map<string, string[]>();
+    for (const some of inGroups(ids, 100)) {
+      const page = await call<{ issues?: Array<{ id: string; fields?: { comment?: { comments?: Array<{ body?: unknown; created?: string }> } } }> }>(
+        'POST',
+        route`/rest/api/3/issue/bulkfetch`,
+        { issueIdsOrKeys: some, fields: ['comment'] },
+      );
+      for (const issue of page.issues ?? []) {
+        const all = [...(issue.fields?.comment?.comments ?? [])].sort((a, b) => (a.created ?? '').localeCompare(b.created ?? ''));
+        found.set(issue.id, all.map((c) => adfText(c.body)).filter((t) => t && !commentOfWarrant(t)));
+      }
     }
     return found;
   }

@@ -13,7 +13,7 @@ import type { Store } from '../store/types';
 import { issueSummary } from '../view/issue-summary';
 import type { AccessDeps } from './access';
 import { nextUpdateId, storeFirstRevision } from './create';
-import { readChange, type ReadChange } from './read-change';
+import { readChange, readWithComments, type IssueWords, type ReadChange } from './read-change';
 import { decideChange, trialView, type TrialView } from './trial';
 
 /** What Warrant already knows a work item as. */
@@ -67,14 +67,14 @@ export function changeIn({ changes }: Pick<ReadChange, 'changes'>): BuildChange 
   return { parameters: Object.fromEntries(pick('parameter')), components: Object.fromEntries(pick('component')) as Record<string, string> };
 }
 
-/** Reads a text against every approval that is open to the user. */
+/** Reads a text, or a work item with its comments, against every approval that is open to the user. */
 export function readAgainst(
   catalogs: Catalog[],
-  text: string,
+  source: string | IssueWords,
   wanted?: string,
   reader: typeof readChange = readChange,
 ): Omit<WorkItemReading, 'issue' | 'canEdit' | 'tracked'> {
-  const readings = catalogs.map((catalog) => ({ catalog, read: reader(text, catalog) }));
+  const readings = catalogs.map((catalog) => ({ catalog, read: typeof source === 'string' ? reader(source, catalog) : readWithComments(source, catalog, reader) }));
   const fits = readings
     .filter((r) => r.read.changes.length > 0)
     // "From 2.0 s to 2.2 s" is about the vehicle that has 2.0 s now.
@@ -96,13 +96,18 @@ export async function readWorkItem(
 ): Promise<({ ok: true } & WorkItemReading) | { ok: false; error: string }> {
   const issue = await deps.jira.readText(issueIdOrKey);
   if (!issue) return { ok: false, error: `There is no work item ${issueIdOrKey} that you can open.` };
-  const [canEdit, tracked, catalogs] = await Promise.all([deps.jira.canEdit(issue.id), trackedAs(deps.store, issue.id), approvalId ? openCatalogs(deps) : catalogsToRead(deps)]);
+  const [canEdit, tracked, catalogs, comments] = await Promise.all([
+    deps.jira.canEdit(issue.id),
+    trackedAs(deps.store, issue.id),
+    approvalId ? openCatalogs(deps) : catalogsToRead(deps),
+    deps.jira.commentsOf([issue.id]),
+  ]);
   return {
     ok: true,
     issue: { id: issue.id, key: issue.key, summary: issue.summary },
     canEdit,
     tracked,
-    ...readAgainst(catalogs, `${issue.summary}\n${issue.text}`, approvalId),
+    ...readAgainst(catalogs, { summary: issue.summary, text: issue.text, comments: comments.get(issue.id) ?? [] }, approvalId),
   };
 }
 
