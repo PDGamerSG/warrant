@@ -546,7 +546,7 @@ describe('a change request in plain words', () => {
       error: 'What changes must be exactly "Brake threshold: 1.2 s to 1.1 s", so that the user sees on the review card what is saved.',
     });
     expect(await f.store.listUpdates()).toHaveLength(2);
-    expect(await trackChange(f.deps, { workItem: issue.key, confirmationCode: code, whatChanges: ' brake threshold: 1.2 s to 1.1 s. ' })).toMatchObject({ update: 'U-103', issue: issue.key, newRunsNeeded: 9 });
+    expect(await trackChange(f.deps, { workItem: issue.key, confirmationCode: code, whatChanges: ' brake threshold: 1.2 s to 1.1 s. ' })).toMatchObject({ written: `${issue.key} is now tracked in Warrant as U-103.`, update: 'U-103', issue: issue.key, newRunsNeeded: 9 });
     expect(await f.store.getUpdate('U-103')).toMatchObject({ issueKey: issue.key, summary: 'Brake later on motorways' });
   });
 
@@ -574,12 +574,12 @@ describe('leaving the answer on the work item', () => {
   it('writes the same answer as a comment, once the user agreed to it', async () => {
     const { f, issue, answer } = await asked();
     const done = await commentAnswer(f.deps, { workItem: issue.key, whatItSays: answer.finding, confirmationCode: answer.confirmationCode });
-    expect(done).toMatchObject({ workItem: issue.key, commented: true });
+    expect(done).toMatchObject({ workItem: issue.key, commented: true, written: `The answer is now a comment on ${issue.key}.` });
     expect(issue.comments).toHaveLength(1);
     expect(issue.comments[0]).toContain('5 of 10 tests still count: drive 9 new runs, not 20');
     expect(issue.comments[0]).not.toMatch(/U-10\d|LAB-/);
     expect(await f.store.listUpdates()).toHaveLength(2);
-    expect(await commentAnswer(f.deps, { workItem: issue.key, whatItSays: answer.finding, confirmationCode: answer.confirmationCode })).toMatchObject({ commented: false });
+    expect(await commentAnswer(f.deps, { workItem: issue.key, whatItSays: answer.finding, confirmationCode: answer.confirmationCode })).not.toHaveProperty('written');
   });
 
   it('writes nothing without the code, for another answer, or where the user may not edit', async () => {

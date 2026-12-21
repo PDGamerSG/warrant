@@ -14,3 +14,22 @@ export function namedTogether(labels: readonly string[]): string {
   }
   return [...speeds].map(([alike, all]) => `${alike}: ${listed(all)} km/h`).join('; ');
 }
+
+/** Up to this many tests are named one by one on the agent's review card. */
+const NAMED_ON_CARD = 6;
+
+/**
+ * Test names for the agent's review card. A language model has to copy this line word for word, and
+ * it shortens a long one, so many tests are counted by target: "6 crossing pedestrian, 6 crossing
+ * bicycle". The full list stands in the chat above the card.
+ */
+export function namedOnCard(labels: readonly string[]): string {
+  if (labels.length <= NAMED_ON_CARD) return namedTogether(labels);
+  const byTarget = new Map<string, number>();
+  for (const label of labels) {
+    const target = /^(?:Van: )?([^,]+),/.exec(label)?.[1] ?? label;
+    const name = `${target[0]!.toLowerCase()}${target.slice(1)}`;
+    byTarget.set(name, (byTarget.get(name) ?? 0) + 1);
+  }
+  return [...byTarget].map(([target, n]) => `${n} ${target}`).join(', ');
+}
