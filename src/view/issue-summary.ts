@@ -54,8 +54,7 @@ export type IssueSummary =
     };
 
 export async function issueSummary(store: Store, issueId: string): Promise<IssueSummary | null> {
-  const updates = await store.listUpdates();
-  const own = updates.find((u) => u.issueId === issueId);
+  const own = await store.getUpdateByIssue(issueId);
   if (own) {
     const review = await loadReview(store, own.id);
     if (!review) return null;
@@ -91,31 +90,27 @@ export async function issueSummary(store: Store, issueId: string): Promise<Issue
       name: approval.name,
       cases: catalog.approval.cases.length,
       runs: catalog.runs.length,
-      updates: updates.filter((u) => u.approvalId === approval.id).map((u) => u.id),
+      updates: (await store.listUpdates()).filter((u) => u.approvalId === approval.id).map((u) => u.id),
     };
   }
 
-  for (const update of updates) {
-    const task = (await store.listTasks(update.id)).find((t) => t.issueId === issueId);
-    if (!task) continue;
-    const review = await loadReview(store, update.id);
-    if (!review) return null;
-    const row = toUpdateView(review.result, review.input).rows.find((r) => r.caseId === task.caseId);
-    if (!row) return null;
-    return {
-      kind: 'task',
-      updateId: update.id,
-      updateIssueKey: update.issueKey,
-      revision: review.revision.revision,
-      targetRevision: task.target.revision,
-      caseId: task.caseId,
-      caseLabel: row.caseLabel,
-      state: row.state,
-      stateLabel: row.stateLabel,
-      why: row.why,
-      build: task.target.buildId,
-      stillNeeded: task.state === 'open' && !row.state.startsWith('carried-forward'),
-    };
-  }
-  return null;
+  // Asked directly: the workflow rule runs this for work items Warrant has never seen.
+  const task = await store.getTaskByIssue(issueId);
+  const review = task && (await loadReview(store, task.updateId));
+  const row = review && toUpdateView(review.result, review.input).rows.find((r) => r.caseId === task.caseId);
+  if (!row) return null;
+  return {
+    kind: 'task',
+    updateId: review.update.id,
+    updateIssueKey: review.update.issueKey,
+    revision: review.revision.revision,
+    targetRevision: task.target.revision,
+    caseId: task.caseId,
+    caseLabel: row.caseLabel,
+    state: row.state,
+    stateLabel: row.stateLabel,
+    why: row.why,
+    build: task.target.buildId,
+    stillNeeded: task.state === 'open' && !row.state.startsWith('carried-forward'),
+  };
 }

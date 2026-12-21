@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { saveAssessment } from '../../src/records/assessment';
 import { loadSample } from '../../src/sample/loader';
 import { confirmTasks } from '../../src/tasks/confirm';
@@ -55,6 +55,14 @@ describe('the Warrant panel on an issue', () => {
     expect(await issueSummary(f.store, f.update.issueId)).toMatchObject({
       assessment: 'U-102-A1: Matches the current revision and evidence.',
     });
+  });
+
+  it('does not go through every update for a work item it does not know, or for a re-test task', async () => {
+    const f = await loaded();
+    const [updates, tasks] = [vi.spyOn(f.store, 'listUpdates'), vi.spyOn(f.store, 'listTasks')];
+    expect(await issueSummary(f.store, '999')).toBeNull();
+    expect(await issueSummary(f.store, f.task.issueId)).toMatchObject({ kind: 'task', updateId: 'U-102' });
+    expect([updates.mock.calls.length, tasks.mock.calls.length]).toEqual([0, 0]);
   });
 
   it('shows what a re-test task is for and the state of its test', async () => {

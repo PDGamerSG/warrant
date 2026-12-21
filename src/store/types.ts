@@ -3,7 +3,7 @@
 
 import type { Catalog, Withdrawal } from '../approvals/catalog';
 import type { Assumption, Build, ParamValue, Resolution, TestRun } from '../engine/types';
-import type { AssessmentRecord, Signature } from '../records/types';
+import type { AssessmentRecord, AuthorityStatus, Signature } from '../records/types';
 
 /** Exactly-once record for an issue Warrant creates in Jira. */
 export type OperationState = 'pending' | 'created' | 'pending-resolution' | 'failed';
@@ -132,6 +132,8 @@ export interface Store {
   listApprovals(): Promise<Array<Omit<StoredApproval, 'catalog'>>>;
 
   getUpdate(id: string): Promise<StoredUpdate | null>;
+  /** The update behind a Jira issue. */
+  getUpdateByIssue(issueId: string): Promise<StoredUpdate | null>;
   /** Updates of every approval, by id. */
   listUpdates(): Promise<StoredUpdate[]>;
   /** Does nothing if the update already exists. */
@@ -146,6 +148,8 @@ export interface Store {
   insertRevision(revision: StoredRevision, base: RevisionBase): Promise<boolean>;
 
   listTasks(updateId: string): Promise<TaskRecord[]>;
+  /** The re-test task behind a Jira issue, by the issue's id or key. */
+  getTaskByIssue(issueIdOrKey: string): Promise<TaskRecord | null>;
   /** Inserts or replaces the task for (updateId, caseId). */
   saveTask(task: TaskRecord, nowMs: number): Promise<void>;
 
@@ -170,8 +174,8 @@ export interface Store {
 
   /** Saved assessments of an update, oldest first. */
   listRecords(updateId: string): Promise<AssessmentRecord[]>;
-  /** The newest assessment of each update of an approval. */
-  listLatestRecords(approvalId: string): Promise<AssessmentRecord[]>;
+  /** The newest assessment of each update of an approval, or only those of them with this authority status. */
+  listLatestRecords(approvalId: string, status?: AuthorityStatus): Promise<AssessmentRecord[]>;
   /**
    * Stores an assessment in one statement that also checks its inputs: returns false
    * when the update revision, the evidence or the assumptions are no longer the ones

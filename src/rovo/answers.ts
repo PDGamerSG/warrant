@@ -21,7 +21,7 @@ import { changeOf } from '../updates/change-of';
 import { fleetCheck, type FleetRow } from '../updates/fleet';
 import { jiraWork, type PlannedRelease } from '../updates/jira-work';
 import { checkRelease, decideRelease, releaseRisks, riskOfChange, type ReleaseRisk } from '../updates/release';
-import { loadReview, type Review } from '../updates/review';
+import { loadReview, loadReviews, type Review } from '../updates/review';
 import { answerComment, commentOnce } from '../updates/rule-step';
 import { changeIn, openCatalogs, readAgainst, readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
 import { toCaseDetails } from '../view/case-detail';
@@ -57,11 +57,9 @@ async function findReview(deps: AnswerDeps, payload: ActionPayload): Promise<Fou
     if (!wanted) return undefined;
     const update = open.find((u) => u.id.toLowerCase() === wanted || u.issueKey.toLowerCase() === wanted);
     if (update) return { update };
-    for (const u of open) {
-      const task = (await deps.store.listTasks(u.id)).find((t) => t.issueKey.toLowerCase() === wanted);
-      if (task) return { update: u, taskCaseId: task.caseId };
-    }
-    return undefined;
+    const task = await deps.store.getTaskByIssue(wanted.toUpperCase());
+    const owner = task && open.find((u) => u.id === task.updateId);
+    return owner ? { update: owner, taskCaseId: task.caseId } : undefined;
   };
 
   const named = words(payload.update);
@@ -95,12 +93,13 @@ function header(review: Review) {
   };
 }
 
+/** Enough for one answer, and few enough to read before the action times out. */
+const MOST_LISTED = 20;
+
 export async function listUpdates(deps: AnswerDeps) {
-  const updates = [];
-  for (const u of await openUpdates(deps)) {
-    const review = await loadReview(deps.store, u.id);
-    if (review) updates.push(header(review));
-  }
+  const open = await openUpdates(deps);
+  const newest = new Set([...open].sort((a, b) => b.createdMs - a.createdMs).slice(0, MOST_LISTED));
+  const updates = (await loadReviews(deps.store, open.filter((u) => newest.has(u)))).map(header);
   const { requests } = await jiraWork(deps, null);
   const waiting = requests.map((r) => ({
     workItem: r.issueKey,
@@ -113,6 +112,9 @@ export async function listUpdates(deps: AnswerDeps) {
     updates,
     ...(waiting.length > 0 && { changeRequestsNobodyHasAssessed: waiting }),
     ...(updates.length === 0 && { note: 'No update is loaded, or you cannot open any of them.' }),
+    ...(open.length > MOST_LISTED && {
+      note: `These are the newest ${MOST_LISTED} of ${open.length} updates. Tell the user so. Any other one can be asked for by its id or its Jira key.`,
+    }),
   };
 }
 

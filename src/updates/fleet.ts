@@ -7,6 +7,7 @@ import { loadStoredEvidence } from '../approvals/load';
 import { SAMPLE_APPROVAL_ID } from '../approvals/subjects';
 import type { BuildChange } from '../engine/revision';
 import type { ParamValue } from '../engine/types';
+import { updateOfBuild } from '../evidence/import';
 import { visibleUpdates, type AccessDeps } from './access';
 import { decideChange, trialView, type TrialView } from './trial';
 import { openCatalogs } from './work-item';
@@ -66,13 +67,17 @@ export async function fleetCheck(deps: AccessDeps, source: Catalog, change: Buil
         return { ...row, found: values.length + parts.length > 0 ? 'already-there' : 'not-there', answer: null, assessedAs: null };
       }
 
-      const trial = decideChange(catalog, await loadStoredEvidence(deps.store, approval.id), { parameters: edits, components });
+      const stored = await loadStoredEvidence(deps.store, approval.id);
+      const trial = decideChange(catalog, stored, { parameters: edits, components });
       const { changes, kept, total, runsNeeded, onHold } = trialView(trial);
       const wanted = trial.input.revision.toBuild;
+      // Every revision's build is read already, so only an update that ever had this software is looked at again.
+      const same = stored.builds.filter((b) => sameValues(b.parameters, wanted.parameters) && sameValues(b.components, wanted.components));
+      const owners = new Set(same.map((b) => updateOfBuild(b.id)));
       let assessedAs: string | null = null;
-      for (const u of updates.filter((x) => x.approvalId === approval.id)) {
-        const r = await deps.store.getRevision(u.id, u.currentRevision);
-        if (r && sameValues(r.parameters, wanted.parameters) && sameValues(r.components, wanted.components)) assessedAs = u.id;
+      for (const u of updates.filter((x) => x.approvalId === approval.id && owners.has(x.id))) {
+        const now = await deps.store.getRevision(u.id, u.currentRevision);
+        if (same.some((b) => b.id === now?.buildId)) assessedAs = u.id;
       }
       return { ...row, found: 'changes', answer: { changes, kept, total, runsNeeded, onHold }, assessedAs };
     }),

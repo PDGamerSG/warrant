@@ -3,7 +3,7 @@
 import type { Withdrawal } from '../../src/approvals/catalog';
 import { operationPatterns } from '../../src/approvals/subjects';
 import type { Assumption, Build, Resolution, TestRun } from '../../src/engine/types';
-import type { AssessmentRecord, Signature } from '../../src/records/types';
+import type { AssessmentRecord, AuthorityStatus, Signature } from '../../src/records/types';
 import type {
   AuditEntry,
   HistoryEntry,
@@ -103,6 +103,11 @@ export class MemoryStore implements Store {
     return u ? { ...u, currentRevision: this.current(id) } : null;
   }
 
+  async getUpdateByIssue(issueId: string): Promise<StoredUpdate | null> {
+    const found = [...this.updates.values()].find((u) => u.issueId === issueId);
+    return found ? this.getUpdate(found.id) : null;
+  }
+
   async listUpdates(): Promise<StoredUpdate[]> {
     return [...this.updates.values()]
       .sort((a, b) => a.id.localeCompare(b.id))
@@ -131,6 +136,11 @@ export class MemoryStore implements Store {
 
   async listTasks(updateId: string): Promise<TaskRecord[]> {
     return [...this.tasks.values()].filter((t) => t.updateId === updateId).map((t) => structuredClone(t));
+  }
+
+  async getTaskByIssue(issueIdOrKey: string): Promise<TaskRecord | null> {
+    const found = [...this.tasks.values()].find((t) => t.issueId === issueIdOrKey || t.issueKey === issueIdOrKey);
+    return found ? structuredClone(found) : null;
   }
 
   async saveTask(task: TaskRecord): Promise<void> {
@@ -185,9 +195,10 @@ export class MemoryStore implements Store {
     return this.add(this.withdrawals, withdrawal.assumptionId, approvalId, withdrawal);
   }
 
-  async listLatestRecords(approvalId: string): Promise<AssessmentRecord[]> {
+  async listLatestRecords(approvalId: string, status?: AuthorityStatus): Promise<AssessmentRecord[]> {
     const ids = [...this.updates.values()].filter((u) => u.approvalId === approvalId).map((u) => u.id).sort();
-    return (await Promise.all(ids.map((id) => this.listRecords(id)))).flatMap((r) => r.slice(-1));
+    const latest = (await Promise.all(ids.map((id) => this.listRecords(id)))).flatMap((r) => r.slice(-1));
+    return latest.filter((r) => status === undefined || r.answers.authorityStatus === status);
   }
 
   async listRecords(updateId: string): Promise<AssessmentRecord[]> {

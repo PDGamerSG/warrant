@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MODELED_CASES } from '../../src/engine/regulation';
 import { exampleApproval } from '../../src/approvals/example';
 import { createApproval } from '../../src/approvals/setup';
@@ -18,6 +18,22 @@ async function loaded() {
 type Loaded = Awaited<ReturnType<typeof loaded>>;
 const issueOf = async (f: Loaded, id: string) => (await f.store.getUpdate(id))!;
 const NOT_OPEN = { error: 'There is no update with that name that you can open in Jira.' };
+
+describe('the list of updates', () => {
+  it('gives the newest and says how many there are, and reads the evidence of an approval once', async () => {
+    const f = await loaded();
+    for (let i = 1; i <= 21; i++) {
+      f.advance(60_000);
+      await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, { title: `Change ${i}`, edits: { 'aeb.warn_lead_s': 2.2 }, components: {}, retryOf: null });
+    }
+    const all = (await f.store.listUpdates()).map((u) => u.id);
+    const runs = vi.spyOn(f.store, 'listRuns');
+    const answer = await listUpdates(f.deps);
+    expect(answer.updates.map((u) => u.update)).toEqual(all.slice(-20));
+    expect(answer).toMatchObject({ note: expect.stringContaining(`newest 20 of ${all.length} updates`) as string });
+    expect(runs).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('ways to close the open tests', () => {
   it('gives the same numbers as the page, and says what they are not', async () => {

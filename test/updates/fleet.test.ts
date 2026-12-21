@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { exampleApproval } from '../../src/approvals/example';
 import { createApproval } from '../../src/approvals/setup';
 import type { Catalog } from '../../src/approvals/catalog';
@@ -6,6 +6,7 @@ import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
 import { createUpdate } from '../../src/updates/create';
 import { fleetCheck } from '../../src/updates/fleet';
+import { saveRevision } from '../../src/updates/revisions';
 import { PLAN, fakeDeps } from '../fakes/deps';
 
 const change = (parameters: Record<string, number>, components: Record<string, string> = {}) => ({ parameters, components });
@@ -53,6 +54,21 @@ describe('one change on every vehicle approval', () => {
     const made = await createUpdate(f.deps, PLAN, van, { title: 'Same on the van', edits: { 'aeb.warn_lead_s': 2.4 }, components: {}, retryOf: null });
     if (!made.ok) throw new Error(made.error);
     expect(await fleetCheck(f.deps, SAMPLE_CATALOG, change({ 'aeb.warn_lead_s': 2.4 }))).toMatchObject([{ assessedAs: made.updateId }]);
+  });
+
+  it('does not read every update of the other vehicle to find it, and goes by its current revision', async () => {
+    const make = async (value: number) => {
+      const made = await createUpdate(f.deps, PLAN, van, { title: `Warn at ${value}`, edits: { 'aeb.warn_lead_s': value }, components: {}, retryOf: null });
+      if (!made.ok) throw new Error(made.error);
+      return made.updateId;
+    };
+    for (const value of [2.5, 2.6, 2.7, 2.8]) await make(value);
+    const wanted = await make(2.4);
+    const reads = vi.spyOn(f.store, 'getRevision');
+    expect(await fleetCheck(f.deps, SAMPLE_CATALOG, change({ 'aeb.warn_lead_s': 2.4 }))).toMatchObject([{ assessedAs: wanted }]);
+    expect(reads).toHaveBeenCalledTimes(1);
+    await saveRevision(f.deps, { updateId: wanted, baseRevision: 1, edits: { 'aeb.warn_lead_s': 2.9 } });
+    expect(await fleetCheck(f.deps, SAMPLE_CATALOG, change({ 'aeb.warn_lead_s': 2.4 }))).toMatchObject([{ assessedAs: null }]);
   });
 
   it('works from the other side and leaves out approvals the viewer cannot open', async () => {

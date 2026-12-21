@@ -6,6 +6,8 @@ import { createPool, type Pool } from 'mysql2/promise';
 let pool: Pool | null = null;
 
 const DATABASE = 'warrant_test';
+/** The most Forge SQL sends back for one query: developer.atlassian.com/platform/forge/limits-sql */
+const MOST_BYTES = 4 * 1024 * 1024;
 
 /** Opens a database of its own on the server, always empty. Nothing else on the server is touched. */
 export async function connect(url: string): Promise<void> {
@@ -26,6 +28,7 @@ export async function run(query: string, params: unknown[] = []): Promise<{ rows
   // Forge refuses undefined parameters, and so does this.
   if (params.some((p) => p === undefined)) throw new Error(`An undefined parameter in: ${query}`);
   const [rows] = await pool.query(query, params);
+  if (Buffer.byteLength(JSON.stringify(rows)) > MOST_BYTES) throw new Error(`A response over 4 MiB for: ${query}`);
   return { rows };
 }
 

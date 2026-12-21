@@ -7,7 +7,7 @@ import type { Assumption, Resolution, TestRun } from '../../src/engine/types';
 import type { AssessmentRecord } from '../../src/records/types';
 import { SAMPLE_CATALOG, SAMPLE_RUNS } from '../../src/sample/aeb-sample';
 import { operationSubject } from '../../src/approvals/subjects';
-import type { Store, StoredRevision } from '../../src/store/types';
+import type { Store, StoredRevision, TaskRecord } from '../../src/store/types';
 
 const NOW = Date.parse('2026-12-19T10:00:00Z');
 const SAMPLE = 'sample-approval';
@@ -157,6 +157,27 @@ export function storeContract(name: string, open: () => Store): void {
     });
   });
 
+  describe(`${name}: what is behind a Jira issue`, () => {
+    it('finds an update by its issue, and a task by the id or the key of its issue', async () => {
+      const store = open();
+      const u = await withUpdate(store);
+      const task: TaskRecord = {
+        id: `op-i-${u.seq}`,
+        updateId: u.update,
+        caseId: 'stat-mm-40',
+        state: 'open',
+        issueId: `8${u.seq}`,
+        issueKey: `RET-${u.seq}`,
+        target: { revision: 1, buildId: 'b', vehicleVariant: 'V', testPlanRevision: 'T', reason: 'New value.' },
+      };
+      await store.saveTask(task, NOW);
+      expect(await store.getUpdateByIssue(`9${u.seq}`)).toEqual(await store.getUpdate(u.update));
+      expect(await store.getTaskByIssue(task.issueId)).toEqual(task);
+      expect(await store.getTaskByIssue(task.issueKey)).toEqual(task);
+      expect([await store.getUpdateByIssue('1'), await store.getTaskByIssue('1'), await store.getTaskByIssue(`9${u.seq}`)]).toEqual([null, null, null]);
+    });
+  });
+
   describe(`${name}: evidence of an approval`, () => {
     it('keeps runs in order and refuses the same one twice', async () => {
       const store = open();
@@ -228,6 +249,33 @@ export function storeContract(name: string, open: () => Store): void {
       expect((await store.listLatestRecords(u.approval)).map((r) => r.id)).toEqual([`${u.update}-A10`]);
       expect(await store.listLatestRecords('A-none')).toEqual([]);
     });
+
+    it('gives only those with an authority status when one is asked for, and looks at the newest alone', async () => {
+      const store = open();
+      const u = await withUpdate(store);
+      const other = await withUpdate(store, u.approval);
+      const save = async (id: string, updateId: string, authorityStatus: AssessmentRecord['answers']['authorityStatus']) => {
+        const r = record(updateId, { revision: 1, evidence: 0 }, id);
+        expect(await store.insertRecord({ ...r, answers: { ...r.answers, authorityStatus } }, u.approval, 0)).toBe(true);
+      };
+      await save(`${u.update}-A1`, u.update, 'notified-pending');
+      await save(`${u.update}-A2`, u.update, 'extension-granted');
+      await save(`${other.update}-A1`, other.update, 'extension-granted');
+      await save(`${other.update}-A2`, other.update, 'refused');
+      expect((await store.listLatestRecords(u.approval, 'extension-granted')).map((r) => r.id)).toEqual([`${u.update}-A2`]);
+      expect(await store.listLatestRecords(u.approval)).toHaveLength(2);
+    });
+
+    it('gives the newest also when all of them together are more than one query may return', async () => {
+      const store = open();
+      const u = await withUpdate(store);
+      const purpose = 'x'.repeat(100_000);
+      for (let i = 1; i <= 45; i++) {
+        const r = record(u.update, { revision: 1, evidence: 0 }, `${u.update}-A${i}`);
+        await store.insertRecord({ ...r, snapshot: { ...r.snapshot, update: { purpose } } as unknown as AssessmentRecord['snapshot'] }, u.approval, 0);
+      }
+      expect((await store.listLatestRecords(u.approval)).map((r) => r.id)).toEqual([`${u.update}-A45`]);
+    }, 20_000);
 
     it('lists them by number, so the tenth comes after the ninth', async () => {
       const store = open();

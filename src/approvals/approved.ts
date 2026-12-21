@@ -24,7 +24,7 @@ export interface ApprovedSoftware {
 export async function approvedSoftware(store: Store, catalog: Catalog): Promise<ApprovedSoftware[]> {
   const { approval, baseline } = catalog;
   const first: ApprovedSoftware = { build: baseline, rxswin: approval.rxswin, updateId: null, reference: null, since: null };
-  const granted = (await store.listLatestRecords(approval.id)).filter((r) => r.answers.authorityStatus === 'extension-granted' && isIntact(r));
+  const granted = (await store.listLatestRecords(approval.id, 'extension-granted')).filter(isIntact);
   if (granted.length === 0) return [first];
   const builds = new Map((await store.listBuilds(approval.id)).map((b) => [b.id, b]));
   return [
