@@ -49,7 +49,7 @@ import { editableParameters, isUpdateId, parseEdits } from '../view/edits';
 import { toCaseDetails } from '../view/case-detail';
 import { toHistory } from '../view/history';
 import { notDecided } from '../view/not-decided';
-import { requestSummary } from '../updates/request-panel';
+import { besideUpdate, requestSummary } from '../updates/request-panel';
 import { issueSummary } from '../view/issue-summary';
 import { toMapView } from '../view/map-view';
 import {
@@ -732,6 +732,7 @@ resolver.define(
     if (summary && summary.kind !== 'approval') {
       const opened = await openUpdate(d, summary.updateId);
       if (!opened.ok) return { error: opened.error };
+      if (summary.kind === 'update') return { summary, together: await besideUpdate(d, summary.updateId) };
     }
     // Not tracked: the answer for what its text asks for, so that nobody has to look for it.
     return { summary: summary ?? (await requestSummary(d, String(id))) };

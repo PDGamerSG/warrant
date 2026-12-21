@@ -17,6 +17,7 @@ import { router } from '@forge/bridge';
 import type { RequestSummary } from '../updates/request-panel';
 import type { IssueSummary } from '../view/issue-summary';
 import { api, failed, message } from './api';
+import { AskRovo } from './AskRovo';
 import { STATE_APPEARANCE } from './appearance';
 import { Line } from './Line';
 
@@ -40,12 +41,22 @@ function OpenWarrant({ updateId }: { updateId: string }) {
   );
 }
 
-function UpdateSummaryView({ s }: { s: Extract<IssueSummary, { kind: 'update' }> }) {
+const Together = ({ lines }: { lines: string[] }) =>
+  lines.length === 0 ? null : (
+    <SectionMessage appearance="warning">
+      {lines.map((t) => (
+        <Text key={t}>{t}</Text>
+      ))}
+    </SectionMessage>
+  );
+
+function UpdateSummaryView({ s, together }: { s: Extract<IssueSummary, { kind: 'update' }>; together: string[] }) {
   return (
     <Stack space="space.100">
       <Text>
         <Strong>{s.headline}</Strong>
       </Text>
+      <Together lines={together} />
       {s.open.length > 0 && (
         <List type="unordered">
           {s.open.map((c) => (
@@ -58,7 +69,10 @@ function UpdateSummaryView({ s }: { s: Extract<IssueSummary, { kind: 'update' }>
       <Text>
         {s.updateId}, revision {s.revision}. Assessment: {s.assessment}
       </Text>
-      <OpenWarrant updateId={s.updateId} />
+      <Inline space="space.100" shouldWrap>
+        <OpenWarrant updateId={s.updateId} />
+        <AskRovo prompt={`Which braking tests still need runs for ${s.updateId}, and why?`}>Ask the Warrant agent</AskRovo>
+      </Inline>
     </Stack>
   );
 }
@@ -115,6 +129,8 @@ function ApprovalSummaryView({ s }: { s: Extract<IssueSummary, { kind: 'approval
 const TO_TRACK = 'Nothing is saved. To see more or to track this change, choose Assess braking tests in the ••• menu.';
 
 function RequestSummaryView({ s }: { s: Extract<RequestSummary, { kind: 'request' }> }) {
+  const context = useProductContext();
+  const key = (context?.extension as { issue?: { key?: string } } | undefined)?.issue?.key;
   return (
     <Stack space="space.100">
       {s.answers.map((a) => (
@@ -122,13 +138,7 @@ function RequestSummaryView({ s }: { s: Extract<RequestSummary, { kind: 'request
           <Text>
             <Strong>{a.headline}</Strong>
           </Text>
-          {a.together.length > 0 && (
-            <SectionMessage appearance="warning">
-              {a.together.map((t) => (
-                <Text key={t}>{t}</Text>
-              ))}
-            </SectionMessage>
-          )}
+          <Together lines={a.together} />
           <Line>
             {a.approvalName}.{a.rests ? ` ${a.rests}` : ''}
           </Line>
@@ -141,6 +151,7 @@ function RequestSummaryView({ s }: { s: Extract<RequestSummary, { kind: 'request
         <Line key={w}>{w}</Line>
       ))}
       <Line>{TO_TRACK}</Line>
+      {key && <AskRovo prompt={`Which braking tests does the change in ${key} affect, and which update can it not ship with?`}>Ask the Warrant agent</AskRovo>}
     </Stack>
   );
 }
@@ -163,12 +174,17 @@ function QuestionView({ s }: { s: Extract<RequestSummary, { kind: 'question' }> 
 
 function App() {
   const [summary, setSummary] = useState<IssueSummary | RequestSummary | null | undefined>(undefined);
+  const [together, setTogether] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api
       .getIssueSummary()
-      .then((r) => (failed(r) ? setError(r.error) : setSummary(r.summary)))
+      .then((r) => {
+        if (failed(r)) return setError(r.error);
+        setTogether(r.together ?? []);
+        setSummary(r.summary);
+      })
       .catch((e: unknown) => setError(message(e)));
   }, []);
 
@@ -180,7 +196,7 @@ function App() {
   if (summary.kind === 'request') return <RequestSummaryView s={summary} />;
   if (summary.kind === 'question') return <QuestionView s={summary} />;
   if (summary.kind === 'approval') return <ApprovalSummaryView s={summary} />;
-  return summary.kind === 'update' ? <UpdateSummaryView s={summary} /> : <TaskSummaryView s={summary} />;
+  return summary.kind === 'update' ? <UpdateSummaryView s={summary} together={together} /> : <TaskSummaryView s={summary} />;
 }
 
 ForgeReconciler.render(

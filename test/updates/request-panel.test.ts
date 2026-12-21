@@ -3,8 +3,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exampleApproval } from '../../src/approvals/example';
 import { createApproval } from '../../src/approvals/setup';
+import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
-import { requestSummary } from '../../src/updates/request-panel';
+import { createUpdate } from '../../src/updates/create';
+import { besideUpdate, requestSummary } from '../../src/updates/request-panel';
 import { PLAN, fakeDeps } from '../fakes/deps';
 
 describe('the panel on a change request', () => {
@@ -44,6 +46,15 @@ describe('the panel on a change request', () => {
     const issue = f.jira.write('Brake later', 'Brake threshold to 1.1 s.');
     issue.comments.push('Sorry, 1.15 s.');
     expect(await requestSummary(f.deps, issue.id)).toMatchObject({ kind: 'question', asks: [{ why: 'A later comment speaks of 1.15 s.' }] });
+  });
+
+  it('names on a tracked update what it cannot ship with, and never an update the viewer cannot open', async () => {
+    expect(await besideUpdate(f.deps, 'U-102')).toEqual([]);
+    const other = await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, { title: 'Warn earlier', edits: { 'aeb.warn_lead_s': 2.2 }, components: {}, retryOf: null });
+    if (!other.ok) throw new Error(other.error);
+    expect(await besideUpdate(f.deps, 'U-102')).toEqual([`In one car with ${other.updateId}: no test still counts, 20 new runs.`]);
+    f.jira.hidden.add((await f.store.getUpdate(other.updateId))!.issueId);
+    expect(await besideUpdate(f.deps, 'U-102')).toEqual([]);
   });
 
   it('says that there is nothing to compare with before an approval is there', async () => {

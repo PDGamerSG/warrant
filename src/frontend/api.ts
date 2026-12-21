@@ -189,7 +189,8 @@ export const api = {
     call<Outcome<object>>('signAssessment', { updateId, ...request }),
   postAssessment: (updateId: string, recordId: string) =>
     call<{ ok: true; issueKey: string } | { ok: false; error: string }>('postAssessment', { updateId, recordId }),
-  getIssueSummary: () => call<{ summary: IssueSummary | RequestSummary | null } | Failure>('getIssueSummary'),
+  /** `together`: what the update on this work item cannot ship with, a sentence for each other update. */
+  getIssueSummary: () => call<{ summary: IssueSummary | RequestSummary | null; together?: string[] } | Failure>('getIssueSummary'),
 };
 
 export const failed = <T extends object>(r: T | Failure): r is Failure => 'error' in r && typeof r.error === 'string';
