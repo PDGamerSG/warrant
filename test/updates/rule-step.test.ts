@@ -25,7 +25,7 @@ describe('the step in a Jira automation rule', () => {
     expect(comment).toContain('5 of 10 tests still count: drive 9 new runs, not 20');
     expect(comment).toContain('4 of these 5 tests count because an engineer accepted an assumption, not because of runs on the new values.');
     expect(comment).toContain('“Change the brake threshold from 1.2 s to 1.1 s”');
-    expect(comment).toContain('Moving car, 60 km/h, fully loaded');
+    expect(comment).toContain('moving car, fully loaded: 30 and 60 km/h');
     expect(comment).toContain('Not decided here: false reactions');
     expect(comment).toContain('fictional');
     // Everyone who sees the work item sees the comment, so it names no lab report and no other update.

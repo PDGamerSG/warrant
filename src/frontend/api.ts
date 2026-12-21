@@ -30,6 +30,7 @@ import type { ApprovalView, ApprovedHistoryRow } from '../view/approval-view';
 import type { AssumptionRow, StatementRow } from '../view/assumption-view';
 import type { CaseDetail } from '../view/case-detail';
 import type { HistoryLine } from '../view/history';
+import type { RequestSummary } from '../updates/request-panel';
 import type { IssueSummary } from '../view/issue-summary';
 import type { MapView } from '../view/map-view';
 import type { OpenQuestion } from '../view/not-decided';
@@ -188,7 +189,7 @@ export const api = {
     call<Outcome<object>>('signAssessment', { updateId, ...request }),
   postAssessment: (updateId: string, recordId: string) =>
     call<{ ok: true; issueKey: string } | { ok: false; error: string }>('postAssessment', { updateId, recordId }),
-  getIssueSummary: () => call<{ summary: IssueSummary | null } | Failure>('getIssueSummary'),
+  getIssueSummary: () => call<{ summary: IssueSummary | RequestSummary | null } | Failure>('getIssueSummary'),
 };
 
 export const failed = <T extends object>(r: T | Failure): r is Failure => 'error' in r && typeof r.error === 'string';

@@ -33,6 +33,7 @@ import { editableParameters, parseEdits, type EditableParameter } from '../view/
 import { listed, rangeText, withUnit } from '../view/format';
 import { notDecided } from '../view/not-decided';
 import { toTestPlan } from '../view/test-plan';
+import { namedTogether } from '../view/test-names';
 import { toUpdateView, type UpdateView, type UpdateViewRow } from '../view/update-view';
 import { toWaysView } from '../view/ways-view';
 import { contextIssueKey, fittingParameters, matchCases, numberFrom, updateNames, updateNumber, words, type ActionPayload } from './inputs';
@@ -727,18 +728,6 @@ async function retestPlan(deps: AnswerDeps, payload: ActionPayload) {
   // It covers the revision and the cases, so a "yes" cannot be reused after either changed.
   const code = digestOf({ update: update.id, revision: revision.revision, build: revision.buildId, caseIds }).slice(0, 8);
   return { review, rows, caseIds, code, plan: preflight.plan };
-}
-
-/** Test names for the review card, with the speeds of alike tests together, so that all of them fit. */
-function namedTogether(labels: readonly string[]): string {
-  const speeds = new Map<string, string[]>();
-  for (const label of labels) {
-    const [, target, speed, load] = /^(?:Van: )?(.+), (\d+) km\/h, (.+)$/.exec(label) ?? [];
-    if (!target || !speed || !load) return labels.join('; ');
-    const alike = `${target[0]!.toLowerCase()}${target.slice(1)}, ${load}`;
-    speeds.set(alike, [...(speeds.get(alike) ?? []), speed]);
-  }
-  return [...speeds].map(([alike, all]) => `${alike}: ${listed(all)} km/h`).join('; ');
 }
 
 /** What creating the tasks of a plan writes to Jira, in one line for the review card. */
