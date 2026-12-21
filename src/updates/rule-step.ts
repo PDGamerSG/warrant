@@ -34,9 +34,10 @@ export interface Fit {
 }
 
 /** The answer for one or more approvals, as a comment that everyone on the work item may read. */
-export const answerComment = (answers: ReadonlyArray<Fit & { trial: TrialView }>): string[] => [
+export const answerComment = (answers: ReadonlyArray<Fit & { trial: TrialView }>, without: Fit[] = []): string[] => [
   'Warrant: which UN R152 braking tests still count after this change?',
   ...answers.flatMap((a) => answerLines(a, a.trial)),
+  ...without.map((f) => `${f.catalog.approval.name}: no answer. ${whyUnclear(f)}`),
   'Nothing is saved yet. To track this change, choose Assess braking tests in the ••• menu of this work item. There Warrant also shows other vehicles and the updates it cannot ship with. This is not an approval.',
 ];
 
@@ -53,15 +54,25 @@ function answerLines({ catalog, read }: Fit, trial: TrialView): string[] {
   ];
 }
 
+/** Why a value could not be read, for one approval. */
+const whyUnclear = ({ read }: Fit): string =>
+  read.unclear.map(({ label, why }) => (why.startsWith('This fits ') ? `“${label.toLowerCase()}” fits ${why.slice('This fits '.length)}` : `${label}: ${why}`)).join(' ');
+
 /** What to write so that the value can be read, with the first unclear value as the example. */
-function valueNeeded({ catalog, read }: Fit): string[] {
-  const parameter = catalog.parameters.find((p) => read.unclear.some((u) => u.label === p.label) && p.tryable);
-  const approved = parameter && catalog.baseline.parameters[parameter.key];
-  const next = parameter && typeof approved === 'number' ? Number((approved - parameter.tryable!.step * (parameter.tryable!.step < 0.1 ? 2 : 1)).toFixed(3)) : null;
+function valueNeeded(fits: Fit[]): string[] {
+  const named = (label: string, words: string) => [label, label.split(',')[0]!].some((l) => l.toLowerCase() === words.toLowerCase());
+  const [example] = fits.flatMap(({ catalog, read }) =>
+    catalog.parameters.flatMap((p) => {
+      const approved = catalog.baseline.parameters[p.key];
+      if (!p.tryable || typeof approved !== 'number' || !read.unclear.some((u) => named(p.label, u.label))) return [];
+      const next = Number((approved - p.tryable.step * (p.tryable.step < 0.1 ? 2 : 1)).toFixed(3));
+      return [`${p.label.toLowerCase()} from ${withUnit(approved, p.unit)} to ${withUnit(next, p.unit)}`];
+    }),
+  );
   return [
-    `Warrant: this text names ${[...new Set(read.unclear.map((u) => u.label))].join(' and ')}, but no new value that can be read with certainty.`,
-    ...read.unclear.map((u) => `${u.label}: ${u.why}`),
-    ...(next !== null ? [`Write the new value, such as “${parameter!.label.toLowerCase()} from ${withUnit(approved!, parameter!.unit)} to ${withUnit(next, parameter!.unit)}”, and Warrant can say which braking tests still count.`] : []),
+    'Warrant: this text names a braking value, but no new value that can be read with certainty.',
+    ...fits.map((f) => `${f.catalog.approval.name}: ${whyUnclear(f)}`),
+    ...(example ? [`Write the new value, such as “${example}”, and Warrant can say which braking tests still count.`] : []),
   ];
 }
 
@@ -84,10 +95,11 @@ export async function ruleStep(deps: AccessDeps, issueIdOrKey: string): Promise<
   const words = `${text?.summary ?? ''}\n${text?.text ?? ''}`;
   const fits = (await catalogsInUse(deps)).map((catalog): Fit => ({ catalog, read: readForBraking(words, catalog) }));
   const clear = fits.filter((f) => f.read.changes.length > 0 && f.read.unclear.length === 0);
+  const unclear = fits.filter((f) => f.read.unclear.length > 0);
   if (clear.length > 0) {
     const trials = await Promise.all(clear.map((f) => tryChange(deps, f.catalog, changeIn(f.read))));
     const newRuns = trials.reduce((n, t) => n + t.runsNeeded, 0);
-    const lines = answerComment(clear.map((f, i) => ({ ...f, trial: trials[i]! })));
+    const lines = answerComment(clear.map((f, i) => ({ ...f, trial: trials[i]! })), unclear);
     return {
       status: 'answered',
       headline: trials.length === 1 ? trials[0]!.headline : `${newRuns} new ${newRuns === 1 ? 'run' : 'runs'} over ${trials.length} approvals`,
@@ -96,8 +108,7 @@ export async function ruleStep(deps: AccessDeps, issueIdOrKey: string): Promise<
     };
   }
 
-  const unclear = fits.find((f) => f.read.unclear.length > 0);
-  if (unclear) {
+  if (unclear.length > 0) {
     const lines = valueNeeded(unclear);
     return { status: 'value-needed', headline: 'This work item names a braking value, but not its new value.', newRuns: 0, commented: await commentOnce(deps, item.issue.id, lines) };
   }

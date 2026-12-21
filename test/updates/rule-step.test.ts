@@ -78,6 +78,32 @@ describe('the step in a Jira automation rule', () => {
     ]);
   });
 
+  describe('with a van whose brake threshold is split in two', () => {
+    beforeEach(async () => {
+      const made = await createApproval(f.deps, PLAN, exampleApproval(), '2026-12-19', null);
+      if (!made.ok) throw new Error('setup');
+    });
+
+    it('asks for the value of each approval, with an example that would be read', async () => {
+      const issue = f.jira.write('Lower the brake threshold', 'Lower it by 0.1 s.');
+      expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'value-needed', commented: true });
+      expect(issue.comments[0]!.split('\n')).toEqual([
+        'Warrant: this text names a braking value, but no new value that can be read with certainty.',
+        'Sample N1 van AEBS approval (fictional): “brake threshold” fits Brake threshold, cars and Brake threshold, crossing.',
+        'Sample M1 AEBS approval (fictional): Brake threshold: The text gives no value.',
+        'Write the new value, such as “brake threshold, cars from 1.3 s to 1.2 s”, and Warrant can say which braking tests still count.',
+      ]);
+      const followed = f.jira.write('Lower the brake threshold', 'Change the brake threshold, cars from 1.3 s to 1.2 s.');
+      expect(await ruleStep(f.deps, followed.key)).toMatchObject({ status: 'answered' });
+    });
+
+    it('says for which approval there is no answer, beside the one that has one', async () => {
+      const issue = f.jira.write('Brake later', 'Change the brake threshold from 1.2 s to 1.1 s.');
+      expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'answered', newRuns: 9 });
+      expect(issue.comments[0]).toContain('Sample N1 van AEBS approval (fictional): no answer. “brake threshold” fits Brake threshold, cars and Brake threshold, crossing.');
+    });
+  });
+
   it('does not use the sample where nobody loaded it', async () => {
     f = fakeDeps();
     const issue = f.jira.write('Brake later', 'Change the brake threshold from 1.2 s to 1.1 s.');
