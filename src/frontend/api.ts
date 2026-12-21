@@ -15,6 +15,7 @@ import type { LoadOutcome } from '../sample/loader';
 import type { SchemaReport } from '../setup/schema';
 import type { TaskState } from '../store/types';
 import type { ConfirmResult } from '../tasks/confirm';
+import type { AssumptionImpact } from '../updates/assumption-impact';
 import type { CreateUpdateOutcome } from '../updates/create';
 import type { FleetRow } from '../updates/fleet';
 import type { KnownUpdate } from '../updates/known';
@@ -137,6 +138,7 @@ export const api = {
     call<CreateApprovalOutcome | Failure>('createApproval', { draft, retryOf, spaceId }),
   addAssumption: (request: { approvalId: string; parameter: string; lo: string; hi: string; caseIds: string[]; basis: string; expiresAt: string }) =>
     call<AssumptionOutcome>('addAssumption', request),
+  getAssumptionImpact: (approvalId: string, assumptionId: string) => call<AssumptionImpact>('getAssumptionImpact', { approvalId, assumptionId }),
   withdrawAssumption: (approvalId: string, assumptionId: string, reason: string) =>
     call<AssumptionOutcome>('withdrawAssumption', { approvalId, assumptionId, reason }),
   setPace: (approvalId: string, runsPerDay: string, daysAfter: string) => call<Outcome<object>>('setPace', { approvalId, runsPerDay, daysAfter }),
