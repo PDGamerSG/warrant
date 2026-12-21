@@ -26,7 +26,13 @@ const NAMES: Record<Role, string[]> = {
     'ttc(?:\\s+threshold)?',
     'time[- ]to[- ]collision threshold',
   ],
-  warn: ['(?:warn(?:ing)?|alert|FCW)\\s+(?:lead\\s+time|lead|time|timing|threshold)', 'lead time(?: of the warning)?'],
+  warn: [
+    '(?:warn(?:ing)?|alert|FCW)\\s+(?:lead\\s+time|lead|time|timing|threshold|TTC)',
+    'lead time(?: of the warning)?',
+    // The time to collision of the warning is not that of the brakes.
+    '(?:TTC|time[- ]to[- ]collision)(?:\\s+threshold)?\\s+(?:of|for)\\s+(?:the\\s+)?(?:driver\\s+|(?:forward\\s+)?collision\\s+)?(?:warning|alert|FCW)',
+    'warn\\w*\\s+(?:the\\s+driver\\s+)?at\\s+(?:a\\s+)?TTC(?:\\s+of)?',
+  ],
   speed: [
     '(?:highest|max(?:imum|imal|\\.)?|top)\\s+(?:active|activation|AEBS?|(?:emergency\\s+)?braking)\\s+speed',
     'AEBS?\\s+(?:(?:highest|max(?:imum|imal|\\.)?|top)\\s+)?(?:speed(?:\\s+(?:range|limit))?|limit)',
@@ -75,10 +81,21 @@ const PHRASES: Record<Role, string[]> = {
 /** A phrase such as "the warning starts" means these values only in a text about braking or a collision. */
 const ABOUT_BRAKING = /\b(?:AEBS?|brak\w*|collisions?|impact|crash)\b/i;
 
+/** "To 2.2 s", ": 2.2 s" or just "2.2 s" right behind a word. */
+const GETS_TIME = '(?=\\s*(?:[:=|]\\s*|(?:(?:should|must|shall|has|needs?|goes|moves?|changes?)\\s+)?(?:(?:to|from|be)\\s+)*)\\d+(?:\\.\\d+)?\\s*(?:ms|milliseconds?|s|secs?|seconds?)(?![A-Za-z/]))';
+const WARNS_OF = 'belt|door|battery|tyre|tire|lane|departure|fuel|oil|parking|speed|temperature|pressure|fatigue|drowsiness|engine|low';
+export const ANOTHER_WARNING = new RegExp(`\\b(?:${WARNS_OF})\\s+(?:warning|alert)\\b`, 'i');
+
+/** Short names, in a text about braking: "brake threshold to 1.1 s and the warning to 2.2 s". */
+const SHORT: Partial<Record<Role, string>> = {
+  brake: `(?:(?:emergency|automatic|autonomous)\\s+)?brak(?:e|ing)${GETS_TIME}`,
+  warn: `(?:driver\\s+|(?:forward\\s+)?collision\\s+)?(?<!\\b(?:${WARNS_OF})\\s)(?:warning|alert|FCW)${GETS_TIME}`,
+};
+
 /** Words that show which value a sentence is about, without naming it. */
 const TOPIC: Record<Role, RegExp> = {
   brake: /\bbrak\w*|\bth?re?sh\w*|\bttc\b/i,
-  warn: /\bwarn\w*|\blead time\b/i,
+  warn: /\bwarn\w*|\blead time\b|\balert\w*|\bFCW\b/i,
   speed: /\bspeed\b|\bactive\b|\bAEBS?\b.*\bup to\b/i,
 };
 
@@ -139,7 +156,9 @@ export function mentionsIn(sentence: string, items: Item[], text: string): Menti
     const meant = items.filter((x) => roleOf(x) === role);
     if (meant.length === 0) continue;
     for (const words of NAMES[role]) add(words, meant);
-    if (aboutBraking) for (const words of PHRASES[role]) add(words, meant, true);
+    if (!aboutBraking) continue;
+    for (const words of PHRASES[role]) add(words, meant, true);
+    if (SHORT[role]) add(SHORT[role], meant);
   }
 
   const taken: Mention[] = [];

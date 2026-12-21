@@ -9,7 +9,7 @@ import { ALL_GROUPS } from '../engine/regulation';
 import type { ParamValue } from '../engine/types';
 import { parseEdits } from '../view/edits';
 import { withUnit } from '../view/format';
-import { afterDifference, looseNumbersFor, mentionsIn, NEGATED, numbersFor, plain, searchedFor, sentencesOf, STAYS, versionsIn, withoutDifferences, type Item, type Names } from './change-words';
+import { afterDifference, ANOTHER_WARNING, isAbout, looseNumbersFor, mentionsIn, NEGATED, numbersFor, plain, searchedFor, sentencesOf, STAYS, versionsIn, withoutDifferences, type Item, type Names } from './change-words';
 import { confirms, doubtInComment, doubtInText, isWithdrawn } from './doubts';
 
 export interface FoundChange {
@@ -73,9 +73,9 @@ const REPORTED = /\b(?:tested|driven|drove|drives|validated|verified|measured|re
 const PAST = /^\s*(?:was|were|had been|used to be)\b/i;
 const ANOTHER = /\b(?:competitors?|predecessors?|rivals?|benchmark|(?:previous|last|old) (?:model|generation)|other (?:cars?|vehicles?|models?|brands?))\b/i;
 const DESCRIBES = 'The text may only describe what the car does today.';
-const TESTS = '(?:re-?)?(?:test|simulate|measure|check|verify|evaluate|investigate|try|document|compare|drive)';
+const TESTS = '(?:re-?)?(?:test|simulate|measure|check|verify|evaluate|investigate|analy[sz]e|examine|study|explore|try|document|compare|drive)';
 /** A sentence that wants a value tried, not changed. */
-const TEST_ORDER = new RegExp(`\\b(?:please|to|we|must|should|you|will)\\s+${TESTS}\\b|^\\W*${TESTS}\\b|\\btest (?:order|plan|request|series|matrix)\\b|\\bsimulation runs?\\b`, 'i');
+const TEST_ORDER = new RegExp(`\\b(?:please|to|we|must|should|you|will)\\s+${TESTS}\\b|^\\W*${TESTS}\\b|\\btest (?:order|plan|request|series|matrix)\\b|\\bsimulation runs?\\b|^\\W*(?:simulation|study|trial|experiment|analysis|evaluation)s?\\b`, 'i');
 const TO_TEST = 'The text asks for a test, not for a change.';
 /** "Brake threshold: 1.1 s" is a request. A long sentence that wants nothing is a report. */
 const isTerse = (sentence: string) => /[:=|]|\bto\b/i.test(sentence) || (sentence.match(/[A-Za-z]{2,}/g) ?? []).length <= 7;
@@ -93,6 +93,7 @@ const OPEN = /\b(?:tbd|tbc|to be (?:defined|decided|determined|confirmed)|(?:sti
 const TURNED_DOWN = 'The text says that this value is not wanted.';
 const NOT_WANTED = /\b(?:reject(?:ed)?|declined|cancell?ed|withdrawn|abandoned|turned down|postponed|skip(?:ped)?)\b|\bnobody\b.*\bfor it\b|\b(?:is|was|would be|seems?)\s+(?:far\s+|much\s+)?(?:too|not)\b/i;
 
+const APART = /[,;]|\b(?:and|so|therefore|because|but|while)\b/i;
 const PARTS = /[,;]|\b(?:so|therefore|because|but)\b/i;
 const firstNumber = (words: string): number => /(?<![\w.-])\d/.exec(words)?.index ?? words.length;
 
@@ -126,6 +127,10 @@ const isLeftAlone = (before: string, after: string): boolean => {
 
 /** Driving a request is limited to. The approval tests know no such limit. */
 const ONLY_WHERE = /\b(?:in|on|at|during|for)\s+(?:the\s+)?(city traffic|cities|urban (?:areas?|traffic)|motorways?|highways?|night|rain|snow|winter|wet roads?|tunnels?|low speeds?|high speeds?)\b/i;
+
+/** A value for some speeds or some targets only. An approval has one value for all of them. */
+const ONLY_SOME = /\b(?:above|below|over|under|between)\s+\d+(?:\s*(?:-|to|and)\s*\d+)?\s*(?:km\/h|kph|kmh)|\b(?:for|on|with|against)\s+(?:the\s+)?(?:pedestrians?|cyclists?|bicycles?|bikes?|motorcycles?|(?:crossing|moving|stationary|parked|slower)\s+(?:cars?|vehicles?|targets?|pedestrians?|traffic))\b/i;
+const FOR_SOME = 'The text limits it to some speeds or targets. The approval has one value for all of them.';
 
 const OLD = /\b(?:from|old|current(?:ly)?|today|now|approved|before|so far|until now|not)\b/i;
 
@@ -199,7 +204,7 @@ export function readChange(text: string, catalog: Names): ReadChange {
       const read = alone && (!behind || ('unchanged' in behind && /^\s*(?:instead of|in place of|rather than)\b/i.test(after))) ? (newValue<ParamValue>(`${sentence.slice(0, m.start)} ${behind ? after : ''}`, approved, valuesIn) ?? behind) : behind;
       // Without the name itself: "maximum active speed" sets no maximum.
       const before = sentence.slice(mentions[i - 1]?.end ?? 0, m.start);
-      const against = OPEN.test(after) ? 'The text says that the value is still open.' : read && 'value' in read ? (objection(sentence, before, m.words, after, vehicles) ?? (testOrder(at, sentence) ? TO_TEST : null)) : null;
+      const against = OPEN.test(after) ? 'The text says that the value is still open.' : read && 'value' in read ? (objection(sentence, before, m.words, after, vehicles) ?? (item.kind === 'parameter' && item.def.unit === 's' && ONLY_SOME.test(after) ? FOR_SOME : null) ?? (testOrder(at, sentence) ? TO_TEST : null)) : null;
       const stated = (m.phrase || !isTerse(sentence)) && !WISH.test(sentence) && !PLEASE_DO.test(text);
       let value: Value = against ? { why: against } : !read && isLeftAlone(before, after) ? { unchanged: true } : read && 'value' in read && stated ? { ...read, stated } : read;
       if (value && 'why' in value && value.why === DIFFERENCE && item.kind === 'parameter' && typeof approved === 'number') {
@@ -240,7 +245,9 @@ export function readChange(text: string, catalog: Names): ReadChange {
     if (doubtful) unclear.push({ label, why: (doubtful.value as { why: string }).why, quote: doubtful.quote });
     else if (new Set(given.map((u) => u.value.value)).size > 1) unclear.push({ label, why: SEVERAL, quote: first!.quote });
     else if (!first) {
-      if (uses.every((u) => u.value === null)) unclear.push({ label, why: `The text gives no ${kind === 'parameter' ? 'value' : 'version'}.`, quote: uses[0]!.quote });
+      // "The warning comes at 2.0 s. Please adapt it" still asks for something.
+      const open = uses.every((u) => u.value === null) ? uses[0] : uses.find((u) => u.value === null && ASKS.test(u.quote));
+      if (open) unclear.push({ label, why: `The text gives no ${kind === 'parameter' ? 'value' : 'version'}.`, quote: open.quote });
     } else {
       const to = first.value.value;
       const checked = kind === 'parameter' ? parseEdits({ [key]: to }, catalog.parameters) : { ok: VERSION.test(String(to)), error: 'This is not a version Warrant can read.' };
@@ -271,6 +278,24 @@ export function readChange(text: string, catalog: Names): ReadChange {
         const n = looseNumbersFor(plain(raw).replace(/(?<![\w.])\d+(?:\.\d+)?(?!\s*(?:ms|s|sec|km\/h|kph|kmh|m\/s)|[\d.])/gi, ' '), unit, tryable).find((v) => v !== catalog.baseline.parameters[item.def.key]);
         if (n === undefined) continue;
         unclear.push({ label, why: `The text does not name it, but speaks of ${withUnit(n, unit)}.`, quote: raw.trim().slice(0, 240) });
+        break;
+      }
+    }
+  }
+  // "Brake threshold to 1.1 s, and let the warning lamp come on 2.3 s ahead": half an answer would be a wrong one.
+  if (changes.length > 0) {
+    const known = new Set<ParamValue | null>([...changes.map((c) => c.to), ...Object.values(catalog.baseline.parameters)]);
+    for (const item of items) {
+      if (item.kind !== 'parameter' || !item.def.tryable || seen.has(item) || fitsSeveral.some((f) => f.items.includes(item))) continue;
+      const { unit, label, tryable } = item.def;
+      for (const raw of sentences) {
+        const left = plain(raw)
+          .split(APART)
+          .filter((part) => isAbout(item, part) && !ANOTHER_WARNING.test(part) && !REPORTED.test(part) && (unit === 's' || WISH.test(part)))
+          .flatMap((part) => looseNumbersFor(part, unit, tryable))
+          .find((v) => !known.has(v));
+        if (left === undefined) continue;
+        unclear.push({ label, why: `The text does not name it, but speaks of ${withUnit(left, unit)}.`, quote: raw.trim().slice(0, 240) });
         break;
       }
     }

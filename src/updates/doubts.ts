@@ -49,6 +49,12 @@ function otherValues({ item, to, approved, known = [] }: Read, sentence: string)
   return values.filter((v) => v !== to && !known.includes(v) && (v !== approved || STAYS.test(sentence)));
 }
 
+/** "It should be 1.2 s": the approved value is the wanted one. */
+function wantsApproved(sentence: string, approved: ParamValue | null): boolean {
+  const wanted = [...sentence.matchAll(/\b(?:(?:should|must|shall|has to|needs? to)\s+(?:be|go back to|return to|read)|back to)\s+(?:at\s+|again\s+)?v?(\d+(?:\.\d+)*)/gi)].map((m) => m[1]!);
+  return approved !== null && wanted.some((v) => (numeric(approved) ? Number(v) === approved : v === approved));
+}
+
 const EARLIER_LATER = String.raw`[^.,;]{0,30}?\b(too\s+)?(early|late|earlier|sooner|later)\b(?!\s+(?:tests?|versions?|builds?|releases?|requests?|tickets?|software|comments?|mails?|on\b))`;
 const ACTS = { brake: /\b(?:brak\w*|react\w*)/i, warn: /\b(?:warn\w*|react\w*)/i };
 
@@ -94,6 +100,7 @@ export function doubtInText(read: Read, sentences: readonly string[], at: number
     if (TAKES_BACK.test(sentence) || NOT_YET.test(sentence)) return doubt('The text says that it should not be used.', raw);
     if (REFUSED.test(sentence)) return doubt('The text says that this value is not wanted.', raw);
     if ((APPROVED_STAYS.test(sentence) || APPROVED_REMAINS.test(sentence) || ONLY_FOR.test(sentence)) && !THE_REST.test(sentence)) return doubt('The text says that the approved values stay.', raw);
+    if (wantsApproved(sentence, approved)) return doubt('The text says that the approved value is the right one.', raw);
     const [other] = isAbout(item, sentence) || DECIDES.test(sentence) || STAYS.test(sentence) ? otherValues(read, sentence) : [];
     if (other !== undefined) return doubt(`The text also speaks of ${withUnit(other, item.kind === 'parameter' ? item.def.unit : undefined)}.`, raw);
   }

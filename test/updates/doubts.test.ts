@@ -192,3 +192,36 @@ describe('a comment puts a value in doubt', () => {
     expect(found(SPEED, 'Ghost targets in 3 of 50 runs are fixed.', 'Is this for all markets?', 'Yes, 100 everywhere. Done by 14 November.')).toEqual({ 'aeb.max_speed_kph': 100 });
   });
 });
+
+describe('short, ordinary sentences that were read wrongly before', () => {
+  it.each([
+    ['Set the brake threshold to 1.1 s. Set the warning to 2.2 s.', { 'aeb.ttc_brake_s': 1.1, 'aeb.warn_lead_s': 2.2 }],
+    ['Brake threshold 1.1 s; warning 2.2 s', { 'aeb.ttc_brake_s': 1.1, 'aeb.warn_lead_s': 2.2 }],
+    ['Change the brake threshold to 1.1 s and the warning to 2.2 s.', { 'aeb.ttc_brake_s': 1.1, 'aeb.warn_lead_s': 2.2 }],
+    ['Brake threshold: 1.1 s\nWarning: 2.2 s', { 'aeb.ttc_brake_s': 1.1, 'aeb.warn_lead_s': 2.2 }],
+    ['Set the brake threshold to 1.1 s. The driver alert goes to 2.2 s.', { 'aeb.ttc_brake_s': 1.1, 'aeb.warn_lead_s': 2.2 }],
+    ['Set the warning lead time to 2.2 s and the braking to 1.1 s.', { 'aeb.ttc_brake_s': 1.1, 'aeb.warn_lead_s': 2.2 }],
+    ['Brake threshold to 1.1 s. The seat belt warning to 2.5 s is another ticket.', { 'aeb.ttc_brake_s': 1.1 }],
+    ['Set the TTC of the forward collision warning to 1.7 s.', { 'aeb.warn_lead_s': 1.7 }],
+  ])('%s', (text, expected) => {
+    expect(found(text)).toEqual(expected);
+    expect(asked(text)).toEqual([]);
+  });
+
+  it('asks about a number that belongs to a value nobody named', () => {
+    expect(asked('Set the brake threshold to 1.1 s. Raise the speed to 80 km/h as well.')).toEqual(['Highest active speed: The text does not name it, but speaks of 80 km/h.']);
+    expect(asked('Brake threshold to 1.1 s.\nAnd let the warning lamp come on 2.3 s ahead.')).toEqual(['Warning lead time: The text does not name it, but speaks of 2.3 s.']);
+  });
+
+  it.each([
+    ['Brake threshold is 1.1 s in the field. It should be 1.2 s.'],
+    ['Set brake threshold to 1.1 s above 40 km/h.'],
+    ['Set the brake threshold to 1.1 s for pedestrians only.'],
+    ['Simulation with brake threshold 1.0 s'],
+    ['Study: brake threshold 1.0 s'],
+    ['Please analyse the brake threshold at 1.0 s.'],
+  ])('takes no value from: %s', (text) => {
+    expect(found(text)).toEqual({});
+    expect(read(text).unclear).toHaveLength(1);
+  });
+});
