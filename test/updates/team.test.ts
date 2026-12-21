@@ -229,6 +229,68 @@ describe('the daily check', () => {
     );
   });
 
+  describe('for a release with a date in Jira', () => {
+    const JANUARY = { id: '502', name: '2027.01', releaseDate: '2027-01-15' };
+    const planned = async (...ids: string[]) => {
+      const f = await loaded();
+      for (const id of ids) f.jira.issues.find((i) => i.key === id)!.fields.fixVersions = [JANUARY];
+      const comments = (key: string) => f.jira.byKey(key).comments;
+      const check = async (day: string) => {
+        f.advance(Date.parse(`${day}T09:00:00Z`) - f.deps.nowMs());
+        return (await dailyCheck(f.deps)).commented;
+      };
+      return { ...f, comments, check };
+    };
+
+    it('says two weeks ahead by when driving has to start, and once more when that day has passed', async () => {
+      const f = await planned('KAN-2');
+      expect(await f.check('2026-12-22')).toEqual([]);
+      expect(await f.check('2026-12-23')).toEqual(['U-102']);
+      expect(f.comments('KAN-2')).toEqual([
+        'Warrant: release 2027.01 is planned for 2027-01-15. Its 9 new runs take 2 days on the track at 6 runs a day, and the report 5 working days. Driving has to start by 2027-01-06.',
+      ]);
+      expect(await f.check('2027-01-06')).toEqual([]);
+      expect(await f.check('2027-01-07')).toEqual(['U-102']);
+      expect(f.comments('KAN-2')[1]).toBe(
+        'Warrant: release 2027.01 is planned for 2027-01-15, and 9 new runs are still missing. The last day to start driving was 2027-01-06. The date, the runs and the report no longer fit together.',
+      );
+      expect(await f.check('2027-01-08')).toEqual([]);
+    });
+
+    it('counts the runs of everything in the release, and speaks on the updates that need runs', async () => {
+      const f = await planned('KAN-1', 'KAN-2');
+      expect(await f.check('2026-12-23')).toEqual(['U-102']);
+      const both = await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, { title: 'Earlier warning', edits: { 'aeb.warn_lead_s': 2.2 }, components: {}, retryOf: null });
+      if (!both.ok) throw new Error(both.error);
+      f.jira.byKey(both.issueKey).fields.fixVersions = [JANUARY];
+      // Alone it needs no run. In the car with U-102 it costs all of them, which is what the release needs.
+      expect(await f.check('2026-12-24')).toEqual([]);
+      expect(await f.check('2027-01-05')).toEqual(['U-102']);
+      expect(f.comments('KAN-2').at(-1)).toContain('20 new runs are still missing. The last day to start driving was 2027-01-04.');
+    });
+
+    it('says nothing without a date, without runs to drive, or without the pace of the team', async () => {
+      const f = await planned('KAN-1');
+      f.jira.byKey('KAN-2').fields.fixVersions = [{ id: '503', name: 'Later' }];
+      expect(await f.check('2027-01-14')).toEqual([]);
+      const made = await createApproval(f.deps, PLAN, exampleApproval(), '2026-12-19', null);
+      if (!made.ok) throw new Error('setup');
+      const { catalog } = (await f.store.getApproval(made.approvalId))!;
+      const van = await createUpdate(f.deps, PLAN, catalog, { title: 'Van', edits: { 'aeb.crossing_ttc_s': 1.1 }, components: {}, retryOf: null });
+      if (!van.ok) throw new Error(van.error);
+      f.jira.byKey(van.issueKey).fields.fixVersions = [JANUARY];
+      expect(await f.check('2027-01-15')).toEqual([]);
+    });
+
+    it('still checks the assumptions when Jira does not give the releases', async () => {
+      const f = await withExpiring();
+      f.jira.releasesOf = () => Promise.reject(new Error('Jira 503'));
+      await dailyCheck(f.deps);
+      f.advance(10 * DAY);
+      expect(await dailyCheck(f.deps)).toEqual({ checked: 2, commented: ['U-102'], failed: [] });
+    });
+  });
+
   it('stays quiet about changes people made themselves', async () => {
     const f = await loaded();
     await dailyCheck(f.deps);

@@ -15,6 +15,7 @@ One line for each number or promise in the submission. Commands run in this repo
 | A value that cannot be read for certain is asked for, never guessed | [`test/updates/read-change.test.ts`](test/updates/read-change.test.ts) |
 | Two updates can lose every test only together; planned Jira releases are decided this way | [`test/updates/release.test.ts`](test/updates/release.test.ts), [`test/updates/jira-releases.test.ts`](test/updates/jira-releases.test.ts) |
 | Change requests nobody assessed are found | [`test/updates/inbox.test.ts`](test/updates/inbox.test.ts) |
+| The daily check says once that driving has to start for a release, and once that it is too late | [`test/updates/team.test.ts`](test/updates/team.test.ts), "for a release with a date in Jira" |
 | Days on the track come from the team's own pace, never from a figure of ours | [`test/approvals/pace.test.ts`](test/approvals/pace.test.ts), [`test/engine/track.test.ts`](test/engine/track.test.ts) |
 | A run whose timing fits other software is not stored until a person confirms it | [`test/evidence/software-doubt.test.ts`](test/evidence/software-doubt.test.ts) |
 | The automation step stays silent on other work items and never repeats itself | [`test/updates/rule-step.test.ts`](test/updates/rule-step.test.ts) |

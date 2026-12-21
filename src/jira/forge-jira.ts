@@ -1,7 +1,7 @@
 // JiraPort on Forge. Calls run as the signed-in user, so Jira applies that user's
-// permissions to each read and write. Two things run as the app: existing(), which asks
-// whether an issue is still there, to tell "deleted" from "no access", and the comments
-// of the daily check, when no user is present.
+// permissions to each read and write. These run as the app: existing(), which asks whether an
+// issue is still there, to tell "deleted" from "no access"; and for the daily check, when no
+// user is present, its comments and releasesOf(), which reads the fix versions of updates.
 
 import api, { NeedsAuthenticationError, route } from '@forge/api';
 import { adfText } from './adf-text';
@@ -18,6 +18,7 @@ import {
   type IssueTypeInfo,
   type IssueView,
   type JiraPort,
+  type JiraRelease,
   type PlannedIssue,
   type ProjectInfo,
 } from './port';
@@ -199,6 +200,17 @@ export class ForgeJira implements JiraPort {
     for (const pages of inGroups(inGroups(ids, 100), AT_ONCE)) {
       const read = pages.map((some) => call<{ issues?: Array<{ id: string }> }>('POST', route`/rest/api/3/issue/bulkfetch`, { issueIdsOrKeys: some, fields: ['id'] }, 'app'));
       for (const page of await Promise.all(read)) for (const issue of page.issues ?? []) found.add(issue.id);
+    }
+    return found;
+  }
+
+  async releasesOf(ids: string[]): Promise<Map<string, JiraRelease[]>> {
+    const found = new Map<string, JiraRelease[]>();
+    for (const pages of inGroups(inGroups(ids, 100), AT_ONCE)) {
+      const read = pages.map((some) =>
+        call<{ issues?: Array<{ id: string; fields?: { fixVersions?: FixVersion[] } }> }>('POST', route`/rest/api/3/issue/bulkfetch`, { issueIdsOrKeys: some, fields: ['fixVersions'] }, 'app'),
+      );
+      for (const page of await Promise.all(read)) for (const issue of page.issues ?? []) found.set(issue.id, openVersions(issue.fields?.fixVersions));
     }
     return found;
   }

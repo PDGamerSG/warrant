@@ -62,7 +62,7 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 
 ![The agent names the last day to start driving, and what an unassessed change does to it](docs/images/agent-release.png)
 
-- **Watches the work:** an overview, also as a dashboard widget; a history; workflow rules that stop Jira from closing an update with open tests or without a second signature; and a daily check that comments when an assumption is about to end.
+- **Watches the work:** an overview, also as a dashboard widget; a history; workflow rules that stop Jira from closing an update with open tests or without a second signature; and a daily check that comments when an assumption is about to end, or when a release in Jira is running out of time for its runs.
 
 Warrant supports the reviewer's decision. It does not certify or approve anything, and the approval authority may ask for more tests (R152 7.1.2).
 
@@ -132,7 +132,7 @@ flowchart LR
 
 Decisions worth knowing:
 
-- **Jira's permissions are Warrant's permissions.** Whoever can open the update's work item sees the review, and nobody else sees that it exists. Whoever can edit it is the reviewer. Jira calls run as the signed-in user; an update also needs its approval's work item. Two things run as the app: one check, to tell a deleted work item from one you may not see, and the comments of the daily check. An agent answer for a hidden update reads the same as for one that does not exist.
+- **Jira's permissions are Warrant's permissions.** Whoever can open the update's work item sees the review, and nobody else sees that it exists. Whoever can edit it is the reviewer. Jira calls run as the signed-in user; an update also needs its approval's work item. Two things run as the app: one check, to tell a deleted work item from one you may not see, and the daily check, which reads the fix versions of updates and comments on them. An agent answer for a hidden update reads the same as for one that does not exist.
 - **No duplicate issues.** Each issue Warrant creates has an operation record written first and a marker set in the same request. If Jira's response is lost, Warrant looks for the marker before it tries again.
 - **Approvals cannot leak into each other.** Every query is scoped to one approval, and starting over with the sample leaves yours alone.
 - **No stale decisions.** A revision, a task confirmation and an assessment each name the version they were based on. The database rejects them if something newer exists.

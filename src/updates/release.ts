@@ -48,7 +48,7 @@ const keptIn = (cases: CaseResult[]) => cases.filter(isKept).length;
 const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id, 'en', { numeric: true });
 
 /** The current reviews of updates of one approval, read once for all of them. */
-async function reviewsOf({ store }: AccessDeps, updates: StoredUpdate[]): Promise<Review[] | null> {
+async function reviewsOf({ store }: Pick<AccessDeps, 'store'>, updates: StoredUpdate[]): Promise<Review[] | null> {
   const reviews = await loadReviews(store, updates);
   return reviews.length === updates.length ? reviews : null;
 }
@@ -100,7 +100,7 @@ async function openTogether(deps: AccessDeps, updateIds: string[]): Promise<Toge
 }
 
 /** Reads the reviews of updates that can be decided as one release. */
-async function decidable(deps: AccessDeps, updates: StoredUpdate[]): Promise<Together> {
+async function decidable(deps: Pick<AccessDeps, 'store'>, updates: StoredUpdate[]): Promise<Together> {
   if (updates.length > MOST_IN_RELEASE) return { ok: false, error: `Warrant decides at most ${MOST_IN_RELEASE} updates as one release.` };
   if (new Set(updates.map((u) => u.approvalId)).size > 1) {
     return { ok: false, error: 'These updates belong to different approvals. A release is checked against one approval at a time.' };
@@ -120,7 +120,7 @@ export async function checkRelease(deps: AccessDeps, updateIds: string[]): Promi
 
 /** The same for updates of one approval that the caller has checked the viewer can open. One update is a release too. */
 export async function decideRelease(
-  deps: AccessDeps,
+  deps: Pick<AccessDeps, 'store'>,
   updates: StoredUpdate[],
   requests: Array<{ issueKey: string; change: BuildChange }> = [],
 ): Promise<{ ok: true; release: ReleaseView; withRequests: WithRequests | null } | { ok: false; error: string }> {
