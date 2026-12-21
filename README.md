@@ -52,26 +52,12 @@ It covers the braking-performance tests of UN R152 (cars and vans) and UN R131 (
 One pure TypeScript function holds the evidence rule. The panel, the agent, the automation step and the workflow rules all ask it, so they cannot disagree with each other.
 
 ```mermaid
-flowchart TB
-  person["Engineer<br/>in Jira or Rovo"]
-  subgraph app["Warrant · Atlassian Forge"]
-    direction LR
-    screens["Panel, page and action<br/>src/frontend"]
-    agent["Rovo agent, skill and MCP tools<br/>src/rovo"]
-    rules["Automation step, workflow rules,<br/>daily check · src/updates"]
-    engine["Evidence engine<br/>src/engine"]
-    screens --> engine
-    agent --> engine
-    rules --> engine
-  end
-  sql[("Forge SQL<br/>approvals, runs, updates")]
-  jira[("Jira<br/>work items, fix versions")]
-
-  person --> screens
-  person --> agent
-  jira -. "new or closing work item" .-> rules
-  app --> sql
-  app -- "as the signed-in user" --> jira
+flowchart LR
+  screens["Panel, page and action in Jira<br/>src/frontend"] --> engine
+  agent["Rovo agent, skill and MCP tools<br/>src/rovo"] --> engine
+  rules["Automation step, workflow rules, daily check<br/>src/updates"] --> engine
+  engine["Evidence engine<br/>src/engine"] --> sql[("Forge SQL<br/>approvals, runs, updates")]
+  engine -- "as the signed-in user" --> jira[("Jira<br/>work items, fix versions")]
 ```
 
 A change request comes in as a Jira work item. Warrant reads the changed value from its text with fixed rules, compares it with the software each approval run was driven on, and answers test by test.
