@@ -13,11 +13,14 @@ const chosen = xcss({ width: '68px', height: '28px', borderRadius: 'radius.small
 const swatch = xcss({ width: '24px', height: '24px', paddingBlockStart: 'space.050', borderRadius: 'radius.small' });
 
 const LEGEND: Array<[state: CaseState, mark: string, text: string]> = [
-  ['carried-forward', '✓', 'still counts'],
-  ['carried-forward-under-assumption', '≈', 'still counts, by assumption'],
-  ['needs-evidence', '+2', 'runs to drive'],
+  ['carried-forward', '✓', 'still counts: driven with this value'],
+  ['carried-forward-under-assumption', '≈', 'still counts by assumption: an engineer accepted this range'],
+  ['needs-evidence', '+2', 'new runs to drive'],
   ['on-hold', '!', 'on hold: a run failed'],
 ];
+
+/** What stands under a column: the approved value, and the one the update proposes. */
+const underColumn = (marks: readonly string[]) => (marks.includes('Approved') ? 'approved' : marks.includes('Saved') ? 'new' : '');
 
 /** Every test at every value. A column is one value or one range without any change in it. */
 export function ValueGrid({
@@ -53,11 +56,16 @@ export function ValueGrid({
         ))}
       </Inline>
       <Inline space="space.025">
-        <Box xcss={name} />
+        <Box xcss={name}>
+          <Text size="small" color="color.text.subtle">
+            {map.meaning[0]?.toUpperCase()}
+            {map.meaning.slice(1)}
+          </Text>
+        </Box>
         {map.segments.map((s) => (
           <Box key={s.label} xcss={column}>
             <Text align="center" size="small" color="color.text.subtle">
-              {s.marks.map((m) => m.toLowerCase()).join(', ')}
+              {underColumn(s.marks)}
             </Text>
           </Box>
         ))}
@@ -99,7 +107,7 @@ export function ValueGrid({
         </Text>
       ))}
       <Inline space="space.150" shouldWrap rowSpace="space.050">
-        {LEGEND.map(([state, mark, text]) => (
+        {LEGEND.filter(([state]) => state !== 'on-hold' || grid.rows.some((r) => r.cells.some((c) => c.state === state))).map(([state, mark, text]) => (
           <Inline key={state} space="space.050" alignBlock="center">
             <Box xcss={swatch} backgroundColor={STATE_BACKGROUND[state]}>
               <Inline alignInline="center">

@@ -37,14 +37,13 @@ import { Line } from './Line';
 import { ModeledCases } from './ModeledCases';
 import { NewUpdate } from './NewUpdate';
 import { NewVersion } from './NewVersion';
+import { NextStep } from './NextStep';
 import { PasteResult } from './PasteResult';
 import { Person } from './Person';
 import { ReleaseRisks } from './ReleaseRisks';
 import { RetestTasks } from './RetestTasks';
 import { StartOver } from './StartOver';
-import { Stats } from './Stat';
 import { ValueEditor } from './ValueEditor';
-import { ValueMap } from './ValueMap';
 
 const assumedIn = (rows: ReadonlyArray<{ state: CaseState }>) => rows.filter((r) => r.state === 'carried-forward-under-assumption').length;
 
@@ -189,6 +188,17 @@ export function UpdatePanel({
       : { kept, runs: review?.newRunsNeeded ?? 0, held, assumed: assumedIn(review?.view.rows ?? []) };
   const perDay = review?.pace?.runsPerDay;
   const track = perDay ? { days: trackDays(shown.runs, perDay), all: trackDays(total * 2, perDay) } : null;
+  const rests = [
+    shown.assumed === 0
+      ? ''
+      : `${shown.kept === 1 ? 'It counts' : shown.assumed === shown.kept ? `All ${shown.kept} count` : `${shown.assumed} of the ${shown.kept} ${shown.assumed === 1 ? 'counts' : 'count'}`} by assumption: an engineer accepted a range.`,
+    trying && shown.held > 0 ? `${shown.held} ${shown.held === 1 ? 'test is' : 'tests are'} on hold, because a run failed.` : '',
+    track && shown.runs > 0
+      ? `At ${perDay} ${perDay === 1 ? 'run' : 'runs'} a day, the new runs take ${track.days} ${track.days === 1 ? 'day' : 'days'} on the test track${track.days < track.all ? `, not ${track.all}` : ''}.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   // In plain words, also for a value that is only being tried.
   const plain = maps.flatMap((m) => plainChange(m, trying && m === map ? Number(text) : m.proposed) ?? []);
   const labels = new Map(review?.view.rows.map((r) => [r.caseId, r.caseLabel]));
@@ -232,7 +242,7 @@ export function UpdatePanel({
         <Stack space="space.300">
           <Stack space="space.150">
             <Stack space="space.050">
-              <Heading size="medium">
+              <Heading size="large">
                 {trying && at
                   ? `With ${trying}: ${at.supported} of ${total} tests still count, ${at.runsNeeded} new ${at.runsNeeded === 1 ? 'run' : 'runs'}`
                   : review.view.headline}
@@ -243,8 +253,12 @@ export function UpdatePanel({
                   : changes.length > 0
                     ? `${changes.map((c) => `${c.label} ${c.from} to ${c.to}`).join(' · ')}. `
                     : 'No change from the approved software. '}
-                Approved on {review.approval.runs} test runs{review.approval.sample ? '' : `, approval ${review.approval.id}`}.
               </Line>
+              <Line>
+                Before it could be sold, this vehicle passed {total} braking tests{review.approval.runs === total * 2 ? ', two runs each' : ` in ${review.approval.runs} runs`}.
+                That is its approval{review.approval.sample ? '' : ` (${review.approval.id})`}.
+              </Line>
+              {rests && <Line>{rests}</Line>}
               {review.stored ? (
                 <Line>
                   <Link href={`/browse/${review.issueKey ?? ''}`}>{review.issueKey ?? ''}</Link> · revision {review.revision} ·
@@ -258,26 +272,11 @@ export function UpdatePanel({
                   {!ready
                     ? 'Saving works once Warrant is ready.'
                     : spaceMissing
-                      ? 'To save values and create tasks, choose a Jira space at the top and load the sample.'
+                      ? 'To save values and create tasks, choose a Jira space for new work items and load the sample.'
                       : 'Load the sample above to save values and create tasks.'}
                 </Line>
               )}
             </Stack>
-            <Stats
-              items={[
-                { value: `${shown.kept} of ${total}`, label: shown.assumed > 0 ? `tests still count, ${shown.assumed === shown.kept ? 'all' : `${shown.assumed} of them`} by assumption` : 'tests still count' },
-                { value: String(shown.runs), label: shown.runs < total * 2 ? `new runs, instead of ${total * 2}` : 'new runs: none carry over' },
-                ...(track
-                  ? [
-                      {
-                        value: `${track.days} ${track.days === 1 ? 'day' : 'days'}`,
-                        label: `on the test track${track.days < track.all ? `, instead of ${track.all}` : ''}, at ${perDay} ${perDay === 1 ? 'run' : 'runs'} a day`,
-                      },
-                    ]
-                  : []),
-                { value: String(shown.held), label: 'tests on hold' },
-              ]}
-            />
           </Stack>
 
           {review.movedOn && (
@@ -299,21 +298,6 @@ export function UpdatePanel({
             review.view.openVersions.map((v) => (
               <NewVersion key={v.component} version={v} approvalId={review.approval.id} canState={review.stored && review.canEdit} onStated={() => refresh(selected)} />
             ))}
-          {review.view.declarations.map((d) => (
-            <SectionMessage key={d.item} appearance="information" title={`${d.item}: ${d.says}`}>
-              {d.byAccount ? (
-                <Inline space="space.050" alignBlock="center" shouldWrap>
-                  <Text>By</Text>
-                  <Person accountId={d.by} />
-                  <Text>on {d.date}. {d.basis} The answer above rests on this.</Text>
-                </Inline>
-              ) : (
-                <Text>
-                  By {d.by} on {d.date}. {d.basis} The answer above rests on this.
-                </Text>
-              )}
-            </SectionMessage>
-          ))}
           {review.view.activationRangeChanged && (
             <SectionMessage appearance="warning" title="The speed range of emergency braking changed">
               <Text>Warrant does not judge this. A reviewer has to look at it.</Text>
@@ -347,8 +331,25 @@ export function UpdatePanel({
               onChange={setValue}
               onSave={() => void save()}
               onReset={() => setValue(null)}
-            />
+            >
+              {ready && review.stored && selected === 'U-102' && <NextStep loaded={updates.map((u) => `${u.id}:${u.stored}`).join(' ')} />}
+            </ValueEditor>
           )}
+          {review.view.declarations.map((d) => (
+            <SectionMessage key={d.item} appearance="information" title={`${d.item}: ${d.says}`}>
+              {d.byAccount ? (
+                <Inline space="space.050" alignBlock="center" shouldWrap>
+                  <Text>By</Text>
+                  <Person accountId={d.by} />
+                  <Text>on {d.date}. {d.basis} The answer above rests on this.</Text>
+                </Inline>
+              ) : (
+                <Text>
+                  By {d.by} on {d.date}. {d.basis} The answer above rests on this.
+                </Text>
+              )}
+            </SectionMessage>
+          ))}
 
           {/* Where nothing of the change exists on another vehicle, there is nothing to look at. */}
           <Fleet
@@ -367,7 +368,6 @@ export function UpdatePanel({
               <Tab>Add results</Tab>
               <Tab>Assumptions</Tab>
               <Tab>Assessment</Tab>
-              <Tab>All values</Tab>
               <Tab>History</Tab>
               <Tab>Help</Tab>
             </TabList>
@@ -415,9 +415,6 @@ export function UpdatePanel({
                   <ReviewerOnly review={review} what="save an assessment" />
                 )}
               </Box>
-            </TabPanel>
-            <TabPanel>
-              <Box xcss={panel}>{map && <ValueMap map={map} />}</Box>
             </TabPanel>
             <TabPanel>
               <Box xcss={panel}>
