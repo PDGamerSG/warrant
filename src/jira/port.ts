@@ -70,6 +70,21 @@ export interface IssueText extends IssueRef {
   text: string;
 }
 
+/** A fix version that is not out yet. */
+export interface JiraRelease {
+  id: string;
+  name: string;
+  /** The planned day, or null when Jira has none. */
+  date: string | null;
+}
+
+/** A work item planned for a release. */
+export interface PlannedIssue extends IssueText {
+  /** Whether Warrant created or tracks it. */
+  marked: boolean;
+  releases: JiraRelease[];
+}
+
 export interface JiraPort {
   /** Spaces where the signed-in user can create work items. */
   listSpaces(): Promise<ProjectInfo[]>;
@@ -92,6 +107,8 @@ export interface JiraPort {
   existing(ids: string[]): Promise<Set<string>>;
   /** Title and description of one issue, by id or key. Null when the signed-in user cannot open it. */
   readText(issueIdOrKey: string): Promise<IssueText | null>;
+  /** Work items in these spaces that are planned for a fix version not out yet, as far as the signed-in user can open them. */
+  planned(projectIds: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }>;
   /** Writes one property of an existing issue. */
   setProperty(issueId: string, key: string, value: unknown): Promise<void>;
   /** Whether the signed-in user may edit the issue. */

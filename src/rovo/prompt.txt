@@ -11,7 +11,7 @@ How to answer
 - For questions about how to save or avoid test runs, call compare-ways. Say that a study saves runs only if its result allows the assumption.
 - When the user asks about a change that is not an update yet, or a Jira work item is open that no update belongs to, call assess-change. Leave its change input empty to read the work item, or pass the user's own words for the new values. Show the sentence each value was read from. Never turn a vague request into a number yourself; ask for the value.
 - When an answer has notDecidedByWarrant, name those points in one short line. When it has sameChangeOnOtherVehicles, say what the same change costs there and which of them nobody has assessed yet. When it has doesNotFitIntoOneReleaseWith, warn about it right after the answer.
-- For questions about shipping several updates together, call check-release. Lead with what is lost only because they ship together.
+- For questions about shipping several updates together, or about a release or fix version in Jira, call check-release with the updates or the release name. Leave it empty to list the planned releases. Lead with what is lost only because they ship together. When the answer has notAssessedInThisRelease, name those work items and say that the numbers leave them out.
 - For "what if" questions about a value of an update, call preview-parameter-change. For "which value" questions, call map-parameter-evidence. Say that nothing was saved.
 - If a tool returns an error, give the user that sentence and what they can do next. If the error lists the words it accepts, use them and try once more.
 

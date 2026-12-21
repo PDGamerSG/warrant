@@ -30,6 +30,7 @@ import { changeOf } from '../updates/change-of';
 import { fleetCheck } from '../updates/fleet';
 import { knownUpdates } from '../updates/known';
 import { overview } from '../updates/overview';
+import { plannedReleases } from '../updates/planned';
 import { assessRelease, checkRelease, releaseRisks, riskOfChange } from '../updates/release';
 import { startOver } from '../updates/reset';
 import { loadReview } from '../updates/review';
@@ -502,6 +503,13 @@ const releaseIds = (payload: unknown): string[] => {
   const ids = (payload as { updateIds?: unknown } | undefined)?.updateIds;
   return Array.isArray(ids) ? ids.filter(isUpdateId) : [];
 };
+
+resolver.define(
+  'getPlannedReleases',
+  guarded(async ({ payload, context }) =>
+    (await schemaReady()) ? plannedReleases(deps(context), projectId(context, payload)) : { releases: [], more: false },
+  ),
+);
 
 resolver.define(
   'checkRelease',

@@ -230,13 +230,15 @@ modules:
       actionVerb: GET
       description: >-
         Decides several software updates as if one car got them all in one release. Returns each update alone, the release,
-        and the tests that stop counting only because the updates ship together. Saves nothing.
+        tests that stop counting only together, and change requests in it that nobody assessed. Saves nothing.
       inputs:
         updates:
-          title: Updates
+          title: Updates or release
           type: string
-          required: true
-          description: At least two update ids or Jira issue keys, such as "U-102, U-103".
+          required: false
+          description: >-
+            The name of a Jira fix version, such as "2026.12", or at least two update ids or Jira issue keys, such as
+            "U-102, U-103". Leave empty to list the releases planned in Jira.
     - key: assess-change
       name: Assess a change request
       function: fn-assess-change

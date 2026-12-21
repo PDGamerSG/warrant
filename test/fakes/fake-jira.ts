@@ -11,8 +11,10 @@ import {
   type IssueView,
   type IssueTypeInfo,
   type JiraPort,
+  type PlannedIssue,
   type ProjectInfo,
 } from '../../src/jira/port';
+import { openVersions, type FixVersion } from '../../src/jira/versions';
 
 export interface FakeIssue extends IssueRef {
   fields: Record<string, unknown>;
@@ -152,6 +154,22 @@ export class FakeJira implements JiraPort {
   async readText(idOrKey: string): Promise<IssueText | null> {
     const i = this.issues.find((x) => (x.id === idOrKey || x.key === idOrKey) && !this.hidden.has(x.id) && !this.deleted.has(x.id));
     return i ? { id: i.id, key: i.key, projectId: this.project.id, summary: String(i.fields.summary), text: adfText(i.fields.description) } : null;
+  }
+
+  async planned(projectIds: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }> {
+    const issues = this.issues
+      .filter((i) => projectIds.includes(this.project.id) && !this.hidden.has(i.id) && !this.deleted.has(i.id))
+      .map((i) => ({
+        id: i.id,
+        key: i.key,
+        projectId: this.project.id,
+        summary: String(i.fields.summary),
+        text: adfText(i.fields.description),
+        marked: i.properties[OPERATION_PROPERTY] !== undefined,
+        releases: openVersions(i.fields.fixVersions as FixVersion[] | undefined),
+      }))
+      .filter((i) => i.releases.length > 0);
+    return { issues, more: false };
   }
 
   async setProperty(issueId: string, key: string, value: unknown): Promise<void> {

@@ -91,10 +91,11 @@ function decideTogether(reviews: Decided[], { change }: MergedRelease): NonNulla
   };
 }
 
-async function openTogether(deps: AccessDeps, updateIds: string[]): Promise<{ ok: true; reviews: Review[] } | { ok: false; error: string }> {
+type Together = { ok: true; reviews: Review[] } | { ok: false; error: string };
+
+async function openTogether(deps: AccessDeps, updateIds: string[]): Promise<Together> {
   const ids = [...new Set(updateIds)].sort((a, b) => byId({ id: a }, { id: b }));
   if (ids.length < 2) return { ok: false, error: 'Choose at least two updates.' };
-  if (ids.length > MOST_IN_RELEASE) return { ok: false, error: `Choose at most ${MOST_IN_RELEASE} updates.` };
   const open = await visibleUpdates(deps, await deps.store.listUpdates());
   const updates: StoredUpdate[] = [];
   for (const id of ids) {
@@ -102,6 +103,12 @@ async function openTogether(deps: AccessDeps, updateIds: string[]): Promise<{ ok
     if (!update) return { ok: false, error: `There is no update ${id} that you can open in Jira.` };
     updates.push(update);
   }
+  return decidable(deps, updates);
+}
+
+/** Reads the reviews of updates that can be decided as one release. */
+async function decidable(deps: AccessDeps, updates: StoredUpdate[]): Promise<Together> {
+  if (updates.length > MOST_IN_RELEASE) return { ok: false, error: `Warrant decides at most ${MOST_IN_RELEASE} updates as one release.` };
   if (new Set(updates.map((u) => u.approvalId)).size > 1) {
     return { ok: false, error: 'These updates belong to different approvals. A release is checked against one approval at a time.' };
   }
@@ -115,26 +122,31 @@ async function openTogether(deps: AccessDeps, updateIds: string[]): Promise<{ ok
 /** Decides several updates as one release, beside each of them alone. Saves nothing. */
 export async function checkRelease(deps: AccessDeps, updateIds: string[]): Promise<ReleaseOutcome> {
   const opened = await openTogether(deps, updateIds);
-  if (!opened.ok) return opened;
-  const { reviews } = opened;
+  return opened.ok ? { ok: true, release: releaseView(opened.reviews) } : opened;
+}
+
+/** The same for updates of one approval that the caller has checked the viewer can open. One update is a release too. */
+export async function decideRelease(deps: AccessDeps, updates: StoredUpdate[]): Promise<ReleaseOutcome> {
+  const opened = await decidable(deps, [...updates].sort(byId));
+  return opened.ok ? { ok: true, release: releaseView(opened.reviews) } : opened;
+}
+
+function releaseView(reviews: Review[]): ReleaseView {
   const { catalog } = reviews[0]!;
   const merged = mergeOf(reviews);
   return {
-    ok: true,
-    release: {
-      approvalId: catalog.approval.id,
-      approvalName: catalog.approval.name,
-      parts: reviews.map((r) => ({
-        updateId: r.update.id,
-        issueKey: r.update.issueKey,
-        summary: r.update.summary,
-        kept: keptIn(r.result.cases),
-        total: r.result.cases.length,
-        runsNeeded: runsNeeded(r.result.cases),
-      })),
-      conflicts: merged.conflicts.map((c) => conflictText(catalog, c)),
-      together: merged.conflicts.length > 0 ? null : decideTogether(reviews, merged),
-    },
+    approvalId: catalog.approval.id,
+    approvalName: catalog.approval.name,
+    parts: reviews.map((r) => ({
+      updateId: r.update.id,
+      issueKey: r.update.issueKey,
+      summary: r.update.summary,
+      kept: keptIn(r.result.cases),
+      total: r.result.cases.length,
+      runsNeeded: runsNeeded(r.result.cases),
+    })),
+    conflicts: merged.conflicts.map((c) => conflictText(catalog, c)),
+    together: merged.conflicts.length > 0 ? null : decideTogether(reviews, merged),
   };
 }
 

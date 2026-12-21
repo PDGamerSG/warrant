@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Button, DynamicTable, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { OverviewRow } from '../updates/overview';
 import { api, failed, message } from './api';
+import { PlannedReleases } from './PlannedReleases';
 import { Release } from './Release';
 import { Stats } from './Stat';
 
@@ -24,6 +25,8 @@ export function Overview({
 }) {
   const [rows, setRows] = useState<OverviewRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Updates of a planned release to look at more closely. */
+  const [look, setLook] = useState<string[] | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -133,7 +136,8 @@ export function Overview({
         }))}
       />
       <Text>Finished means that every test still counts and the saved UN R156 assessment is current.</Text>
-      {release && !release.asked && rows.length > 1 && <Release rows={rows} {...release} />}
+      {release && <PlannedReleases spaceId={release.spaceId} onLook={setLook} />}
+      {release && !release.asked && rows.length > 1 && <Release key={look?.join(' ')} rows={rows} {...release} asked={look} />}
     </Stack>
   );
 }

@@ -19,7 +19,8 @@ import { confirmTasks, TASKABLE, type TaskOutcome } from '../tasks/confirm';
 import { visibleUpdates } from '../updates/access';
 import { changeOf } from '../updates/change-of';
 import { fleetCheck, type FleetRow } from '../updates/fleet';
-import { checkRelease, listed, releaseRisks, riskOfChange, type ReleaseRisk } from '../updates/release';
+import { plannedReleases, type PlannedRelease } from '../updates/planned';
+import { checkRelease, decideRelease, listed, releaseRisks, riskOfChange, type ReleaseRisk } from '../updates/release';
 import { loadReview, type Review } from '../updates/review';
 import { openCatalogs, readAgainst, readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
 import { toCaseDetails } from '../view/case-detail';
@@ -321,17 +322,47 @@ export async function compareWays(deps: AnswerDeps, payload: ActionPayload) {
   };
 }
 
-/** What several updates come to when one car gets them all. */
+/** The planned releases a text names. "2026.12" names "Release 2026.12". */
+function releasesNamed(text: string, releases: PlannedRelease[]): PlannedRelease[] {
+  const plain = (s: string) => s.toLowerCase().replace(/\b(?:the|release|version|fix version)\b/g, ' ').replace(/[^a-z0-9.]+/g, ' ').trim();
+  const wanted = plain(text);
+  return wanted ? releases.filter((r) => plain(r.name) === wanted || r.name.toLowerCase() === text.toLowerCase()) : [];
+}
+
+const releaseSummary = (r: PlannedRelease) => ({
+  release: r.name,
+  planned: r.date ?? 'no date in Jira',
+  updates: r.approvals.flatMap((a) => a.updateIds),
+  ...(r.approvals.length === 1 && { supportedCases: r.approvals[0]!.kept, cases: r.approvals[0]!.total, newRunsNeeded: r.approvals[0]!.runsNeeded }),
+  ...(r.approvals.length > 1 && { byApproval: r.approvals.map((a) => ({ approval: a.approvalName, supportedCases: a.kept, cases: a.total, newRunsNeeded: a.runsNeeded })) }),
+  notAssessed: r.notAssessed.length,
+});
+
+/** What several updates come to when one car gets them all, named one by one or by their Jira version. */
 export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayload) {
   const open = await openUpdates(deps);
-  const ids = updateNames(words(payload.updates)).map((name) => open.find((u) => u.issueKey.toLowerCase() === name.toLowerCase())?.id ?? name);
+  const text = words(payload.updates);
+  let ids = updateNames(text).map((name) => open.find((u) => u.issueKey.toLowerCase() === name.toLowerCase())?.id ?? name);
+  let release: PlannedRelease | undefined;
   if (new Set(ids).size < 2) {
+    const { releases } = await plannedReleases(deps, null);
+    const named = releasesNamed(text, releases);
+    if (named.length > 1) return { error: `More than one release has that name. Name its updates instead: ${named.map((r) => listed(r.approvals.flatMap((a) => a.updateIds))).join('; or ')}.` };
+    [release] = named;
+    if (!release && !text && releases.length > 0) {
+      return { plannedReleases: releases.map(releaseSummary), saved: false, note: 'These are the releases planned in Jira. For the tests of one, call check-release with its name.' };
+    }
+    if (release && release.approvals.length !== 1) return { ...releaseSummary(release), ...notAssessedIn(release), saved: false };
+    if (release) ids = release.approvals[0]!.updateIds;
+  }
+  if (!release && new Set(ids).size < 2) {
     return { error: open.length > 1 ? `Name at least two updates. You can open ${listed(open.map((u) => u.id))}.` : 'There are not two updates that you can open in Jira.' };
   }
-  const checked = await checkRelease(deps, ids);
+  const checked = release ? await decideRelease(deps, open.filter((u) => ids.includes(u.id))) : await checkRelease(deps, ids);
   if (!checked.ok) return { error: checked.error };
   const { parts, conflicts, together, approvalName } = checked.release;
   return {
+    ...(release && { release: release.name, planned: release.date ?? 'no date in Jira' }),
     approval: approvalName,
     alone: parts.map((p) => ({ update: p.updateId, issue: p.issueKey, summary: p.summary, supportedCases: p.kept, cases: p.total, newRunsNeeded: p.runsNeeded })),
     ...(conflicts.length > 0 && { contradictions: conflicts }),
@@ -342,9 +373,10 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
         cases: together.total,
         newRunsNeeded: together.runsNeeded,
         casesOnHold: together.onHold,
-        casesThatLoseEvidenceOnlyTogether: together.lost.map((c) => ({ case: c.caseLabel, why: c.why })),
+        casesThatLoseEvidenceOnlyTogether: parts.length > 1 ? together.lost.map((c) => ({ case: c.caseLabel, why: c.why })) : [],
       },
     }),
+    ...(release && notAssessedIn(release)),
     saved: false,
     note:
       conflicts.length > 0
@@ -352,6 +384,10 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
         : 'Nothing was saved. To plan the runs of the release, assess it as one update on the Warrant page, under All updates.',
   };
 }
+
+/** Change requests in the release that Warrant has not assessed. They are not part of the numbers. */
+const notAssessedIn = (r: PlannedRelease) =>
+  r.notAssessed.length > 0 ? { notAssessedInThisRelease: r.notAssessed.map((n) => `${n.issueKey} ${n.summary} (${n.names.join('; ')})`) } : {};
 
 /** What the regulation also asks for, so that no answer sounds like the whole of it. */
 function openPoints(catalog: Catalog, to: Build) {

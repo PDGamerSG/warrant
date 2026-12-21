@@ -77,6 +77,37 @@ describe('several updates in one release', () => {
     expect(answer).toEqual({ error: 'There is no update U-103 that you can open in Jira.' });
   });
 
+  describe('named by its Jira version', () => {
+    const planned = async () => {
+      const f = await withWarning();
+      const version = { id: '501', name: 'Release 2026.12', releaseDate: '2026-12-18' };
+      for (const id of ['U-102', 'U-103']) f.jira.byKey((await issueOf(f, id)).issueKey).fields.fixVersions = [version];
+      const request = f.jira.write('Look further ahead', 'Change the highest active speed from 60 km/h to 70 km/h.');
+      request.fields.fixVersions = [version];
+      return { f, request };
+    };
+
+    it('decides every update in it, and names the change requests nobody assessed', async () => {
+      const { f, request } = await planned();
+      for (const updates of ['Release 2026.12', '2026.12', 'the release 2026.12?']) {
+        expect(await checkReleaseAnswer(f.deps, { updates })).toMatchObject({
+          release: 'Release 2026.12',
+          planned: '2026-12-18',
+          alone: { length: 2 },
+          inOneRelease: { supportedCases: 0, newRunsNeeded: 20 },
+          notAssessedInThisRelease: [`${request.key} Look further ahead (Highest active speed: 60 km/h to 70 km/h)`],
+        });
+      }
+    });
+
+    it('lists the planned releases when none is named', async () => {
+      const { f } = await planned();
+      expect(await checkReleaseAnswer(f.deps, {})).toMatchObject({
+        plannedReleases: [{ release: 'Release 2026.12', planned: '2026-12-18', updates: ['U-102', 'U-103'], supportedCases: 0, cases: 10, newRunsNeeded: 20, notAssessed: 1 }],
+      });
+    });
+  });
+
   it('gives the contradiction instead of an answer', async () => {
     const f = await loaded();
     await createUpdate(f.deps, PLAN, SAMPLE_CATALOG, { title: 'Earlier still', edits: { 'aeb.ttc_brake_s': 1.0 }, components: {}, retryOf: null });

@@ -18,10 +18,15 @@ import {
   type IssueTypeInfo,
   type IssueView,
   type JiraPort,
+  type PlannedIssue,
   type ProjectInfo,
 } from './port';
+import { openVersions, type FixVersion } from './versions';
 
 type Route = ReturnType<typeof route>;
+
+/** Work items read for the releases of a page. */
+const MOST_PLANNED = 300;
 
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 
@@ -211,6 +216,43 @@ export class ForgeJira implements JiraPort {
       if (error instanceof JiraError && (error.status === 404 || error.status === 403)) return null;
       throw error;
     }
+  }
+
+  async planned(projectIds: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }> {
+    const ids = projectIds.filter((id) => /^\d+$/.test(id));
+    if (ids.length === 0) return { issues: [], more: false };
+    const issues: PlannedIssue[] = [];
+    let nextPageToken: string | undefined;
+    do {
+      const page = await call<{
+        issues?: Array<{
+          id: string;
+          key: string;
+          fields?: { summary?: string; description?: unknown; project?: { id?: string }; fixVersions?: FixVersion[] };
+          properties?: Record<string, unknown>;
+        }>;
+        nextPageToken?: string;
+      }>('POST', route`/rest/api/3/search/jql`, {
+        jql: `project in (${ids.join(', ')}) AND fixVersion in unreleasedVersions() ORDER BY created DESC`,
+        fields: ['summary', 'description', 'project', 'fixVersions'],
+        properties: [OPERATION_PROPERTY],
+        maxResults: 100,
+        ...(nextPageToken && { nextPageToken }),
+      });
+      for (const issue of page.issues ?? []) {
+        issues.push({
+          id: issue.id,
+          key: issue.key,
+          projectId: issue.fields?.project?.id ?? '',
+          summary: issue.fields?.summary ?? '',
+          text: adfText(issue.fields?.description),
+          marked: issue.properties?.[OPERATION_PROPERTY] !== undefined,
+          releases: openVersions(issue.fields?.fixVersions),
+        });
+      }
+      nextPageToken = page.nextPageToken;
+    } while (nextPageToken && issues.length < MOST_PLANNED);
+    return { issues, more: nextPageToken !== undefined };
   }
 
   async setProperty(issueId: string, key: string, value: unknown): Promise<void> {
