@@ -14,6 +14,7 @@ import ForgeReconciler, {
   useProductContext,
 } from '@forge/react';
 import { router } from '@forge/bridge';
+import type { RequestSummary } from '../updates/request-panel';
 import type { IssueSummary } from '../view/issue-summary';
 import { api, failed, message } from './api';
 import { STATE_APPEARANCE } from './appearance';
@@ -110,8 +111,51 @@ function ApprovalSummaryView({ s }: { s: Extract<IssueSummary, { kind: 'approval
   );
 }
 
+const TO_TRACK = 'Nothing is saved. To see more or to track this change, choose Assess braking tests in the ••• menu.';
+
+function RequestSummaryView({ s }: { s: Extract<RequestSummary, { kind: 'request' }> }) {
+  return (
+    <Stack space="space.100">
+      {s.answers.map((a) => (
+        <Stack key={a.approvalName} space="space.050">
+          <Text>
+            <Strong>{a.headline}</Strong>
+          </Text>
+          <Text>
+            {a.approvalName}.{a.rests ? ` ${a.rests}` : ''}
+          </Text>
+          {a.notWith.length > 0 && <Text>Does not fit into one release with {a.notWith.join(', ')} as it is.</Text>}
+        </Stack>
+      ))}
+      <Text>
+        {s.changes.join('; ')}. Read from “{s.readFrom.join('” and “')}”.
+      </Text>
+      {s.warnings.map((w) => (
+        <Text key={w}>{w}</Text>
+      ))}
+      <Text>{TO_TRACK}</Text>
+    </Stack>
+  );
+}
+
+function QuestionView({ s }: { s: Extract<RequestSummary, { kind: 'question' }> }) {
+  return (
+    <Stack space="space.100">
+      <Text>
+        <Strong>Which value is meant?</Strong>
+      </Text>
+      {s.asks.map((a) => (
+        <Text key={`${a.label} ${a.why}`}>
+          {a.label}: {a.why} “{a.quote}”
+        </Text>
+      ))}
+      <Text>Write the new value into this work item, or enter it with Assess braking tests in the ••• menu.</Text>
+    </Stack>
+  );
+}
+
 function App() {
-  const [summary, setSummary] = useState<IssueSummary | null | undefined>(undefined);
+  const [summary, setSummary] = useState<IssueSummary | RequestSummary | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -123,7 +167,9 @@ function App() {
 
   if (error) return <Text>{error}</Text>;
   if (summary === undefined) return <Spinner size="small" label="Reading the evidence" />;
-  if (summary === null) return <Text>Warrant has no record of this work item.</Text>;
+  if (summary === null) return <Text>This work item names no braking value or component of an approval. If it changes braking software, write what changes, such as the old and the new value.</Text>;
+  if (summary.kind === 'request') return <RequestSummaryView s={summary} />;
+  if (summary.kind === 'question') return <QuestionView s={summary} />;
   if (summary.kind === 'approval') return <ApprovalSummaryView s={summary} />;
   return summary.kind === 'update' ? <UpdateSummaryView s={summary} /> : <TaskSummaryView s={summary} />;
 }

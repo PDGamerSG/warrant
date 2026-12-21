@@ -49,6 +49,7 @@ import { editableParameters, isUpdateId, parseEdits } from '../view/edits';
 import { toCaseDetails } from '../view/case-detail';
 import { toHistory } from '../view/history';
 import { notDecided } from '../view/not-decided';
+import { requestSummary } from '../updates/request-panel';
 import { issueSummary } from '../view/issue-summary';
 import { toMapView } from '../view/map-view';
 import {
@@ -728,7 +729,8 @@ resolver.define(
     const summary = await issueSummary(d.store, String(id));
     // A re-test task may be visible to someone who cannot open the update it belongs to.
     if (summary && summary.kind !== 'approval' && !(await openUpdate(d, summary.updateId)).ok) return { summary: null };
-    return { summary };
+    // Not tracked: the answer for what its text asks for, so that nobody has to look for it.
+    return { summary: summary ?? (await requestSummary(d, String(id))) };
   }),
 );
 

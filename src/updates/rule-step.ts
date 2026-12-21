@@ -15,8 +15,9 @@ import { OPERATION_PROPERTY } from '../jira/port';
 import { withUnit } from '../view/format';
 import { issueSummary } from '../view/issue-summary';
 import { notDecided } from '../view/not-decided';
+import { namedTogether } from '../view/test-names';
 import type { AccessDeps } from './access';
-import { readForBraking, readWithComments, type ReadChange } from './read-change';
+import { readForBraking, readWithComments, type IssueWords, type ReadChange } from './read-change';
 import { restsOnAssumptions, type TrialView } from './trial';
 import { catalogsInUse, changeIn, readWorkItem, tryChange } from './work-item';
 
@@ -30,7 +31,6 @@ export interface RuleStepAnswer {
 
 /** Remembers which answer was written last, so an edit elsewhere in the text brings no second comment. */
 const COMMENT_PROPERTY = 'warrant-comment';
-const MOST_LISTED = 12;
 
 export interface Fit {
   catalog: Catalog;
@@ -46,14 +46,12 @@ export const answerComment = (answers: ReadonlyArray<Fit & { trial: TrialView }>
 ];
 
 function answerLines({ catalog, read }: Fit, trial: TrialView): string[] {
-  const listed = trial.open.slice(0, MOST_LISTED).map((c) => c.caseLabel);
-  const more = trial.open.length - listed.length;
   const rests = restsOnAssumptions(trial.kept, trial.assumed);
   const questions = notDecided(catalog, catalog.baseline, applyChange(catalog.baseline, changeIn(read), 'not-saved', 0));
   return [
     `${catalog.approval.name}: ${trial.headline}.${rests ? ` ${rests}` : ''}`,
     `Read from “${[...new Set(read.changes.map((c) => c.quote))].join('” and “')}”: ${trial.changes.join('; ')}.`,
-    ...(listed.length > 0 ? [`Tests that no longer count: ${listed.join('; ')}${more > 0 ? `; and ${more} more` : ''}.`] : []),
+    ...(trial.open.length > 0 ? [`Tests that no longer count: ${namedTogether(trial.open.map((c) => c.caseLabel))}.`] : []),
     ...read.warnings,
     ...(questions.length > 0 ? [`Not decided here: ${questions.map((q) => q.title.toLowerCase()).join('; ')}.`] : []),
   ];
@@ -122,6 +120,15 @@ export async function commentOnce(deps: AccessDeps, issueId: string, lines: stri
   return true;
 }
 
+/** The approvals a text can be answered for, and those with an open question. */
+export function fitsOf(catalogs: readonly Catalog[], words: IssueWords): { clear: Fit[]; unclear: Fit[] } {
+  const fits = catalogs.map((catalog): Fit => ({ catalog, read: readWithComments(words, catalog, readForBraking) }));
+  const readable = fits.filter((f) => f.read.changes.length > 0 && f.read.unclear.length === 0);
+  // A text that says where the value starts is about the vehicles that have that value.
+  const meant = readable.filter((f) => f.read.startElsewhere === 0);
+  return { clear: meant.length > 0 ? meant : readable, unclear: fits.filter((f) => f.read.unclear.length > 0) };
+}
+
 export async function ruleStep(deps: AccessDeps, issueIdOrKey: string): Promise<RuleStepAnswer> {
   const item = await readWorkItem(deps, issueIdOrKey);
   if (!item.ok) throw new Error(`${item.error} The step runs as the user of its connection.`);
@@ -135,12 +142,7 @@ export async function ruleStep(deps: AccessDeps, issueIdOrKey: string): Promise<
   const [text, comments] = await Promise.all([deps.jira.readText(item.issue.id), deps.jira.commentsOf([item.issue.id])]);
   const words = { summary: text?.summary ?? '', text: text?.text ?? '', comments: comments.get(item.issue.id) ?? [] };
   const catalogs = await catalogsInUse(deps);
-  const fits = catalogs.map((catalog): Fit => ({ catalog, read: readWithComments(words, catalog, readForBraking) }));
-  const readable = fits.filter((f) => f.read.changes.length > 0 && f.read.unclear.length === 0);
-  // A text that says where the value starts is about the vehicles that have that value.
-  const meant = readable.filter((f) => f.read.startElsewhere === 0);
-  const clear = meant.length > 0 ? meant : readable;
-  const unclear = fits.filter((f) => f.read.unclear.length > 0);
+  const { clear, unclear } = fitsOf(catalogs, words);
   if (clear.length > 0) {
     const trials = await Promise.all(clear.map((f) => tryChange(deps, f.catalog, changeIn(f.read))));
     const newRuns = trials.reduce((n, t) => n + t.runsNeeded, 0);
