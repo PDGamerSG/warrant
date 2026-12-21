@@ -63,7 +63,11 @@ function sentence(e: HistoryEntry, catalog: Catalog): string {
       return `Added assumption ${e.subject}: ${p?.label ?? d.parameter} ${d.lo}–${d.hi}${p?.unit ? ` ${p.unit}` : ''}.`;
     }
     case 'assumption-withdrawn':
-      return `Withdrew assumption ${e.subject}: ${d.reason}`;
+      return `Withdrew ${e.subject.startsWith('VS-') ? '' : 'assumption '}${e.subject}: ${d.reason}`;
+    case 'version-stated': {
+      const c = catalog.components.find((x) => x.key === d.component);
+      return `Stated that ${(c?.label ?? String(d.component)).toLowerCase()} ${d.to} changes nothing else in braking (${e.subject}).`;
+    }
     case 'pace-set':
       return `Set the pace on the track: ${several(Number(d.runsPerDay), 'run', 'runs')} a day, ${several(Number(d.daysAfter), 'working day', 'working days')} after the last run.`;
     case 'assessment-saved':

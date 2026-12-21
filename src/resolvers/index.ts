@@ -8,6 +8,7 @@ import { SAMPLE_PACE, paceOf, setPace } from '../approvals/pace';
 import { approvedSoftware } from '../approvals/approved';
 import { loadCatalog, originalCatalog } from '../approvals/load';
 import { checkApproval, createApproval } from '../approvals/setup';
+import { addStatement } from '../approvals/statements';
 import { SAMPLE_APPROVAL_ID } from '../approvals/subjects';
 import { runsNeeded } from '../engine/effort';
 import { evaluateUpdate, type EvaluateInput } from '../engine/evaluate';
@@ -43,7 +44,7 @@ import { loadReview } from '../updates/review';
 import { rebaseUpdate, saveRevision } from '../updates/revisions';
 import { readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
 import { toApprovalView, toApprovedHistory } from '../view/approval-view';
-import { toAssumptionRows } from '../view/assumption-view';
+import { toAssumptionRows, toStatementRows } from '../view/assumption-view';
 import { editableParameters, isUpdateId, parseEdits } from '../view/edits';
 import { toCaseDetails } from '../view/case-detail';
 import { toHistory } from '../view/history';
@@ -221,6 +222,7 @@ resolver.define(
         pace: { ...SAMPLE_PACE, example: true },
         movedOn: null,
         assumptions: toAssumptionRows(SAMPLE_CATALOG, NO_STORED_EVIDENCE, result, input.asOf),
+        statements: [],
         records: [],
         tasks: {},
         taskable: [],
@@ -251,6 +253,7 @@ resolver.define(
           ? { rxswin: newest.approval.rxswin, build: newest.baseline.id }
           : null,
       assumptions: toAssumptionRows(catalog, stored, result, input.asOf),
+      statements: toStatementRows(catalog, stored, input.asOf),
       records: toRecordViews(records, review, signatures).map((r) => ({ ...r, mine: r.reviewer === d.actor })),
       ...(catalog.approval.id === SAMPLE_APPROVAL_ID && examplesFor(review.revision.buildId)),
       tasks: Object.fromEntries(
@@ -387,6 +390,17 @@ resolver.define(
     if (!request.ok) return request;
     const editor = await approvalEditor(d, opened.catalog.approval.id);
     return editor.ok ? addAssumption(d, opened.catalog, request) : editor;
+  }),
+);
+
+resolver.define(
+  'addStatement',
+  guarded(async ({ payload, context }) => {
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    const opened = await openApproval(d, payload);
+    if ('error' in opened) return { ok: false, error: opened.error };
+    return addStatement(d, opened.catalog, (payload ?? {}) as { component?: unknown; to?: unknown; basis?: unknown });
   }),
 );
 

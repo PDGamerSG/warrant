@@ -5,7 +5,8 @@ import type { Assumption } from '../engine/types';
 import { influencesGroup } from '../engine/evaluate';
 import { ALL_GROUPS } from '../engine/regulation';
 import type { Store } from '../store/types';
-import { allAssumptions, today, type Catalog } from './catalog';
+import { allAssumptions, allStatements, today, type Catalog } from './catalog';
+import { splitEntries } from './load';
 
 export interface AssumptionDeps {
   store: Store;
@@ -68,8 +69,9 @@ export async function withdrawAssumption(
 ): Promise<AssumptionOutcome> {
   const { store } = deps;
   const approvalId = catalog.approval.id;
-  const [assumptions, withdrawals] = await Promise.all([store.listAssumptions(approvalId), store.listWithdrawals(approvalId)]);
-  const found = allAssumptions(catalog, { assumptions, withdrawals }).find((a) => a.id === request.assumptionId);
+  const [entries, withdrawals] = await Promise.all([store.listAssumptions(approvalId), store.listWithdrawals(approvalId)]);
+  const { assumptions, statements } = splitEntries(entries);
+  const found = [...allAssumptions(catalog, { assumptions, withdrawals }), ...allStatements({ statements, withdrawals })].find((a) => a.id === request.assumptionId);
   if (!found) return { ok: false, error: `${request.assumptionId} is not an assumption of this approval.` };
   const date = today(deps.nowMs());
   const withdrawn = !found.withdrawnAt && (await store.insertWithdrawal(approvalId, { ...request, reviewer: deps.actor, date }));

@@ -236,8 +236,8 @@ export function parseAssumptionRequest(payload: unknown, catalog: Catalog): Pars
 export function parseWithdrawRequest(payload: unknown): Parsed<{ assumptionId: string; reason: string }> {
   const body = (payload ?? {}) as { assumptionId?: unknown; reason?: unknown };
   const assumptionId = text(body.assumptionId, 64);
-  if (!/^EQ-\d{1,6}$/.test(assumptionId)) return { ok: false, error: 'Unknown assumption. Reload the page.' };
+  if (!/^(?:EQ|VS)-\d{1,6}$/.test(assumptionId)) return { ok: false, error: 'Unknown assumption. Reload the page.' };
   const reason = text(body.reason, 1000);
-  if (reason.length < 10) return { ok: false, error: 'Say why the assumption no longer holds, in at least 10 characters.' };
+  if (reason.length < 10) return { ok: false, error: 'Say why it no longer holds, in at least 10 characters.' };
   return { ok: true, assumptionId, reason };
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Assumption } from '../../src/engine/types';
 import { addAssumption, withdrawAssumption } from '../../src/approvals/assumptions';
 import { today } from '../../src/approvals/catalog';
 import { saveAssessment } from '../../src/records/assessment';
@@ -37,7 +38,7 @@ describe('adding an assumption', () => {
       byAccount: true,
       approvedAt: '2026-12-01',
     });
-    expect(Object.keys(stored!.baseline)).not.toContain('ivi.theme');
+    expect(Object.keys((stored as Assumption).baseline)).not.toContain('ivi.theme');
   });
 
   it('does not apply after its last day', async () => {

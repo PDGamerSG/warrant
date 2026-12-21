@@ -77,6 +77,10 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
     return def?.declaration ? [`${def.label}: declared by ${def.declaration.by} on ${def.declaration.date}. ${def.declaration.basis}`] : [];
   });
 
+  const stated = (snapshot.statements ?? []).map(
+    (s) => `${item(s.component)?.label ?? s.component} ${s.from} to ${s.to}: ${s.byAccount ? 'a reviewer named in Warrant' : s.reviewer} stated on ${s.approvedAt} that nothing else in braking changed (${s.id}). ${s.basis}`,
+  );
+
   const blocks: DossierBlock[] = [
     { kind: 'title', text: `Evidence dossier for software update ${record.updateId}` },
     { kind: 'text', text: summary, strong: true },
@@ -110,7 +114,7 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
       widths: [0.5, 0.25, 0.25],
       rows: update.changes.map((c) => [`${item(c.key)?.label ?? c.key} (${c.key})`, withUnit(c.from, unit(c.key)), withUnit(c.to, unit(c.key))]),
     },
-    ...declared.map((text): DossierBlock => ({ kind: 'text', text })),
+    ...[...declared, ...stated].map((text): DossierBlock => ({ kind: 'text', text })),
     { kind: 'text', text: `Reason given: ${answers.rationale}` },
 
     { kind: 'heading', text: '3. The answer' },

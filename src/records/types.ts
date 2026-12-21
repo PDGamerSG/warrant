@@ -1,7 +1,7 @@
 // The manufacturer's assessment of one update revision, as UN R156 asks for it.
 // A saved record never changes; a later assessment supersedes it.
 
-import type { CaseState, HoldReason, NeedsEvidenceReason, ParamValue, Resolution, RunCounts } from '../engine/types';
+import type { CaseState, HoldReason, NeedsEvidenceReason, ParamValue, Resolution, RunCounts, VersionStatement } from '../engine/types';
 
 /** The exact inputs an evaluation was computed from. */
 export interface InputVector {
@@ -109,6 +109,8 @@ export interface EvidenceSnapshot {
     changes: Array<{ key: string; from: ParamValue | null; to: ParamValue | null }>;
   };
   cases: SnapshotCase[];
+  /** What engineers stated about the new versions in this update. Missing when nothing was. */
+  statements?: VersionStatement[];
   /** Runs performed and failed per test group. Records saved before groups existed have `failedRuns` instead. */
   runCounts?: RunCounts | null;
   failedRuns?: { performed: number; failed: number } | null;

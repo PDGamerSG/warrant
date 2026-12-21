@@ -8,9 +8,10 @@ One line for each number or promise in the submission. Commands run in this repo
 | All 44 UN R152 performance tests, with their speeds and limits | [`src/engine/regulation.ts`](src/engine/regulation.ts), against paragraphs 6.4 to 6.7 and 5.2.1.4, 5.2.2.4, 5.2.3.4 of [OJ L 2024/2497](https://eur-lex.europa.eu/eli/reg/2024/2497/oj) |
 | Every UN R131 performance test for trucks and buses | [`src/engine/r131.ts`](src/engine/r131.ts), against paragraphs 6.4 to 6.6, 5.2.1.4 and 5.2.2.4 of [OJ L 2025/1329](https://eur-lex.europa.eu/eli/reg/2025/1329/oj); written out a second time in [`test/engine/r131.test.ts`](test/engine/r131.test.ts) |
 | Two runs for each test, one repeat | R152 6.10.1, R131 6.9.1; [`docs/evidence-rule.md`](docs/evidence-rule.md) |
+| A new version number costs every test until a named engineer states that nothing else in braking changed | [`test/engine/versions.test.ts`](test/engine/versions.test.ts), [`test/approvals/statements.test.ts`](test/approvals/statements.test.ts) |
 | A failed run is never outvoted | [`test/engine/failures.test.ts`](test/engine/failures.test.ts) |
 | A second implementation agrees on 20,000 random scenarios, half for each regulation | `npx vitest run test/reference` |
-| 28 of 28 planted mistakes are caught | `npm run check:mistakes` |
+| 31 of 31 planted mistakes are caught | `npm run check:mistakes` |
 | The grid of values is exact, not sampled | [`test/engine/evidence-map.test.ts`](test/engine/evidence-map.test.ts) |
 | A value that cannot be read for certain is asked for: a number of something else, a limit, a "do not", a change that was turned down | [`test/updates/read-change.test.ts`](test/updates/read-change.test.ts) |
 | A comment that gives another value, or turns a change down, is noticed | [`test/updates/comments.test.ts`](test/updates/comments.test.ts) |

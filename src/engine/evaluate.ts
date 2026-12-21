@@ -3,6 +3,7 @@
 // Pure and deterministic: same input, same output.
 
 import { ALL_GROUPS, conditionsFor, groupOfCase, limitFor } from './regulation';
+import { alikeVersions, type AlikeVersions } from './versions';
 import {
   AEB,
   type AccessView,
@@ -83,7 +84,8 @@ const REASON_ORDER: NeedsEvidenceReason[] = [
 export function evaluateUpdate(input: EvaluateInput): UpdateResult {
   const { revision, approval } = input;
   const target = revision.toBuild;
-  const lookups = Object.fromEntries(ALL_GROUPS.map((g) => [g, influenceLookup(input.parameters, input.components, g)])) as Record<
+  const alike = alikeVersions(input.evidence.statements ?? [], input.asOf);
+  const lookups = Object.fromEntries(ALL_GROUPS.map((g) => [g, { ...influenceLookup(input.parameters, input.components, g), alike }])) as Record<
     TestGroup,
     Influences
   >;
@@ -130,13 +132,15 @@ function countRuns(testCases: readonly TestCase[], results: readonly CaseResult[
 interface Influences {
   parameter: (key: string) => boolean;
   component: (key: string) => boolean;
+  /** Whether two versions of a component are the same for braking. */
+  alike: AlikeVersions;
 }
 
 /** Whether an item influences a test group. Undeclared items, and items declared with no list, influence everything. */
 export const influencesGroup = (list: string[] | null | undefined, group: TestGroup): boolean =>
   list == null || list.includes(AEB) || list.includes(`${AEB}.${group}`);
 
-function influenceLookup(parameters: ParameterDef[], components: ComponentDef[], group: TestGroup): Influences {
+function influenceLookup(parameters: ParameterDef[], components: ComponentDef[], group: TestGroup): Omit<Influences, 'alike'> {
   const p = new Map(parameters.map((d) => [d.key, d.influences]));
   const c = new Map(components.map((d) => [d.key, d.influences]));
   return {
@@ -163,7 +167,7 @@ function difference(
 ): Difference {
   return {
     parameters: changedKeys(params, target.parameters).filter(influences.parameter),
-    components: changedKeys(components, target.components).filter(influences.component),
+    components: changedKeys(components, target.components).filter((k) => influences.component(k) && !influences.alike(k, components[k], target.components[k])),
   };
 }
 
@@ -264,7 +268,7 @@ function baselineHolds(a: Assumption, target: Build, influences: Influences): bo
   ]);
   return (
     [...parameters].every((k) => k in a.baseline && sameValue(target.parameters[k], a.baseline[k])) &&
-    [...components].every((k) => k in a.baselineComponents && target.components[k] === a.baselineComponents[k])
+    [...components].every((k) => k in a.baselineComponents && influences.alike(k, a.baselineComponents[k], target.components[k]))
   );
 }
 

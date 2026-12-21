@@ -213,6 +213,16 @@ export function storeContract(name: string, open: () => Store): void {
       expect(await store.listWithdrawals(approval)).toEqual([w]);
     });
 
+    it('keeps a statement about a version beside the assumptions, and ends it the same way', async () => {
+      const store = open();
+      const { approval, seq } = fresh();
+      const statement = { kind: 'same-braking', id: `VS-${seq}`, component: 'aeb-ctrl', from: '4.1.0', to: '4.1.1', basis: 'Release note “RN-7”.', reviewer: 'account:1', byAccount: true, approvedAt: '2026-12-19' } as const;
+      expect(await store.insertAssumption(approval, statement, NOW)).toBe(true);
+      expect(await store.insertAssumption(approval, statement, NOW)).toBe(false);
+      expect(await store.listAssumptions(approval)).toEqual([statement]);
+      expect(await store.insertWithdrawal(approval, { assumptionId: statement.id, reason: 'r', reviewer: 'account:1', date: '2026-12-20' })).toBe(true);
+    });
+
     it('stores an approval once and reads its catalog back unchanged', async () => {
       const store = open();
       const { approval } = fresh();

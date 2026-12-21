@@ -118,9 +118,18 @@ export function referenceCase(input: EvaluateInput, caseId: string): Expected {
     Object.keys({ ...r.parameterSnapshot, ...target.parameters }).filter(
       (k) => touchesAeb(input.parameters, k) && !near(r.parameterSnapshot[k], target.parameters[k]),
     );
+  // Versions that statements in force join, directly or over others, form one family.
+  const family = (component: string, version: string | undefined) => {
+    const members = new Set([version]);
+    const said = (evidence.statements ?? []).filter(
+      (s) => s.component === component && s.approvedAt <= input.asOf && (s.withdrawnAt === undefined || s.withdrawnAt > input.asOf),
+    );
+    for (let round = 0; round < said.length; round++) for (const s of said) if (members.has(s.from) || members.has(s.to)) members.add(s.from).add(s.to);
+    return members;
+  };
   const changedComponents = (r: TestRun) =>
     Object.keys({ ...r.componentSnapshot, ...target.components }).filter(
-      (k) => touchesAeb(input.components, k) && r.componentSnapshot[k] !== target.components[k],
+      (k) => touchesAeb(input.components, k) && !family(k, r.componentSnapshot[k]).has(target.components[k]),
     );
   const onNewValues = (r: TestRun) => changedParameters(r).length + changedComponents(r).length === 0;
 
@@ -143,7 +152,7 @@ export function referenceCase(input: EvaluateInput, caseId: string): Expected {
     }
     for (const k of Object.keys({ ...target.components, ...a.baselineComponents })) {
       if (!(k in a.baselineComponents) && !touchesAeb(input.components, k)) continue;
-      if (a.baselineComponents[k] !== target.components[k]) return false;
+      if (!(k in a.baselineComponents) || !family(k, a.baselineComponents[k]).has(target.components[k])) return false;
     }
     return true;
   };

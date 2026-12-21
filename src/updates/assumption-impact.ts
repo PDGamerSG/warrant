@@ -1,7 +1,7 @@
-// Before an assumption is withdrawn: which updates rest on it, and what each would need
+// Before an assumption or a statement about a version is withdrawn: which updates rest on it, and what each would need
 // without it. The same rule decides again with that one assumption left out.
 
-import { allAssumptions, type Catalog } from '../approvals/catalog';
+import { allAssumptions, allStatements, type Catalog } from '../approvals/catalog';
 import { loadStoredEvidence } from '../approvals/load';
 import { runsNeeded } from '../engine/effort';
 import { evaluateUpdate } from '../engine/evaluate';
@@ -30,13 +30,13 @@ export async function assumptionImpact(deps: AccessDeps, catalog: Catalog, assum
   const { store } = deps;
   const approvalId = catalog.approval.id;
   const stored = await loadStoredEvidence(store, approvalId);
-  if (!allAssumptions(catalog, stored).some((a) => a.id === assumptionId)) return { ok: false, error: `${assumptionId} is not an assumption of this approval.` };
+  if (![...allAssumptions(catalog, stored), ...allStatements(stored)].some((a) => a.id === assumptionId)) return { ok: false, error: `${assumptionId} is not an assumption of this approval.` };
 
   const mine = await visibleUpdates(deps, (await store.listUpdates()).filter((u) => u.approvalId === approvalId));
   const newest = new Set([...mine].sort((a, b) => b.createdMs - a.createdMs).slice(0, MOST_READ));
   const reviews = await loadReviews(store, mine.filter((u) => newest.has(u)));
   const updates = reviews.flatMap(({ update, input, result }): RestingUpdate[] => {
-    const without = evaluateUpdate({ ...input, evidence: { ...input.evidence, assumptions: input.evidence.assumptions.filter((a) => a.id !== assumptionId) } });
+    const without = evaluateUpdate({ ...input, evidence: { ...input.evidence, assumptions: input.evidence.assumptions.filter((a) => a.id !== assumptionId), statements: (input.evidence.statements ?? []).filter((s) => s.id !== assumptionId) } });
     const testsLost = result.cases.filter((c, i) => kept(c) && !kept(without.cases[i]!)).length;
     const [runsNow, runsWithout] = [runsNeeded(result.cases), runsNeeded(without.cases)];
     if (testsLost === 0 && runsNow === runsWithout) return [];

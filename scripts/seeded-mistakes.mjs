@@ -11,7 +11,8 @@ const root = resolve(import.meta.dirname, '..');
 const ENGINE = 'src/engine/evaluate.ts';
 const REGULATION = 'src/engine/regulation.ts';
 const HEAVY = 'src/engine/r131.ts';
-const sources = Object.fromEntries([ENGINE, REGULATION, HEAVY].map((file) => [file, readFileSync(join(root, file), 'utf8')]));
+const VERSIONS = 'src/engine/versions.ts';
+const sources = Object.fromEntries([ENGINE, REGULATION, HEAVY, VERSIONS].map((file) => [file, readFileSync(join(root, file), 'utf8')]));
 
 const MISTAKES = [
   ['one run closes a case', 'return first && second ? [first.id, second.id] : null;', 'return first ? [first.id] : null;'],
@@ -37,6 +38,9 @@ const MISTAKES = [
   ["a crossing target's speed lowers the closing speed", "group === 'car' ? closingSpeed(", "group !== 'none' ? closingSpeed(", REGULATION],
   ['a value declared for one group is ignored there', ' || list.includes(`${AEB}.${group}`)', ''],
   ['one bicycle limit is mistyped', '[60, 40, 40]', '[60, 35, 40]', REGULATION],
+  ['a withdrawn statement about a version still counts', ' && !(s.withdrawnAt && s.withdrawnAt <= asOf)', '', VERSIONS],
+  ['a statement about one component counts for another', 'statements.filter((s) => s.component === component)', 'statements.filter((s) => s.component !== "")', VERSIONS],
+  ['a gap between two versions is skipped', 'return ways.get(b) ?? null;', 'return ways.get(b) ?? (links.length > 0 ? [] : null);', VERSIONS],
   ['one truck limit is mistyped', '  heavy: [[70, 0], [80, 28],', '  heavy: [[70, 0], [80, 18],', HEAVY],
   ['trucks with hydraulic brakes get the limits of the others', "'light-hydraulic': [[35, 0], [40, 15], [50, 28],", "'light-hydraulic': [[70, 0], [80, 28],", HEAVY],
   ['a pedestrian limit starts one row late', "heavy: [[20, 0], [26, 13], [30, 18],", 'heavy: [[26, 0], [30, 18],', HEAVY],
