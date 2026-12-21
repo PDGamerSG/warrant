@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MODELED_CASES } from '../../src/engine/regulation';
-import { exampleApproval } from '../../src/approvals/example';
+import { exampleApproval, exampleTruck } from '../../src/approvals/example';
 import { setPace } from '../../src/approvals/pace';
 import { createApproval } from '../../src/approvals/setup';
 import { assessChange, checkReleaseAnswer, commentAnswer, compareWays, explainCase, getTestPlan, getUpdateEvidence, listUpdates, mapParameter, previewChange, trackChange } from '../../src/rovo/answers';
@@ -133,7 +133,7 @@ describe('several updates in one release', () => {
           testTrack: { days: 4, startBy: '2026-12-07', basis: 'An example pace that comes with the sample: 6 runs a day, then 5 working days before the release.' },
           inOneRelease: { supportedCases: 0, newRunsNeeded: 20 },
           notAssessedInThisRelease: [`${request.key} Look further ahead (Highest active speed: 60 km/h to 70 km/h)`],
-          withThoseChangesInTheSameCar: { supportedCases: 0, cases: 10, newRunsNeeded: 20 },
+          withThoseChangesInTheSameCar: { supportedCases: 0, cases: 10, newRunsNeeded: 20, daysOnTheTrack: 4, startBy: '2026-12-07' },
         });
       }
     });
@@ -386,6 +386,14 @@ describe('a change request in plain words', () => {
     const f = await loaded();
     const issue = f.jira.write('Two changes', 'Brake threshold to 1.1 s. Lower the warning lead time by 0.2 s.');
     expect(await assessChange(f.deps, from(issue.key))).toMatchObject({ error: expect.stringContaining('Warning lead time') });
+  });
+
+  it('takes the approval that has the value the change starts from', async () => {
+    const f = await loaded();
+    const made = await createApproval(f.deps, PLAN, exampleTruck(), '2026-12-19', null);
+    if (!made.ok) throw new Error('setup');
+    expect(await assessChange(f.deps, { change: 'warning lead time from 2.0 s to 2.2 s' })).toMatchObject({ approvalId: 'sample-approval' });
+    expect(await assessChange(f.deps, { change: 'brake threshold from 1.6 s to 1.5 s' })).toMatchObject({ approvalId: made.approvalId, newRunsNeeded: 10 });
   });
 
   it('asks which approval when the change fits several', async () => {

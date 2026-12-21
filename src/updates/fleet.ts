@@ -58,7 +58,9 @@ export async function fleetCheck(deps: AccessDeps, source: Catalog, change: Buil
           if (!there) missing.push(item.label);
           return there ? [{ key: there.key, value, differs: approved[there.key] !== value }] : [];
         });
-      const values = carry(change.parameters, source.parameters, catalog.parameters, baseline.parameters);
+      // A value is tuned for its kind of vehicle: 1.5 s says nothing about a car when it was meant for a truck.
+      const sameKind = approval.regulation === source.approval.regulation;
+      const values = sameKind ? carry(change.parameters, source.parameters, catalog.parameters, baseline.parameters) : [];
       const parts = carry(change.components, source.components, catalog.components, baseline.components);
       const edits = Object.fromEntries(values.filter((v) => v.differs).map((v) => [v.key, v.value]));
       const components = Object.fromEntries(parts.filter((v) => v.differs).map((v) => [v.key, v.value]));

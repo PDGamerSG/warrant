@@ -76,7 +76,7 @@ describe('an update of a truck', () => {
     const { result, input, catalog } = await review();
     const view = toUpdateView(result, input);
     expect(view.headline).toBe('2 of 7 tests still count: drive 10 new runs, not 14');
-    expect(view.rows.map((r) => r.caseLabel)).toContain('Heavy vehicle: moving car, 89 km/h, fully loaded');
+    expect(view.rows.map((r) => r.caseLabel)).toContain('Moving car, 89 km/h, fully loaded');
     expect(toTestPlan(result, input).blocks.map((b) => [b.title, b.runs])).toEqual([['Fully loaded, car-to-car tests', 10]]);
     expect(notDecided(catalog, input.revision.fromBuild, input.revision.toBuild).map((q) => q.why).join(' ')).toContain('UN R131 5.1.6, 6.10 and Annex 3');
   });

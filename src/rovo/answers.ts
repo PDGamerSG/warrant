@@ -427,7 +427,12 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
     ...(release && notAssessedIn(release)),
     ...(joined && {
       withThoseChangesInTheSameCar:
-        joined.kept === null ? { contradictions: joined.conflicts } : { supportedCases: joined.kept, cases: joined.total, newRunsNeeded: joined.runsNeeded },
+        joined.kept === null ? { contradictions: joined.conflicts } : {
+              supportedCases: joined.kept,
+              cases: joined.total,
+              newRunsNeeded: joined.runsNeeded,
+              ...(joined.track && { daysOnTheTrack: joined.track.days, ...(joined.track.startBy && { startBy: joined.track.startBy }) }),
+            },
     }),
     saved: false,
     note:
@@ -512,7 +517,7 @@ async function readRequest(deps: AnswerDeps, payload: ActionPayload) {
     const names = [...catalog.parameters.filter((p) => p.tryable), ...catalog.components].map((d) => d.label.toLowerCase());
     return { error: `No software value or component of the approval is named there. It has: ${names.join(', ')}. Ask the user what changes.` };
   }
-  const best = reading.fits.filter((f) => f.changes === reading.fits[0]!.changes);
+  const best = reading.fits.filter((f) => f.changes === reading.fits[0]!.changes && f.startElsewhere === reading.fits[0]!.startElsewhere);
   if (!wanted && best.length > 1) {
     return { error: `This change fits more than one approval: ${listed(best.map((f) => `${f.id} (${f.name})`))}. Ask the user which one, and pass its id.` };
   }

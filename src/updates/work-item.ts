@@ -30,7 +30,7 @@ export interface WorkItemReading {
   approvalId: string;
   approvalName: string;
   /** Approvals whose values or components the text changes, the best fit first. */
-  fits: Array<{ id: string; name: string; changes: number }>;
+  fits: Array<{ id: string; name: string; changes: number; /** Changes that start, in the text, from another value than this approval has. */ startElsewhere: number }>;
   read: ReadChange;
 }
 
@@ -71,8 +71,9 @@ export function readAgainst(
   const readings = catalogs.map((catalog) => ({ catalog, read: reader(text, catalog) }));
   const fits = readings
     .filter((r) => r.read.changes.length > 0)
-    .sort((a, b) => b.read.changes.length - a.read.changes.length)
-    .map((r) => ({ id: r.catalog.approval.id, name: r.catalog.approval.name, changes: r.read.changes.length }));
+    // "From 2.0 s to 2.2 s" is about the vehicle that has 2.0 s now.
+    .sort((a, b) => b.read.changes.length - a.read.changes.length || a.read.startElsewhere - b.read.startElsewhere)
+    .map((r) => ({ id: r.catalog.approval.id, name: r.catalog.approval.name, changes: r.read.changes.length, startElsewhere: r.read.startElsewhere }));
   const chosen =
     readings.find((r) => r.catalog.approval.id === wanted) ??
     readings.find((r) => r.catalog.approval.id === fits[0]?.id) ??

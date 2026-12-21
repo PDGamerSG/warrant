@@ -79,7 +79,7 @@ describe('the tests of UN R131', () => {
   it('has ids and names of its own', () => {
     const [first] = casesFor('heavy', ['car'], { maxSpeed: 100 });
     expect(first).toMatchObject({ id: 'r131-stat-mm-20', category: 'heavy', paragraphs: ['5.2.1', '5.2.1.4', '6.4', '6.9'] });
-    expect(caseLabel(first!)).toBe('Heavy vehicle: stationary car, 20 km/h, fully loaded');
+    expect(caseLabel(first!)).toBe('Stationary car, 20 km/h, fully loaded');
     expect(['r131-mov-mm-89', 'stat-mm-40', 'n1-bike-mm-36'].every(isCaseId)).toBe(true);
     expect(['r131-bike-mm-20', 'r131-stat-mm-', 'stat-mm-45', 'x'].some(isCaseId)).toBe(false);
   });

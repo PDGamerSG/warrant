@@ -101,7 +101,10 @@ export async function ruleStep(deps: AccessDeps, issueIdOrKey: string): Promise<
   const text = await deps.jira.readText(item.issue.id);
   const words = `${text?.summary ?? ''}\n${text?.text ?? ''}`;
   const fits = (await catalogsInUse(deps)).map((catalog): Fit => ({ catalog, read: readForBraking(words, catalog) }));
-  const clear = fits.filter((f) => f.read.changes.length > 0 && f.read.unclear.length === 0);
+  const readable = fits.filter((f) => f.read.changes.length > 0 && f.read.unclear.length === 0);
+  // A text that says where the value starts is about the vehicles that have that value.
+  const meant = readable.filter((f) => f.read.startElsewhere === 0);
+  const clear = meant.length > 0 ? meant : readable;
   const unclear = fits.filter((f) => f.read.unclear.length > 0);
   if (clear.length > 0) {
     const trials = await Promise.all(clear.map((f) => tryChange(deps, f.catalog, changeIn(f.read))));

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { exampleApproval } from '../../src/approvals/example';
+import { exampleApproval, exampleTruck } from '../../src/approvals/example';
 import { createApproval } from '../../src/approvals/setup';
 import { loadSample } from '../../src/sample/loader';
 import { ruleStep } from '../../src/updates/rule-step';
@@ -83,6 +83,20 @@ describe('the step in a Jira automation rule', () => {
       'Sample N1 van AEBS approval (fictional): No test still counts: drive all 44 runs again.',
       'Sample M1 AEBS approval (fictional): All 10 tests still count.',
     ]);
+  });
+
+  it('answers only for the vehicle that has the value the text starts from', async () => {
+    const made = await createApproval(f.deps, PLAN, exampleTruck(), '2026-12-19', null);
+    if (!made.ok) throw new Error('setup');
+    const issue = f.jira.write('Brake later', 'Change the brake threshold from 1.2 s to 1.1 s.');
+    expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'answered', newRuns: 9 });
+    expect(issue.comments[0]).not.toContain('truck');
+    const truck = f.jira.write('Brake later', 'Change the brake threshold from 1.6 s to 1.5 s.');
+    expect(await ruleStep(f.deps, truck.key)).toMatchObject({ status: 'answered', newRuns: 10 });
+    // With a start no vehicle has, nobody can tell which one is meant, so both are answered and the difference is named.
+    const neither = f.jira.write('Brake later', 'Change the brake threshold from 1.4 s to 1.1 s.');
+    expect(await ruleStep(f.deps, neither.key)).toMatchObject({ status: 'answered', newRuns: 19 });
+    expect(neither.comments[0]).toContain('The request says Brake threshold is 1.4 s today.');
   });
 
   describe('with a van whose brake threshold is split in two', () => {

@@ -28,7 +28,9 @@ function inTheCarToo(w: NonNullable<PlannedApproval['withRequests']>, a: Planned
   const start = `${several ? `${a.approvalName}: ` : ''}With ${w.issueKeys.join(', ')} in the same car`;
   if (w.kept === null) return `${start}, there is no answer. They contradict each other. ${w.conflicts.join('; ')}.`;
   const left = w.kept === 0 ? `none of the ${w.total} tests still counts` : `${w.kept} of ${w.total} tests still count`;
-  return `${start}, ${left}: ${w.runsNeeded} new runs${a.runsNeeded === null ? '' : ` instead of ${a.runsNeeded}`}.`;
+  const { track } = w;
+  const days = track && track.days > 0 ? ` That is ${track.days} ${track.days === 1 ? 'day' : 'days'} on the track${track.startBy ? (track.late ? `, and ${track.startBy}, the last day to start, has passed` : `, so driving has to start by ${track.startBy}`) : ''}.` : '';
+  return `${start}, ${left}: ${w.runsNeeded} new runs${a.runsNeeded === null ? '' : ` instead of ${a.runsNeeded}`}.${days}`;
 }
 
 /** What Jira knows and nobody told Warrant: change requests never assessed, and releases decided as one car would get them. */
@@ -76,6 +78,8 @@ export function JiraWork({ spaceId, onLook }: { spaceId: string | null; onLook: 
 }
 
 function Requests({ requests }: { requests: ChangeRequest[] }) {
+  // With several vehicles, every answer says which one it is for.
+  const several = new Set(requests.flatMap((r) => r.answer?.approvalName ?? [])).size > 1;
   return (
     <Stack space="space.150">
       <Stack space="space.050">
@@ -94,6 +98,7 @@ function Requests({ requests }: { requests: ChangeRequest[] }) {
             cells: [
               { key: 'issue', content: 'Work item' },
               { key: 'names', content: 'What it changes' },
+              ...(several ? [{ key: 'approval', content: 'Approval' }] : []),
               { key: 'release', content: 'Release' },
               { key: 'kept', content: 'Alone' },
               { key: 'runs', content: 'New runs' },
@@ -111,6 +116,7 @@ function Requests({ requests }: { requests: ChangeRequest[] }) {
                 ),
               },
               { key: 'names', content: r.names.join('; ') },
+              ...(several ? [{ key: 'approval', content: r.answer?.approvalName ?? '—' }] : []),
               { key: 'release', content: r.releases.join(', ') || '—' },
               { key: 'kept', content: r.answer ? counts(r.answer.kept, r.answer.total) : <Lozenge appearance="moved">Value needed</Lozenge> },
               { key: 'runs', content: r.answer ? String(r.answer.runsNeeded) : '—' },

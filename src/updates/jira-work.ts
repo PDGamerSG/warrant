@@ -29,7 +29,7 @@ export interface PlannedApproval {
   /** Why there is no answer, in words. */
   conflicts: string[];
   /** The same release with the changes nobody has assessed in it. Null when there are none that can be read. */
-  withRequests: WithRequests | null;
+  withRequests: (WithRequests & { track: Booking | null }) | null;
   /** Days on the test track, and when to start. Null while the team's pace or the answer is unknown. */
   track: Booking | null;
 }
@@ -75,11 +75,11 @@ async function decide(deps: AccessDeps, updates: StoredUpdate[], requests: ReadR
     return { ...open, approvalName: catalog?.approval.name ?? approvalId, conflicts: [decided.error] };
   }
   const { approvalName, conflicts, together } = decided.release;
-  const { withRequests } = decided;
+  const trackOf = (runs: number | null) => (pace && runs !== null ? booking(runs, pace, due, on) : null);
+  const withRequests = decided.withRequests && { ...decided.withRequests, track: trackOf(decided.withRequests.runsNeeded) };
   if (!together) return { ...open, approvalName, conflicts, withRequests };
   const { kept, total, runsNeeded, lost } = together;
-  const track = pace && booking(runsNeeded, pace, due, on);
-  return { approvalId, approvalName, updateIds, kept, total, runsNeeded, lost: updates.length > 1 ? lost.length : 0, conflicts, withRequests, track };
+  return { approvalId, approvalName, updateIds, kept, total, runsNeeded, lost: updates.length > 1 ? lost.length : 0, conflicts, withRequests, track: trackOf(runsNeeded) };
 }
 
 interface ReadRequest {
@@ -91,8 +91,15 @@ interface ReadRequest {
 }
 
 /** Reads one work item against the approvals. Null when it names nothing of them. */
-async function readRequest(catalogs: Catalog[], evidenceOf: (approvalId: string) => Promise<StoredEvidence>, issue: PlannedIssue): Promise<ReadRequest | null> {
-  const { approvalId, read } = readAgainst(catalogs, `${issue.summary}\n${issue.text}`, undefined, readForBraking);
+async function readRequest(
+  catalogs: Catalog[],
+  evidenceOf: (approvalId: string) => Promise<StoredEvidence>,
+  issue: PlannedIssue,
+  /** Approvals of the updates it ships with. They decide where the text fits several. */
+  beside: ReadonlySet<string>,
+): Promise<ReadRequest | null> {
+  const nearest = [...catalogs].sort((a, b) => Number(beside.has(b.approval.id)) - Number(beside.has(a.approval.id)));
+  const { approvalId, read } = readAgainst(nearest, `${issue.summary}\n${issue.text}`, undefined, readForBraking);
   if (read.changes.length + read.unclear.length === 0) return null;
   const catalog = catalogs.find((c) => c.approval.id === approvalId)!;
   const change = read.unclear.length === 0 ? changeIn(read) : null;
@@ -130,10 +137,14 @@ export async function jiraWork(deps: AccessDeps, projectId: string | null, on: s
   };
   const known = new Set(stored.map((u) => u.issueId));
   const unknown = catalogs.length > 0 ? all.filter((i) => !i.written && !known.has(i.id)) : [];
-  const read = await Promise.all(unknown.map((issue) => readRequest(catalogs, evidenceOf, issue)));
+  const tracked = new Map(updates.map((u) => [u.issueId, u]));
+  const beside = (issue: PlannedIssue) => {
+    const releases = new Set(issue.releases.map((r) => r.id));
+    return new Set(planned.issues.filter((i) => i.releases.some((r) => releases.has(r.id))).flatMap((i) => tracked.get(i.id)?.approvalId ?? []));
+  };
+  const read = await Promise.all(unknown.map((issue) => readRequest(catalogs, evidenceOf, issue, beside(issue))));
   const requests = read.filter((r): r is ReadRequest => r !== null);
 
-  const tracked = new Map(updates.map((u) => [u.issueId, u]));
   const versions = new Map(planned.issues.flatMap((i) => i.releases.map((r) => [r.id, r] as const)));
   const releases = await Promise.all(
     [...versions.values()].map(async (version): Promise<PlannedRelease> => {
