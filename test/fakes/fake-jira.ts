@@ -130,6 +130,11 @@ export class FakeJira implements JiraPort {
     issue.files.push({ id: `f${this.fileNo}`, ...file, created: `2026-12-01T10:00:${String(this.fileNo).padStart(2, '0')}.000Z` });
   }
 
+  async releasesOf(ids: string[]) {
+    const there = this.issues.filter((i) => ids.includes(i.id) && !this.deleted.has(i.id));
+    return new Map(there.map((i) => [i.id, openVersions(i.fields.fixVersions as FixVersion[] | undefined)]));
+  }
+
   async readIssues(ids: string[]): Promise<Map<string, IssueView>> {
     const visible = this.issues.filter((i) => ids.includes(i.id) && !this.hidden.has(i.id) && !this.deleted.has(i.id));
     return new Map(visible.map((i) => [i.id, { id: i.id, key: i.key, summary: String(i.fields.summary), status: 'To Do', projectId: this.project.id }]));
