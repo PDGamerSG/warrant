@@ -1,7 +1,7 @@
 // The parts of a saved assessment the page needs. Kept apart from record-view.ts,
 // which computes digests with node:crypto and cannot run in the browser.
 
-import type { AuthorityStatus } from './types';
+import type { AuthorityStatus, CheckStatus } from './types';
 
 export const AUTHORITY_LABEL: Record<AuthorityStatus, string> = {
   'not-notified': 'Not notified',
@@ -11,6 +11,8 @@ export const AUTHORITY_LABEL: Record<AuthorityStatus, string> = {
   'extension-granted': 'Extension granted',
   refused: 'Refused',
 };
+
+export const CHECK_LABEL: Record<CheckStatus, string> = { done: 'Checked', 'not-affected': 'Not affected', open: 'Still open' };
 
 export interface RecordView {
   id: string;
@@ -25,6 +27,8 @@ export interface RecordView {
   /** What the saved answers leave open, or where they contradict each other. */
   attention: string[];
   scope: { approval: string; rxswin: string; rxswinAfter: string; integrityReference: string | null; changes: string[]; otherSystems: string; changesFunctions: boolean; changesApprovalParameter: boolean; changesInformationPackage: boolean };
+  /** What people answered where the rules do not decide. */
+  checks: Array<{ title: string; label: string; open: boolean; reference: string }>;
   notification: { affectsType: boolean; approvalSought: boolean; rationale: string };
   authority: { label: string; reference: string };
   reviewer: string;

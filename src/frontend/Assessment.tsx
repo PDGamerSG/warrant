@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Box,
   Button,
   Code,
   Heading,
@@ -15,14 +16,15 @@ import {
   Text,
   TextArea,
   Textfield,
+  xcss,
 } from '@forge/react';
-import { AUTHORITY_LABEL, type RecordView } from '../records/record-labels';
-import { AUTHORITY_STATUSES, type AssessmentAnswers, type AuthorityStatus, type YesNo } from '../records/types';
+import { AUTHORITY_LABEL, CHECK_LABEL, type RecordView } from '../records/record-labels';
+import { AUTHORITY_STATUSES, CHECK_STATUSES, type AssessmentAnswers, type AuthorityStatus, type CheckStatus, type OutsideCheck, type YesNo } from '../records/types';
 import { api, message, type UpdateReview } from './api';
 import { Person } from './Person';
 
 type YesNoKey = 'changesFunctions' | 'changesApprovalParameter' | 'changesInformationPackage' | 'affectsType' | 'approvalSought';
-type Draft = Omit<AssessmentAnswers, YesNoKey> & Record<YesNoKey, YesNo | null>;
+type Draft = Omit<AssessmentAnswers, YesNoKey | 'checks'> & Record<YesNoKey, YesNo | null> & { /** Answers by question. A missing one is still open. */ checks: Record<string, Pick<OutsideCheck, 'status' | 'reference'>> };
 
 const EMPTY: Draft = {
   otherSystems: '',
@@ -36,11 +38,12 @@ const EMPTY: Draft = {
   rationale: '',
   authorityStatus: 'not-notified',
   authorityReference: '',
+  checks: {},
 };
 
 /** Answers a judge can save without writing any. They describe the sample update U-102. */
 const SAMPLE: Draft = {
-  otherSystems: 'Sample: lane keeping and false reactions were reviewed separately, SUMS record 88.',
+  otherSystems: 'Sample: lane keeping was reviewed separately, SUMS record 88.',
   changesFunctions: 'no',
   changesApprovalParameter: 'yes',
   changesInformationPackage: 'yes',
@@ -51,8 +54,11 @@ const SAMPLE: Draft = {
   rationale: 'Sample: the brake threshold is a value the approval rests on.',
   authorityStatus: 'notified-pending',
   authorityReference: '',
+  // One is left open on purpose, so that the saved assessment shows what is missing.
+  checks: { 'false-reactions': { status: 'done', reference: 'Sample: track report FR-7' } },
 };
 
+const CHECK_OPTIONS = CHECK_STATUSES.map((value) => ({ value, label: CHECK_LABEL[value] }));
 const AUTHORITY_OPTIONS = AUTHORITY_STATUSES.map((value) => ({ value, label: AUTHORITY_LABEL[value] }));
 
 /** One yes-or-no question, with the question as the group's name for screen readers. */
@@ -72,6 +78,42 @@ function Question({ name, children, value, onChange }: { name: YesNoKey; childre
         value={value ?? undefined}
         onChange={(e) => onChange(e.target.value as YesNo)}
       />
+    </Stack>
+  );
+}
+
+const statusWidth = xcss({ width: '160px' });
+const referenceWidth = xcss({ width: '360px' });
+
+/** One thing the rules leave to a person: the answer, and the document it rests on. */
+function CheckField({ question, value, onChange }: { question: UpdateReview['notDecided'][number]; value: Draft['checks'][string] | undefined; onChange: (v: Draft['checks'][string]) => void }) {
+  const status = value?.status ?? 'open';
+  const id = `warrant-check-${question.id.replace(/[^A-Za-z0-9]+/g, '-')}`;
+  return (
+    <Stack space="space.050">
+      <Label labelFor={id}>{question.title}</Label>
+      <HelperMessage>{question.why}</HelperMessage>
+      <Inline space="space.100" shouldWrap>
+        <Box xcss={statusWidth}>
+          <Select
+            inputId={id}
+            options={CHECK_OPTIONS}
+            value={CHECK_OPTIONS.find((o) => o.value === status)}
+            onChange={(o: { value: CheckStatus } | null) => o && onChange({ status: o.value, reference: value?.reference ?? '' })}
+          />
+        </Box>
+        {status !== 'open' && (
+          <Box xcss={referenceWidth}>
+            <Textfield
+              aria-label={`Document behind the answer for ${question.title}`}
+              name={id}
+              placeholder="Report or review that shows it"
+              value={value?.reference ?? ''}
+              onChange={(e) => onChange({ status, reference: String(e.target.value ?? '') })}
+            />
+          </Box>
+        )}
+      </Inline>
     </Stack>
   );
 }
@@ -127,6 +169,9 @@ function RecordCard({
       <Text>
         Evidence: {record.summary}, revision {record.revision}.
       </Text>
+      {record.checks.length > 0 && (
+        <Text>Outside the rules: {record.checks.map((c) => `${c.title}: ${c.label.toLowerCase()}${c.reference ? ` (${c.reference})` : ''}`).join('; ')}.</Text>
+      )}
       <Text>
         Notification: {record.notification.affectsType ? 'affects the approved type' : 'no effect on the approved type'};
         approval {record.notification.approvalSought ? 'sought' : 'not sought'}. {record.notification.rationale}
@@ -204,7 +249,8 @@ export function Assessment({
     setError(null);
     setSavedId(null);
     try {
-      const answers = { ...draft, changesFunctions, changesApprovalParameter, changesInformationPackage, affectsType, approvalSought };
+      const checks = review.notDecided.map(({ id, title }) => ({ id, title, status: 'open' as const, reference: '', ...draft.checks[id] }));
+      const answers = { ...draft, checks, changesFunctions, changesApprovalParameter, changesInformationPackage, affectsType, approvalSought };
       const result = await api.saveAssessment(updateId, review.revision, review.evidence, review.assumptionsVersion, answers);
       if (result.ok) {
         setSavedId(result.id);
@@ -277,7 +323,7 @@ export function Assessment({
               value={draft.integrityReference}
               onChange={(e) => set({ integrityReference: String(e.target.value ?? '') })}
             />
-            <Label labelFor="warrant-scope">What else did you look at, such as false reactions and failure warning?</Label>
+            <Label labelFor="warrant-scope">What else did you look at?</Label>
             <TextArea
               id="warrant-scope"
               name="otherSystems"
@@ -297,8 +343,17 @@ export function Assessment({
             </Text>
           </Stack>
 
+          {review.notDecided.length > 0 && (
+            <Stack space="space.150">
+              <Heading size="xsmall">3. What the rules do not decide</Heading>
+              {review.notDecided.map((q) => (
+                <CheckField key={q.id} question={q} value={draft.checks[q.id]} onChange={(v) => setDraft((d) => ({ ...d, checks: { ...d.checks, [q.id]: v } }))} />
+              ))}
+            </Stack>
+          )}
+
           <Stack space="space.050">
-            <Heading size="xsmall">3. Notification</Heading>
+            <Heading size="xsmall">{review.notDecided.length > 0 ? 4 : 3}. Notification</Heading>
             <Question name="affectsType" value={draft.affectsType} onChange={(v) => set({ affectsType: v })}>
               Does the change affect the approved type's performance or documentation?
             </Question>
@@ -317,7 +372,7 @@ export function Assessment({
           </Stack>
 
           <Stack space="space.050">
-            <Heading size="xsmall">4. Authority status</Heading>
+            <Heading size="xsmall">{review.notDecided.length > 0 ? 5 : 4}. Authority status</Heading>
             <Label labelFor="warrant-authority">What the approval authority answered</Label>
             <Select
               inputId="warrant-authority"

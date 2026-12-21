@@ -5,9 +5,10 @@ import type { EvaluateInput } from '../engine/evaluate';
 import type { UpdateResult } from '../engine/types';
 import type { Store } from '../store/types';
 import { loadReview } from '../updates/review';
+import { notDecided } from '../view/not-decided';
 import { digestOf } from './digest';
 import type { Sealed } from './seal';
-import type { AssessmentAnswers, AssessmentRecord, EvidenceSnapshot } from './types';
+import type { AssessmentAnswers, AssessmentRecord, EvidenceSnapshot, OutsideCheck } from './types';
 
 export type { AssessmentAnswers } from './types';
 
@@ -101,6 +102,16 @@ export type AssessOutcome =
   | { ok: true; record: AssessmentRecord }
   | { ok: false; error: string; stale?: boolean };
 
+/** One answer for every question the change raises. What the request leaves out stays open, and nothing else gets in. */
+function answersFor(questions: Array<{ id: string; title: string }>, { checks, ...answers }: AssessmentAnswers): AssessmentAnswers {
+  if (questions.length === 0) return answers;
+  const given = new Map((checks ?? []).map((c) => [c.id, c]));
+  return {
+    ...answers,
+    checks: questions.map(({ id, title }): OutsideCheck => ({ id, title, status: given.get(id)?.status ?? 'open', reference: given.get(id)?.reference ?? '' })),
+  };
+}
+
 export async function saveAssessment(deps: AssessDeps, request: AssessRequest): Promise<AssessOutcome> {
   const { store } = deps;
   const review = await loadReview(store, request.updateId);
@@ -121,7 +132,7 @@ export async function saveAssessment(deps: AssessDeps, request: AssessRequest): 
     revision: vector.revision,
     vector,
     snapshot: toSnapshot(review.result, review.input, review.update.summary),
-    answers: request.answers,
+    answers: answersFor(notDecided(review.catalog, review.input.revision.fromBuild, review.input.revision.toBuild), request.answers),
     reviewer: deps.actor,
     savedAt: new Date(Math.floor(deps.nowMs() / 1000) * 1000).toISOString(),
     supersedesId: records[records.length - 1]?.id ?? null,

@@ -9,7 +9,7 @@ import type { CaseResult } from '../engine/types';
 import type { CreateOnceDeps } from '../jira/create-once';
 import type { IssuePlan } from '../jira/preflight';
 import type { StoredUpdate } from '../store/types';
-import { withUnit } from '../view/format';
+import { listed, withUnit } from '../view/format';
 import { visibleUpdates, type AccessDeps } from './access';
 import { createUpdate, type CreateUpdateOutcome } from './create';
 import { reviewOf, type Review } from './review';
@@ -186,9 +186,6 @@ function risksAmong(own: Decided, rest: Decided[]): ReleaseRisk[] {
     return lost.length > 0 ? [{ updateId: other.update.id, kept, total, runsNeeded: runs, lost: lost.length }] : [];
   });
 }
-
-/** Names in a sentence: "U-101, U-102 and U-103". */
-export const listed = (ids: string[]) => (ids.length < 2 ? ids.join('') : `${ids.slice(0, -1).join(', ')} and ${ids.at(-1)}`);
 
 /** Creates one update that carries every change of the release. */
 export async function assessRelease(

@@ -27,10 +27,11 @@ export const SOFTWARE_COLUMNS = [
   'declared_by',
   'declared_on',
   'basis',
+  'also_serves',
 ] as const;
 type Column = (typeof SOFTWARE_COLUMNS)[number];
 
-const OPTIONAL: Column[] = ['unit', 'lowest', 'highest', 'step', 'limits_speed', 'meaning', 'declared_by', 'declared_on', 'basis'];
+const OPTIONAL: Column[] = ['unit', 'lowest', 'highest', 'step', 'limits_speed', 'meaning', 'declared_by', 'declared_on', 'basis', 'also_serves'];
 
 export interface ApprovalDraft {
   name: string;
@@ -84,6 +85,13 @@ function influencesOf(text: string): string[] | null {
   return groups.length === ALL_GROUPS.length ? [AEB] : groups.map((g) => `${AEB}.${g}`);
 }
 
+/** "R79; UN R13-H" as names in one spelling. Null when a part does not look like a regulation. */
+function regulationsOf(text: string): string[] | null {
+  const names = text.split(/[;|]+/).map((n) => n.trim().replace(/\s+/g, ' ')).filter(Boolean);
+  if (names.length > 12 || names.some((n) => !/^[A-Za-z0-9][A-Za-z0-9 ./()-]{1,39}$/.test(n))) return null;
+  return [...new Set(names.map((n) => n.replace(/^(?:UN(?:ECE)?\s*)?(?:R|Regulation No\.?)\s*(\d+(?:-[A-Z])?)$/i, (_, no: string) => `UN R${no.toUpperCase()}`)))].filter((n) => n !== 'UN R152');
+}
+
 type Item =
   | { kind: 'value'; def: CatalogParameter; value: ParamValue }
   | { kind: 'component'; def: ComponentDef; value: string };
@@ -118,11 +126,14 @@ function parseItem(row: TableRow<Column>, today: string): { ok: true; item: Item
     if (!isRealDate(date) || date > today) errors.push('declared_on: give the date of that declaration as YYYY-MM-DD, not in the future.');
     if (basis.length < 5) errors.push('basis: say what that declaration rests on.');
   }
+  const regulations = regulationsOf(v('also_serves'));
+  if (!regulations) errors.push(`also_serves: expected regulations such as "R79; R13-H", got "${v('also_serves')}".`);
   const common = {
     key,
     label,
     influences: influences ?? [AEB],
     ...(!everything && { declaration: { by, date, basis } }),
+    ...(regulations && regulations.length > 0 && { regulations }),
   };
 
   const raw = v('value');

@@ -17,6 +17,7 @@ export function assessmentLines(updateId: string, r: RecordView): string[] {
     `UN R156 assessment ${r.id} of ${updateId}, revision ${r.revision}, saved ${r.savedAt.slice(0, 16).replace('T', ' ')} UTC.`,
     `Scope: ${scope.approval}. ${scope.changes.join('; ')}. RXSWIN ${scope.rxswin} before, ${scope.rxswinAfter} after${scope.integrityReference ? ` (integrity data: ${scope.integrityReference})` : ''}. Also considered: ${scope.otherSystems}`,
     `Evidence: ${r.summary}.`,
+    ...(r.checks.length > 0 ? [`Outside the rules: ${r.checks.map((c) => `${c.title}: ${c.label.toLowerCase()}${c.reference ? ` (${c.reference})` : ''}`).join('; ')}.`] : []),
     `Notification: ${notification.affectsType ? 'affects the approved type' : 'does not affect the approved type'}; approval ${notification.approvalSought ? 'sought' : 'not sought'}. ${notification.rationale}`,
     `Authority: ${authority.label}${authority.reference ? ` (${authority.reference})` : ''}.`,
     ...(r.attention.length > 0 ? [`Open points: ${r.attention.join(' ')}`] : []),

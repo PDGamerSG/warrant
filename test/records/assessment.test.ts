@@ -24,6 +24,10 @@ const ANSWERS: AssessmentAnswers = {
   rationale: 'The brake threshold is an approval-relevant calibration value.',
   authorityStatus: 'not-notified',
   authorityReference: '',
+  checks: [
+    { id: 'false-reactions', title: 'False reactions', status: 'done', reference: 'FR-7' },
+    { id: 'failure-warning', title: 'Failure warning and switching off', status: 'not-affected', reference: 'IR-40' },
+  ],
 };
 
 async function loaded() {

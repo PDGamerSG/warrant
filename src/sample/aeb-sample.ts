@@ -59,7 +59,7 @@ export const SAMPLE_PARAMETERS: CatalogParameter[] = [
 ];
 
 export const SAMPLE_COMPONENTS: ComponentDef[] = [
-  { key: 'aeb-ctrl', label: 'Braking controller', influences: ['aeb'] },
+  { key: 'aeb-ctrl', label: 'Braking controller', influences: ['aeb'], regulations: ['UN R13-H'] },
   { key: 'ivi-app', label: 'Media app', influences: ['infotainment'], declaration: { ...REVIEWED, basis: 'Interface review IR-31 (sample): no signal to the braking controller.' } },
 ];
 

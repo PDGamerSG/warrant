@@ -151,3 +151,22 @@ describe('an approval of your own', () => {
     expect((await loadReview(store, (await store.listUpdates())[0]!.id))?.result.counts['carried-forward']).toBe(10);
   });
 });
+
+describe('other regulations a component also serves', () => {
+  const withRegulations = (text: string) => checkApproval({ ...exampleApproval(), software: exampleApproval().software.replace(/UN R79$/m, text) }, '2026-12-19');
+
+  it('are kept in one spelling, without UN R152 itself', () => {
+    const checked = withRegulations('r79; UNECE R155;UN R152; GB/T 39323');
+    expect(checked).toMatchObject({ ok: true });
+    if (checked.ok) expect(checked.catalog.components.find((c) => c.key === 'camera-fw')!.regulations).toEqual(['UN R79', 'UN R155', 'GB/T 39323']);
+  });
+
+  it('are refused when a part is no name', () => {
+    expect(withRegulations('R79; <script>')).toMatchObject({ ok: false, errors: [expect.stringContaining('also_serves')] });
+  });
+
+  it('can be left out, as in tables made before', () => {
+    const lines = exampleApproval().software.split('\n').map((l) => l.replace(/,[^,]*$/, ''));
+    expect(checkApproval({ ...exampleApproval(), software: lines.join('\n') }, '2026-12-19')).toMatchObject({ ok: true });
+  });
+});

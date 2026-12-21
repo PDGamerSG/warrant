@@ -4,7 +4,7 @@
 import { failedShares } from '../engine/effort';
 import { GROUP_LABEL } from '../engine/regulation';
 import { isIntact } from './seal';
-import { AUTHORITY_LABEL, type RecordView } from './record-labels';
+import { AUTHORITY_LABEL, CHECK_LABEL, type RecordView } from './record-labels';
 import { rxswinMustChange } from './register';
 import type { AssessmentRecord, InputVector } from './types';
 import type { UpdateResult } from '../engine/types';
@@ -37,6 +37,7 @@ function attention({ snapshot, answers }: AssessmentRecord): string[] {
   const runs = open.reduce((n, c) => n + c.runsNeeded, 0);
   const answered = answers.authorityStatus === 'conformity-accepted' || answers.authorityStatus === 'extension-granted';
   const tooMany = failedShares(snapshot.runCounts ?? (snapshot.failedRuns ? { car: snapshot.failedRuns } : {})).filter((s) => s.aboveLimit);
+  const unanswered = (answers.checks ?? []).filter((c) => c.status === 'open').map((c) => c.title);
   const notes: Array<[boolean, string]> = [
     [open.length > 0, `${open.length} ${open.length === 1 ? 'test still needs' : 'tests still need'} ${runs} new ${runs === 1 ? 'run' : 'runs'}.`],
     ...tooMany.map((s): [boolean, string] => [true, `More than ${s.limit}% of the ${GROUP_LABEL[s.group]} runs failed (R152 6.10.1).`]),
@@ -51,6 +52,7 @@ function attention({ snapshot, answers }: AssessmentRecord): string[] {
     [answers.changesApprovalParameter === 'yes' && answers.approvalSought === 'no', 'An approval parameter changes, but approval was not sought.'],
     [answers.authorityStatus === 'extension-granted' && answers.approvalSought === 'no', 'An extension is recorded, but approval was not sought.'],
     [rxswinMustChange(snapshot.approval.rxswin, answers.rxswinAfter, answers.authorityStatus), 'An extension was granted, so the RXSWIN has to change (R156 7.2.1.2.1).'],
+    [unanswered.length > 0, `Still to be checked by a person: ${unanswered.join('; ')}.`],
     [answered && open.length > 0, 'The authority has answered while tests are still open.'],
   ];
   return notes.filter(([applies]) => applies).map(([, text]) => text);
@@ -82,6 +84,7 @@ export function toRecordViews(records: AssessmentRecord[], { vector: now, catalo
           changes: update.changes.map((c) => changeText(catalog, c.key, c.from, c.to)),
           otherSystems: r.answers.otherSystems,
         },
+        checks: (r.answers.checks ?? []).map((c) => ({ title: c.title, label: CHECK_LABEL[c.status], open: c.status === 'open', reference: c.reference })),
         notification: {
           affectsType: r.answers.affectsType === 'yes',
           approvalSought: r.answers.approvalSought === 'yes',

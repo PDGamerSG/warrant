@@ -74,6 +74,8 @@ export interface ParameterDef {
   /** Functions this parameter influences. Null means undeclared: it influences every function. */
   influences: string[] | null;
   declaration?: Declaration;
+  /** Other regulations this value also serves, such as "UN R79". Not assessed, only named. */
+  regulations?: string[];
   /** True when the parameter bounds where the function activates (for example maximum activation speed). */
   boundsActivation?: boolean;
 }
@@ -85,6 +87,8 @@ export interface ComponentDef {
   /** Null means undeclared: it influences every function. */
   influences: string[] | null;
   declaration?: Declaration;
+  /** Other regulations this component also serves, such as "UN R79". Not assessed, only named. */
+  regulations?: string[];
 }
 
 export interface Build {

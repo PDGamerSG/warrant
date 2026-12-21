@@ -10,8 +10,8 @@ import type { Assumption, Build } from '../engine/types';
 import { withUnit } from '../view/format';
 import { notDecided } from '../view/not-decided';
 import { STATE_LABEL } from '../view/update-view';
-import { AUTHORITY_LABEL } from './record-labels';
-import type { AssessmentRecord, SnapshotCase } from './types';
+import { AUTHORITY_LABEL, CHECK_LABEL } from './record-labels';
+import type { AssessmentRecord, OutsideCheck, SnapshotCase } from './types';
 
 export type DossierBlock =
   | { kind: 'title'; text: string }
@@ -43,6 +43,13 @@ function reliesOn(c: SnapshotCase): string {
   if (c.assumption) return `${cited}. Accepted under assumption ${c.assumption.id}.`;
   return cited || '-';
 }
+
+const checksTable = (checks: readonly OutsideCheck[]): DossierBlock => ({
+  kind: 'table',
+  head: ['Check', 'Answer', 'Document'],
+  widths: [0.34, 0.18, 0.48],
+  rows: checks.map((c) => [c.title, CHECK_LABEL[c.status], c.reference || '-']),
+});
 
 export function toDossier({ record, catalog, issueKey, summary, assumptions }: DossierInput): Dossier {
   const { snapshot, answers } = record;
@@ -167,6 +174,7 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions }: D
   blocks.push(
     { kind: 'heading', text: `${used.size > 0 ? 7 : 6}. Not decided by this assessment` },
     ...questions.map((q): DossierBlock => ({ kind: 'text', text: `${q.title}: ${q.why}` })),
+    ...(answers.checks ? [checksTable(answers.checks)] : []),
     { kind: 'text', text: `Looked at separately, in the manufacturer's words: ${answers.otherSystems}` },
     { kind: 'signatures', lines: ['Prepared by', 'Reviewed by a second person'] },
   );

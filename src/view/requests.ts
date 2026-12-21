@@ -2,7 +2,7 @@
 
 import { changeText } from '../updates/describe';
 import { ALL_CASES } from '../engine/regulation';
-import { AUTHORITY_STATUSES, type AssessmentAnswers } from '../records/types';
+import { AUTHORITY_STATUSES, CHECK_STATUSES, type AssessmentAnswers, type OutsideCheck } from '../records/types';
 import type { NewUpdate } from '../updates/create';
 import type { NewAssumption } from '../approvals/assumptions';
 import type { Catalog } from '../approvals/catalog';
@@ -94,6 +94,21 @@ export type AssessmentRequestResult =
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
+/** The answers to what the rules leave open. Every one but "open" needs the document it rests on. */
+function parseChecks(raw: unknown): Parsed<{ checks: OutsideCheck[] }> {
+  const checks: OutsideCheck[] = [];
+  for (const item of Array.isArray(raw) ? raw.slice(0, 40) : []) {
+    const c = (item ?? {}) as Record<keyof OutsideCheck, unknown>;
+    const title = text(c.title, 80) || text(c.id, 80);
+    const status = CHECK_STATUSES.find((s) => s === c.status);
+    if (!text(c.id, 80) || !status) return { ok: false, error: `${title || 'One check'}: choose checked, not affected or still open.` };
+    const reference = status === 'open' ? '' : text(c.reference, 300);
+    if (status !== 'open' && reference.length < 3) return { ok: false, error: `${title}: name the document that shows it.` };
+    checks.push({ id: text(c.id, 80), title, status, reference });
+  }
+  return { ok: true, checks };
+}
+
 export function parseAssessmentRequest(payload: unknown): AssessmentRequestResult {
   const body = (payload ?? {}) as { updateId?: unknown; revision?: unknown; evidence?: unknown; assumptions?: unknown; answers?: unknown };
   if (!isUpdateId(body.updateId)) return { ok: false, error: 'Unknown update. Reload the page.' };
@@ -123,6 +138,8 @@ export function parseAssessmentRequest(payload: unknown): AssessmentRequestResul
   if (!authorityStatus) return { ok: false, error: 'Choose the authority status.' };
   const authorityReference = text(a.authorityReference, 200);
   const answered = authorityStatus !== 'not-notified' && authorityStatus !== 'notified-pending';
+  const checked = parseChecks(a.checks);
+  if (!checked.ok) return checked;
   if (answered && !authorityReference) return { ok: false, error: "Give the reference of the authority's answer." };
 
   return {
@@ -143,6 +160,7 @@ export function parseAssessmentRequest(payload: unknown): AssessmentRequestResul
       rationale,
       authorityStatus,
       authorityReference,
+      ...(checked.checks.length > 0 && { checks: checked.checks }),
     },
   };
 }

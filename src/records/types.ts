@@ -27,10 +27,25 @@ export const AUTHORITY_STATUSES = [
 ] as const;
 export type AuthorityStatus = (typeof AUTHORITY_STATUSES)[number];
 
+export const CHECK_STATUSES = ['done', 'not-affected', 'open'] as const;
+export type CheckStatus = (typeof CHECK_STATUSES)[number];
+
+/** A person's answer to something the change touches and the rules do not decide. */
+export interface OutsideCheck {
+  /** The question it answers, as view/not-decided.ts names it. */
+  id: string;
+  title: string;
+  status: CheckStatus;
+  /** The document behind it. Empty only while it is open. */
+  reference: string;
+}
+
 /** The reviewer's own answers. The engine never fills these in. */
 export interface AssessmentAnswers {
   /** Scope: what was considered outside the modeled R152 cases. */
   otherSystems: string;
+  /** One for each question the rules leave open. Missing in records saved before 21 December 2026. */
+  checks?: OutsideCheck[];
   /** Whether the update adds, alters or enables a function (R156 7.1.1.9). */
   changesFunctions: YesNo;
   /** Whether it changes a parameter used for the approval (R156 7.1.2.5). */
