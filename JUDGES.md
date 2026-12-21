@@ -1,6 +1,6 @@
 # Judge guide
 
-**One minute, nothing to install:** [open the preview in your browser](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html). It has the main idea. One change costs half the tests, another costs none, and in one car they cost all of them.
+**One minute, nothing to install:** [open the preview in your browser](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html). Press its three buttons. One change costs half the tests, another costs none, in one car they cost all of them, and Jira refuses to close the update.
 
 **Four minutes:** parts 1 to 4, in your own Jira Cloud site. **The rest,** parts 5 to 8, follows what a team does next. The installation link is in the Devpost submission. All test results in the app are fictional and labelled SAMPLE. [`test/judge-path.test.ts`](test/judge-path.test.ts) follows the numbers below.
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | Technological implementation | Part 7: assign a work item to the agent. It gives the numbers of the page, because both ask the same function | [A second implementation](test/reference), [31 planted mistakes](scripts/seeded-mistakes.mjs), [architecture](docs/architecture.md) |
 | Design | Part 4, step 2: the answer is on the work item before anybody opens the app | [Pictures of the main screens](docs/features.md) |
-| Potential impact | Part 2: 9 new runs instead of 20 | [CLAIMS.md](CLAIMS.md): how many recalls are fixed with software, and what a test programme costs |
+| Potential impact | Part 2: 9 new runs instead of 20 | [Real recalls](docs/recalls.md): three software updates that broke emergency braking. [CLAIMS.md](CLAIMS.md): what a test programme costs |
 | Innovation | Part 4: two updates that are fine alone lose every test in one car | [The evidence rule](docs/evidence-rule.md) |
 | Presentation | The [browser preview](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html), then parts 1 to 4 | [What is not shown](docs/limits.md), [how often it misreads](docs/reading.md), [the agent's wrong answers](docs/agent-check.md) |
 

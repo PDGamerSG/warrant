@@ -5,6 +5,7 @@ import { NO_STORED_EVIDENCE } from '../src/approvals/catalog';
 import type { BuildChange } from '../src/engine/revision';
 import { SAMPLE_CATALOG } from '../src/sample/aeb-sample';
 import { readChange } from '../src/updates/read-change';
+import { answerFor } from '../src/updates/refusal';
 import { decideChange, trialView } from '../src/updates/trial';
 import { toMapView, segmentFor } from '../src/view/map-view';
 import { valueGrid } from '../src/view/value-grid';
@@ -30,7 +31,7 @@ const mark = (state: CaseState, runs: number) => (state === 'carried-forward' ? 
 const runsText = (n: number) => (n === 0 ? 'No new runs' : `${n} new ${n === 1 ? 'run' : 'runs'}`);
 
 /** Fills one card: the number, a cell for each test, and the runs. */
-function card(id: string, change: BuildChange): number {
+function card(id: string, change: BuildChange): { kept: number; runs: number } {
   const trial = decide(change);
   const { result, view } = trial;
   const { kept, total, runsNeeded } = trialView(trial);
@@ -51,7 +52,7 @@ function card(id: string, change: BuildChange): number {
       return cell;
     }),
   );
-  return kept;
+  return { kept, runs: runsNeeded };
 }
 
 const brake = $<HTMLInputElement>('brake');
@@ -60,21 +61,42 @@ const warn = $<HTMLInputElement>('warn');
 const direction = (value: number, from: number, what: string) =>
   value === from ? `${what} as approved, ${from.toFixed(1)} s before impact` : `${what} ${Number(value.toFixed(2))} s before impact instead of ${from.toFixed(1)} s`;
 
+/** Set once somebody tried to close the update; the sentence then follows the sliders. */
+let asked = false;
+
 function sliders() {
   const b = Number(brake.value);
   const w = Number(warn.value);
   $('brake-text').textContent = direction(b, approved(BRAKE), 'The car brakes');
   $('warn-text').textContent = direction(w, approved(WARN), 'The driver is warned');
-  const one = card('one', { parameters: changed(BRAKE, b), components: {} });
-  const two = card('two', { parameters: changed(WARN, w), components: {} });
-  const both = card('both', { parameters: { ...changed(BRAKE, b), ...changed(WARN, w) }, components: {} });
+  const [first, second] = [b !== approved(BRAKE), w !== approved(WARN)];
+  const one = card('one', { parameters: changed(BRAKE, b), components: {} }).kept;
+  const two = card('two', { parameters: changed(WARN, w), components: {} }).kept;
+  const { kept: both, runs } = card('both', { parameters: { ...changed(BRAKE, b), ...changed(WARN, w) }, components: {} });
   $('finding').textContent =
     both < Math.min(one, two)
       ? `Alone, ${one} and ${two} tests still count. In one car, ${both === 0 ? 'none does' : `${both} do`}. Each new value was accepted only with the other number unchanged.`
       : both === one && both === two && both === 10
-        ? 'Every test still counts, alone and together.'
-        : 'Together they cost no more tests than one of them alone.';
+        ? b === approved(BRAKE) && w === approved(WARN)
+          ? 'Nothing has changed yet, so every test still counts.'
+          : 'Every test still counts, alone and together.'
+        : first !== second
+          ? `One change so far: ${both} of 10 tests still count.`
+          : 'Together they cost no more tests than one of them alone.';
+  $('both-text').textContent = first && second ? 'One release with both changes. No run was ever driven with both.' : first || second ? 'One release. So far only one number has changed.' : 'One release. Nothing has changed yet.';
+  const next = !first ? 1 : !second ? 2 : 3;
+  for (const [n, done, kept] of [[1, first, one], [2, second, two], [3, asked, both]] as const) {
+    const button = $(`step${n}`);
+    button.className = done ? (n === 3 ? 'refused' : 'done') : n === next ? 'next' : '';
+    const count = button.querySelector('em')!;
+    count.className = kept === 0 ? 'none' : '';
+    count.replaceChildren(String(kept), el('small', {}, ' of 10'));
+  }
+  const gate = answerFor({ updateId: 'U-104', supported: both, total: 10, newRunsNeeded: runs, assessment: '', assessmentId: null, assessmentStatus: null, openPoints: [], signed: null });
+  $('refusal').hidden = !asked;
+  $('said').textContent = gate.allowed ? '' : gate.why;
   grid(b);
+  road(b, w);
 }
 
 const input = decide({ parameters: { [BRAKE]: 1.1 }, components: {} }).input;
@@ -127,7 +149,104 @@ function read() {
   );
 }
 
-for (const slider of [brake, warn]) slider.addEventListener('input', sliders);
+
+// The two numbers on the road. Distance is speed times time, which is what "seconds before impact"
+// means. What follows after braking starts is a drawing with a round figure, and no answer uses it.
+const SPEED = 40 / 3.6; // m/s, as in the test "Stationary car, 40 km/h"
+const BRAKING = 7; // m/s², constant from the first moment
+const FROM = 34; // metres of road shown before the standing car
+const SHOWN = FROM + 4.6;
+const percent = (metres: number) => `${((FROM - metres) / SHOWN) * 100}%`;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const m1 = (metres: number) => metres.toFixed(1);
+let frame = 0;
+
+/** Metres to the standing car, `t` seconds after the car came into the picture. */
+function gapAt(t: number, brakeAt: number): { gap: number; braking: boolean; done: boolean } {
+  const start = (FROM - brakeAt) / SPEED;
+  if (t < start) return { gap: FROM - SPEED * t, braking: false, done: false };
+  const s = Math.min(t - start, SPEED / BRAKING);
+  const gap = brakeAt - (SPEED * s - (BRAKING * s * s) / 2);
+  return { gap: Math.max(0, gap), braking: true, done: gap <= 0 || s >= SPEED / BRAKING };
+}
+
+const put = (gap: number, braking: boolean, text: string) => {
+  const car = $('car');
+  car.style.left = `calc(${percent(gap)} - 11.4%)`;
+  car.classList.toggle('brakes', braking);
+  $('now').textContent = text;
+};
+
+/** The still picture: both numbers as lines, and the car where the drawing ends. */
+function road(b: number, w: number) {
+  cancelAnimationFrame(frame);
+  const [oldB, oldW] = [approved(BRAKE), approved(WARN)];
+  const at = { 'brake-new': b, 'brake-old': oldB, 'warn-new': w, 'warn-old': oldW };
+  for (const [id, seconds] of Object.entries(at)) $(id).style.left = percent(seconds * SPEED);
+  $('brake-old').hidden = b === oldB;
+  $('warn-old').hidden = w === oldW;
+  tag('brake-tag', 'Braking', b, oldB);
+  tag('warn-tag', 'Warning', w, oldW);
+  $('other').style.left = percent(0);
+  const stop = Math.max(0, b * SPEED - SPEED ** 2 / 2 / BRAKING);
+  Object.assign($('zone').style, { left: percent(b * SPEED), width: `${((b * SPEED - stop) / SHOWN) * 100}%` });
+  put(stop, true, '');
+  const moved = (what: string, by: number) => (Math.abs(by) < 0.001 ? [] : [`${what} `, el('b', {}, `${m1(Math.abs(by) * SPEED)} m ${by < 0 ? 'later' : 'earlier'}`)]);
+  const [braking, warning] = [moved('braking starts', b - oldB), moved('the warning comes', w - oldW)];
+  $('moved').replaceChildren(
+    ...(braking.length + warning.length === 0
+      ? ['This is the approved car. It warns the driver ', el('b', {}, `${oldW.toFixed(1)} s`), ' and brakes ', el('b', {}, `${oldB.toFixed(1)} s`), ' before impact.']
+      : ['At 40 km/h, ', ...braking, ...(braking.length && warning.length ? [' and '] : []), ...warning, '.']),
+    stop === 0 ? ' This drawing does not stop in time. Only a test run shows what a real car does.' : '',
+  );
+  $('sum-line').textContent = `${Number(b.toFixed(2))} s before impact is ${m1(b * SPEED)} m away`;
+  $('track').setAttribute('aria-label', `A car drives at 40 km/h towards a standing car. It warns the driver ${m1(w * SPEED)} m before it and starts braking ${m1(b * SPEED)} m before it. Approved: ${m1(oldW * SPEED)} m and ${m1(oldB * SPEED)} m.`);
+}
+
+/** 2.0 and 1.15, never 2. */
+const secondsText = (s: number) => (Math.abs(s * 10 - Math.round(s * 10)) < 0.001 ? s.toFixed(1) : s.toFixed(2));
+
+/** Starts at its line, or further left where the text would not fit. */
+function tag(id: string, what: string, seconds: number, from: number) {
+  const box = $(id);
+  box.replaceChildren(el('b', {}, `${what} ${secondsText(seconds)} s before impact`), seconds === from ? '' : `, approved ${from.toFixed(1)} s`);
+  const width = $('track').clientWidth;
+  box.style.left = `${Math.max(0, Math.min(((FROM - seconds * SPEED) / SHOWN) * width, width - box.offsetWidth))}px`;
+}
+
+/** Once, in real time: about four seconds. */
+function play() {
+  cancelAnimationFrame(frame);
+  const [b, w] = [Number(brake.value), Number(warn.value)];
+  const began = performance.now();
+  const step = (now: number) => {
+    const t = Math.max(0, now - began) / 1000;
+    const { gap, braking, done } = gapAt(t, b * SPEED);
+    const left = gap / SPEED;
+    put(gap, braking, braking ? '' : `${left <= w ? 'Warned, ' : ''}${left.toFixed(1)} s`);
+    if (!done) frame = requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
+}
+addEventListener('resize', () => road(Number(brake.value), Number(warn.value)));
+
+for (const slider of [brake, warn]) {
+  slider.addEventListener('input', sliders);
+  slider.addEventListener('change', () => calm.matches || play());
+}
+$('play').addEventListener('click', play);
+const press = (slider: HTMLInputElement, value: string) => () => {
+  slider.value = value;
+  sliders();
+  if (!calm.matches) play();
+};
+$('step1').addEventListener('click', press(brake, '1.1'));
+$('step2').addEventListener('click', press(warn, '2.2'));
+$('step3').addEventListener('click', () => {
+  asked = true;
+  sliders();
+  $('refusal').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
+});
 $('request').addEventListener('input', read);
 for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-text]')))
   b.addEventListener('click', () => {
@@ -136,3 +255,5 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-t
   });
 sliders();
 read();
+if (calm.matches) $('play').textContent = 'Play';
+else play();
