@@ -729,8 +729,17 @@ async function retestPlan(deps: AnswerDeps, payload: ActionPayload) {
   return { review, rows, caseIds, code, plan: preflight.plan };
 }
 
-/** Tests named on the review card. */
-const MOST_NAMED = 10;
+/** Test names for the review card, with the speeds of alike tests together, so that all of them fit. */
+function namedTogether(labels: readonly string[]): string {
+  const speeds = new Map<string, string[]>();
+  for (const label of labels) {
+    const [, target, speed, load] = /^(?:Van: )?(.+), (\d+) km\/h, (.+)$/.exec(label) ?? [];
+    if (!target || !speed || !load) return labels.join('; ');
+    const alike = `${target[0]!.toLowerCase()}${target.slice(1)}, ${load}`;
+    speeds.set(alike, [...(speeds.get(alike) ?? []), speed]);
+  }
+  return [...speeds].map(([alike, all]) => `${alike}: ${listed(all)} km/h`).join('; ');
+}
 
 /** What creating the tasks of a plan writes to Jira, in one line for the review card. */
 async function plannedWork(deps: AnswerDeps, { review, rows, plan }: Exclude<Awaited<ReturnType<typeof retestPlan>>, Failure>) {
@@ -743,9 +752,7 @@ async function plannedWork(deps: AnswerDeps, { review, rows, plan }: Exclude<Awa
   ]
     .filter(Boolean)
     .join(' and ');
-  const named = rows.slice(0, MOST_NAMED).map((r) => r.caseLabel).join('; ');
-  const more = rows.length > MOST_NAMED ? `; and ${rows.length - MOST_NAMED} more` : '';
-  return { fresh, reused, whatHappens: `${what[0]!.toUpperCase()}${what.slice(1)} in space ${plan.projectKey}: ${named}${more}` };
+  return { fresh, reused, whatHappens: `${what[0]!.toUpperCase()}${what.slice(1)} in space ${plan.projectKey}: ${namedTogether(rows.map((r) => r.caseLabel))}` };
 }
 
 /** Says which tasks would be created, and gives the code that creating them needs. Changes nothing. */

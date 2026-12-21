@@ -106,7 +106,9 @@ export function ValueGrid({
                 <Text size="small">{mark}</Text>
               </Inline>
             </Box>
-            <Text size="small">{text}</Text>
+            <Box>
+              <Text size="small">{text}</Text>
+            </Box>
           </Inline>
         ))}
       </Inline>

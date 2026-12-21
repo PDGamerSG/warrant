@@ -62,7 +62,7 @@ function App() {
         {context && (
           <SetupCard updates={updates} space={inSpace ? null : (picked ?? 'none')} onReady={onReady} onLoaded={() => void refresh()} />
         )}
-        {ready && updates.some((u) => u.stored) && <NextStep loaded={updates.map((u) => `${u.id}:${u.stored}`).join(' ')} />}
+        {ready && view === 'update' && selected === 'U-102' && updates.some((u) => u.stored) && <NextStep loaded={updates.map((u) => `${u.id}:${u.stored}`).join(' ')} />}
         {error && (
           <SectionMessage appearance="error" title="Updates could not be read">
             <Text>{error}</Text>
