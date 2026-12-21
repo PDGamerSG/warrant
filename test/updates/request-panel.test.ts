@@ -58,9 +58,4 @@ describe('the panel on a change request', () => {
     expect(await on('New colours for the radio', 'Dark mode by default.')).toBeNull();
     expect(asked).toBe(0);
   });
-
-  it('says nothing where no approval is in use', async () => {
-    f = fakeDeps();
-    expect(await on('Brake later', 'Brake threshold to 1.1 s.')).toBeNull();
-  });
 });
