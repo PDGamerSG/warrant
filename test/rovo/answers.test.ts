@@ -143,7 +143,7 @@ describe('several updates in one release', () => {
     const f = await withWarning();
     // Seen live: "Yes, U-102 and U-101 can ship in one release."
     expect(await checkReleaseAnswer(f.deps, { updates: 'U-101, U-102' })).toMatchObject({
-      canItShip: 'Not on these tests: 5 tests of 10 no longer count, and 9 new runs have to be driven first. A person decides on the release.',
+      canItShip: 'Not on these tests: 5 of 10 no longer count, and 9 new runs have to be driven first. A person decides on the release.',
     });
     const answer = await checkReleaseAnswer(f.deps, { updates: 'U-102 and 103' });
     expect(answer).toMatchObject({
