@@ -101,7 +101,7 @@ export function PasteResult({
           {busy ? 'Adding…' : 'Add results'}
         </Button>
       </Inline>
-      <Text>Columns: {RUN_COLUMNS.join(', ')}</Text>
+      {text.trim() === '' && <Text>Columns: {RUN_COLUMNS.join(', ')}</Text>}
       {outcome?.ok && outcome.imported.length > 0 && (
         <SectionMessage
           appearance={failures.length > 0 ? 'warning' : 'success'}
