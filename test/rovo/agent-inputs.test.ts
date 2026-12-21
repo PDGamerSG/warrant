@@ -99,30 +99,41 @@ describe('creating re-test tasks from chat', () => {
       tasksToCreate: 5,
       whatHappens:
         'Create 5 re-test tasks in space KAN: stationary car, driver only: 60 km/h; moving car, fully loaded: 30 and 60 km/h; moving car, driver only: 30 and 60 km/h',
-      ask: expect.stringContaining('call create-retest-tasks with the confirmation code and whatHappens exactly as above') as string,
+      ask: expect.stringContaining('call create-retest-tasks with the confirmation code and whatHappens copied word for word') as string,
     });
     expect(plan.cases).toHaveLength(5);
     expect(f.jira.issues).toHaveLength(2);
   });
 
-  it('names every test on the review card, also when there are many', async () => {
+  it('keeps the review card short when there are many tests, and lists each of them in the answer', async () => {
     const f = await loaded();
     const made = await createApproval(f.deps, PLAN, exampleApproval(), '2026-12-19', null);
     if (!made.ok) throw new Error('setup');
     const catalog = (await loadCatalog(f.store, made.approvalId))!;
     const update = await createUpdate(f.deps, PLAN, catalog, { title: 'Crossing', edits: { 'aeb.crossing_ttc_s': 1.1 }, components: {}, retryOf: null });
     if (!update.ok) throw new Error(update.error);
-    expect(ok(await planRetestTasks(f.deps, { update: update.updateId })).whatHappens).toBe(
-      'Create 12 re-test tasks in space KAN: crossing pedestrian, fully loaded: 20, 38 and 60 km/h; crossing pedestrian, driver only: 20, 42 and 60 km/h; crossing bicycle, fully loaded: 20, 36 and 60 km/h; crossing bicycle, driver only: 20, 40 and 60 km/h',
-    );
+    const plan = ok(await planRetestTasks(f.deps, { update: update.updateId }));
+    expect(plan.whatHappens).toBe('Create 12 re-test tasks in space KAN: 6 crossing pedestrian, 6 crossing bicycle');
+    expect(plan.cases).toHaveLength(12);
   });
 
   it('creates the tasks with the code from that answer', async () => {
     const f = await loaded();
     const { confirmationCode, whatHappens } = ok(await planRetestTasks(f.deps, { update: 'U-102' }));
     const done = ok(await createRetestTasks(f.deps, { update: 'U-102', confirmationCode, whatHappens }));
-    expect(done).toMatchObject({ revision: 2, results: expect.arrayContaining(['Stationary car, 60 km/h, driver only: created as KAN-3']) });
+    expect(done).toMatchObject({ written: 'Re-test tasks for U-102 revision 2: 5 created.', revision: 2, results: expect.arrayContaining(['Stationary car, 60 km/h, driver only: created as KAN-3']) });
     expect(f.jira.issues).toHaveLength(7);
+  });
+
+  it('says what happened to the tasks, and tells the agent what to say when nothing did', async () => {
+    const f = await loaded();
+    const plan = ok(await planRetestTasks(f.deps, { update: 'U-102' }));
+    expect(plan.ask).toContain('nothing was written to Jira');
+    expect(plan).not.toHaveProperty('written');
+    ok(await createRetestTasks(f.deps, { update: 'U-102', confirmationCode: plan.confirmationCode, whatHappens: plan.whatHappens }));
+    const again = ok(await planRetestTasks(f.deps, { update: 'U-102' }));
+    const done = ok(await createRetestTasks(f.deps, { update: 'U-102', confirmationCode: again.confirmationCode, whatHappens: again.whatHappens }));
+    expect(done.written).toBe('Re-test tasks for U-102 revision 2: 5 already up to date.');
   });
 
   it('creates nothing when the review card says something else than what happens', async () => {

@@ -33,7 +33,7 @@ import { editableParameters, parseEdits, type EditableParameter } from '../view/
 import { listed, rangeText, withUnit } from '../view/format';
 import { notDecided } from '../view/not-decided';
 import { toTestPlan } from '../view/test-plan';
-import { namedTogether } from '../view/test-names';
+import { namedOnCard } from '../view/test-names';
 import { toUpdateView, type UpdateView, type UpdateViewRow } from '../view/update-view';
 import { toWaysView } from '../view/ways-view';
 import { contextIssueKey, fittingParameters, matchCases, numberFrom, updateNames, updateNumber, words, type ActionPayload } from './inputs';
@@ -635,7 +635,7 @@ export async function assessChange(deps: AnswerDeps, payload: ActionPayload) {
     saved: false,
     ...(code && { confirmationCode: code }),
     ask: code
-      ? `Show the user what was read and the answer. Then ask whether to track ${key} in Warrant as a software update with exactly these changes. Only if they say yes, and if you have the tool, call track-change with the confirmation code and whatChanges "${trial.changes.join('; ')}". Or, if they would rather leave the answer for others, call comment-answer with the same code and whatItSays "${trial.headline}". Without these tools, say that Assess braking tests in the ••• menu of the work item tracks it.`
+      ? `Show the user what was read and the answer. Then ask whether to track ${key} in Warrant as a software update with exactly these changes. Only if they say yes, and if you have the tool, call track-change with the confirmation code and whatChanges "${trial.changes.join('; ')}". Or, if they would rather leave the answer for others, call comment-answer with the same code and whatItSays "${trial.headline}". Without these tools, say that Assess braking tests in the ••• menu of the work item tracks it. ${IF_NOT}`
       : key
         ? `Show the user what was read and the answer. They cannot edit ${key}, so they cannot have it tracked.`
         : 'Show the user what was read and the answer. To track a change, its work item has to be open or named.',
@@ -656,7 +656,7 @@ export async function commentAnswer(deps: AnswerDeps, payload: ActionPayload) {
   }
   const { id, key } = r.issue.issue;
   const commented = await commentOnce(deps, id, answerComment([{ catalog: r.catalog, read: r.read, trial: r.trial }]));
-  return { workItem: key, commented, finding: r.trial.headline, next: commented ? `The answer is a comment on ${key}. Offer to track it in Warrant with track-change.` : `The last comment of Warrant on ${key} says the same, so nothing was written.` };
+  return { workItem: key, commented, ...(commented && { written: `The answer is now a comment on ${key}.` }), finding: r.trial.headline, next: commented ? `The answer is a comment on ${key}. Offer to track it in Warrant with track-change.` : `The last comment of Warrant on ${key} says the same, so nothing was written.` };
 }
 
 /** Compares what a review card shows with what will be done. */
@@ -679,6 +679,7 @@ export async function trackChange(deps: AnswerDeps, payload: ActionPayload) {
   const done = await trackWorkItem(deps, r.catalog, { issue: { id, key }, change: r.change });
   if (!done.ok) return { error: done.error };
   return {
+    written: `${done.issueKey} is now tracked in Warrant as ${done.updateId}.`,
     update: done.updateId,
     issue: done.issueKey,
     revision: 1,
@@ -698,6 +699,23 @@ const OUTCOME_WORDS: Record<TaskOutcome['outcome'], string> = {
   'pending-resolution': 'waiting for Jira to confirm',
   failed: 'failed',
 };
+
+const OUTCOME_COUNTS: Record<TaskOutcome['outcome'], string> = {
+  created: 'created',
+  retargeted: 'given the new target',
+  reopened: 'asked for again',
+  unchanged: 'already up to date',
+  'no-longer-needed': 'marked as no longer needed',
+  'pending-resolution': 'waiting for Jira to confirm',
+  failed: 'failed',
+};
+
+/** What happened to the tasks, counted, so that the agent does not have to put it into words itself. */
+function countedOutcomes(outcomes: TaskOutcome[]): string {
+  const counts = new Map<TaskOutcome['outcome'], number>();
+  for (const o of outcomes) counts.set(o.outcome, (counts.get(o.outcome) ?? 0) + 1);
+  return [...counts].map(([outcome, n]) => `${n} ${OUTCOME_COUNTS[outcome]}`).join(', ');
+}
 
 /** The open cases a request names, where their tasks go, and the code that stands for exactly this list. */
 async function retestPlan(deps: AnswerDeps, payload: ActionPayload) {
@@ -728,6 +746,9 @@ async function retestPlan(deps: AnswerDeps, payload: ActionPayload) {
   return { review, rows, caseIds, code, plan: preflight.plan };
 }
 
+/** Part of every question before writing. After a cancelled review card the agent once said that the tasks were created. */
+const IF_NOT = 'If the user cancels the review or the tool returns no "written", say that nothing was written to Jira.';
+
 /** What creating the tasks of a plan writes to Jira, in one line for the review card. */
 async function plannedWork(deps: AnswerDeps, { review, rows, plan }: Exclude<Awaited<ReturnType<typeof retestPlan>>, Failure>) {
   const tasks = new Set((await deps.store.listTasks(review.update.id)).map((t) => t.caseId));
@@ -739,7 +760,7 @@ async function plannedWork(deps: AnswerDeps, { review, rows, plan }: Exclude<Awa
   ]
     .filter(Boolean)
     .join(' and ');
-  return { fresh, reused, whatHappens: `${what[0]!.toUpperCase()}${what.slice(1)} in space ${plan.projectKey}: ${namedTogether(rows.map((r) => r.caseLabel))}` };
+  return { fresh, reused, whatHappens: `${what[0]!.toUpperCase()}${what.slice(1)} in space ${plan.projectKey}: ${namedOnCard(rows.map((r) => r.caseLabel))}` };
 }
 
 /** Says which tasks would be created, and gives the code that creating them needs. Changes nothing. */
@@ -756,7 +777,7 @@ export async function planRetestTasks(deps: AnswerDeps, payload: ActionPayload) 
     cases: p.rows.map((r) => ({ caseId: r.caseId, case: r.caseLabel, why: r.why })),
     whatHappens,
     confirmationCode: p.code,
-    ask: `Show the user the tests and ask whether to do this for ${update.id} revision ${revision.revision}. Only if they say yes, call create-retest-tasks with the confirmation code and whatHappens exactly as above.`,
+    ask: `Show the user the tests and ask whether to do this for ${update.id} revision ${revision.revision}. Only if they say yes, call create-retest-tasks with the confirmation code and whatHappens copied word for word from above. ${IF_NOT}`,
   };
 }
 
@@ -779,6 +800,7 @@ export async function createRetestTasks(deps: AnswerDeps, payload: ActionPayload
   if (!done.ok) return { error: done.error };
   const label = new Map(input.approval.cases.map((c) => [c.id, caseLabel(c)]));
   return {
+    written: `Re-test tasks for ${update.id} revision ${done.revision}: ${countedOutcomes(done.outcomes)}.`,
     update: update.id,
     revision: done.revision,
     results: done.outcomes.map((o) => {
