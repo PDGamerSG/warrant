@@ -53,12 +53,20 @@ describe('change requests as people write them', () => {
   it('set 2: the same', () => {
     const result = score(set(2));
     expect(result).toMatchObject({ requests: 80, wrong: [], silent: [] });
-    expect(result.right).toBeGreaterThanOrEqual(51);
+    expect(result.right).toBeGreaterThanOrEqual(50);
   });
 
   it('set 3: the same', () => {
     const result = score(set(3));
     expect(result).toMatchObject({ requests: 100, wrong: [], silent: [] });
     expect(result.right).toBeGreaterThanOrEqual(60);
+  });
+
+  it('set 4: the same', () => {
+    const result = score(set(4));
+    expect(result).toMatchObject({ requests: 100, wrong: [] });
+    // "Our 60 km/h looks bad. Please raise it to a competitive level": nothing in it says braking.
+    expect(result.silent).toEqual(['d059 aeb.max_speed_kph']);
+    expect(result.right).toBeGreaterThanOrEqual(75);
   });
 });

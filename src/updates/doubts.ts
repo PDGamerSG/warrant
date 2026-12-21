@@ -23,17 +23,18 @@ const CONDITION = /\b(?:if(?!\s+(?:possible|needed|necessary))|unless|provided t
 const CONDITION_AFTER = /^\W*(?:but\s+)?only\s+(?:if|once|after|when)\b|^\W*but\s+(?:if|once|after|not before)\b|\bif not\b|\botherwise\s+(?:we|it|leave|keep|stay)\b|\bnot before\b|\bwait (?:for|until)\b/i;
 const NOT_YET = /(?:\bnot|n't)\b.{0,30}\b(?:implement|change|merge|start|do|use|install)\w*\b.{0,30}\byet\b/i;
 const REQUEST = /\bplease\b|\b(?:could|can|would|will) (?:you|someone|somebody|anyone)\b/i;
-const CONSIDERED = /\b(?:maybe|perhaps|might|idea|options?|considering|thinking (?:about|of)|what if|nice to have|long[- ]term|some ?day|(?:for|under|to) discuss(?:ion)?|to be discussed|undecided|rumou?rs?)\b/i;
+const CONSIDERED = /\b(?:maybe|perhaps|might|idea|options?|considering|wondering|thinking (?:about|of)|what if|nice to have|long[- ]term|some ?day|(?:for|under|to) discuss(?:ion)?|to be discussed|undecided|rumou?rs?)\b/i;
 const TAKES_BACK = /\b(?:do not|don't|never|must not|mustn't|should not|shouldn't|cannot|can't)\b[^,;]*\b(?:take|use|install|integrate|merge|apply|implement|deploy|include|change|want|need|like)\b[^,;]*\b(?:this|that|it|one|them)\b/i;
 const APPROVED_STAYS = /\b(?:stay|remain|keep|back|return|revert)\w*\b.*\b(?:approved|released|current|previous|old)\s+(?:values?|settings?|versions?|software)\b/i;
 const APPROVED_REMAINS = /\b(?:approved|released|current)\s+(?:values?|settings?|versions?|software)\b.*\b(?:stay|remain)s?\b/i;
 const REFUSED = /^\W*(?:it (?:was|is) |this (?:was|is) |that (?:was|is) )?(?:rejected|refused|declined|cancell?ed|skipped|dropped|not (?:accepted|approved|agreed))\b/i;
-const NOTHING = /\b(?:nothing (?:to (?:do|change|implement)|to be (?:done|changed|implemented)|changes)|no (?:changes? (?:is |are )?(?:needed|required|requested|planned)|action (?:is )?(?:needed|required))|(?:for|just for) (?:your |our )?info(?:rmation)?(?: only)?)\b/i;
+const NOTHING = /\b(?:nothing (?:to (?:do|change|implement)|to be (?:done|changed|implemented)|changes)|no (?:changes? (?:is |are )?(?:needed|required|requested|planned)|action (?:is )?(?:needed|required))|(?:for|just for) (?:your |our )?info(?:rmation)?(?: only)?|(?:values?|settings?|software) (?:for|in|of) (?:the|our) (?:vehicle|car|series)\b.{0,20}\bnot (?:be )?(?:touched|changed|affected))\b/i;
 const ONLY_FOR = /\b(?:was|were|is|are)\s+(?:meant\s+)?only\s+for\b/i;
 const THE_REST = /\b(?:else|others?|rest|remaining)\b/i;
+const SETS = /^\W*(?:set|change|raise|lower|increase|reduce|move|put)\b/i;
 const DECIDES = /\b(?:agreed?|enough|final|instead|rather|decided|better|prefer|let's|we take|go (?:for|with)|should be|correct(?:ion|ed)?)\b/i;
 const WITHDRAWN =
-  /\b(?:ignore|obsolete|skip(?:ped)?|never mind|postpon\w*|abandon\w*|on hold|hold off|wait|typo|mistake|wrong|revert\w*|undo|disagree|no longer|any ?more|before anybody|mixed up|swapped|not (?:yet )?decided|(?:let's|we (?:will|have to|need to|must|should)) (?:decide|discuss|talk)|(?:cancel|withdr[ae]w|reject|declin)\w*)\b|\b(?:not|no|cannot|[a-z]+n't)\s+(?:need\w*|want\w*|agree\w*|do|change|take|implement|use)\b|\b(?:take|taken|leave|move|moved)\b.*\bout\b|\b(?:out of|not part of) this (?:ticket|issue|request|work item)\b|\b(?:moved?|now) (?:to|in) (?:[A-Z][A-Z0-9]+-\d+|another|a separate|its own)|\bhandled (?:there|separately|elsewhere)\b/i;
+  /\b(?:ignore|obsolete|skip(?:ped)?|never mind|postpon\w*|abandon\w*|on hold|hold off|hold (?:this|it|that)|not sure|wait|typo|mistake|wrong|revert\w*|undo|disagree|no longer|any ?more|before anybody|mixed up|swapped|not (?:yet )?decided|(?:let's|we (?:will|have to|need to|must|should)) (?:decide|discuss|talk)|(?:cancel|withdr[ae]w|reject|declin)\w*)\b|\b(?:not|no|cannot|[a-z]+n't)\s+(?:need\w*|want\w*|agree\w*|do|change|take|implement|use)\b|\b(?:take|taken|leave|move|moved)\b.*\bout\b|\b(?:out of|not part of) this (?:ticket|issue|request|work item)\b|\b(?:moved?|now) (?:to|in) (?:[A-Z][A-Z0-9]+-\d+|another|a separate|its own)|\bhandled (?:there|separately|elsewhere)\b/i;
 
 const numeric = (x: ParamValue | null): x is number => typeof x === 'number';
 
@@ -85,6 +86,14 @@ export function doubtInText(read: Read, sentences: readonly string[], at: number
 
   const nothing = sentences.find((s) => NOTHING.test(s));
   if (nothing !== undefined) return doubt('The text says that nothing changes.', nothing);
+
+  // "Set warning to 2.4 s" in the title, and 2.2 s further down.
+  for (const raw of sentences.slice(0, at)) {
+    const sentence = plain(raw);
+    if (!SETS.test(sentence) || !isAbout(item, sentence) || items.some((x) => x !== item && isAbout(x, sentence))) continue;
+    const [other] = otherValues(read, sentence);
+    if (other !== undefined) return doubt(`The text also speaks of ${withUnit(other, item.kind === 'parameter' ? item.def.unit : undefined)}.`, raw);
+  }
 
   // "That one" is the last thing named before it.
   let meant = true;

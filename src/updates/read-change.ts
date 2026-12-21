@@ -9,7 +9,7 @@ import { ALL_GROUPS } from '../engine/regulation';
 import type { ParamValue } from '../engine/types';
 import { parseEdits } from '../view/edits';
 import { withUnit } from '../view/format';
-import { afterDifference, ANOTHER_WARNING, isAbout, looseNumbersFor, mentionsIn, NEGATED, numbersFor, plain, searchedFor, sentencesOf, STAYS, versionsIn, withoutDifferences, type Item, type Names } from './change-words';
+import { afterDifference, ANOTHER_WARNING, GAP, isAbout, looseNumbersFor, mentionsIn, NEGATED, numbersFor, plain, roleOf, searchedFor, sentencesOf, STAYS, versionsIn, withoutDifferences, type Item, type Names } from './change-words';
 import { confirms, doubtInComment, doubtInText, isWithdrawn } from './doubts';
 
 export interface FoundChange {
@@ -75,7 +75,7 @@ const ANOTHER = /\b(?:competitors?|predecessors?|rivals?|benchmark|(?:previous|l
 const DESCRIBES = 'The text may only describe what the car does today.';
 const TESTS = '(?:re-?)?(?:test|simulate|measure|check|verify|evaluate|investigate|analy[sz]e|examine|study|explore|try|document|compare|drive)';
 /** A sentence that wants a value tried, not changed. */
-const TEST_ORDER = new RegExp(`\\b(?:please|to|we|must|should|you|will)\\s+${TESTS}\\b|^\\W*${TESTS}\\b|\\btest (?:order|plan|request|series|matrix)\\b|\\bsimulation runs?\\b|^\\W*(?:simulation|study|trial|experiment|analysis|evaluation)s?\\b`, 'i');
+const TEST_ORDER = new RegExp(`\\b(?:please|to|we|must|should|you|will)\\s+${TESTS}\\b|^\\W*${TESTS}\\b|\\btest (?:order|plan|request|series|matrix)\\b|\\b(?:simulation|HIL|SIL|bench) runs?\\b|\\b(?:HIL|SIL)\\b.*\\bwe (?:will |shall )?run\\b|^\\W*(?:simulation|study|trial|experiment|analysis|evaluation)s?\\b`, 'i');
 const TO_TEST = 'The text asks for a test, not for a change.';
 /** "Brake threshold: 1.1 s" is a request. A long sentence that wants nothing is a report. */
 const isTerse = (sentence: string) => /[:=|]|\bto\b/i.test(sentence) || (sentence.match(/[A-Za-z]{2,}/g) ?? []).length <= 7;
@@ -93,6 +93,8 @@ const OPEN = /\b(?:tbd|tbc|to be (?:defined|decided|determined|confirmed)|(?:sti
 const TURNED_DOWN = 'The text says that this value is not wanted.';
 const NOT_WANTED = /\b(?:reject(?:ed)?|declined|cancell?ed|withdrawn|abandoned|turned down|postponed|skip(?:ped)?)\b|\bnobody\b.*\bfor it\b|\b(?:is|was|would be|seems?)\s+(?:far\s+|much\s+)?(?:too|not)\b/i;
 
+/** Words that want something else than what was read: "and adjust the warning so that it fits". */
+const MOVES = /\b(?:adjust|adapt|re-?tune|align|shift)\b/i;
 const APART = /[,;]|\b(?:and|so|therefore|because|but|while)\b/i;
 const PARTS = /[,;]|\b(?:so|therefore|because|but)\b/i;
 const firstNumber = (words: string): number => /(?<![\w.-])\d/.exec(words)?.index ?? words.length;
@@ -185,6 +187,10 @@ export function readChange(text: string, catalog: Names): ReadChange {
   for (const [at, raw] of sentences.entries()) {
     const quote = raw.trim().slice(0, 240);
     const sentence = plain(raw);
+    if (GAP.test(sentence) && WISH.test(sentence)) {
+      for (const item of items) if (['brake', 'warn'].includes(roleOf(item) ?? '')) seen.set(item, [...(seen.get(item) ?? []), { value: { why: 'The text gives the time between warning and braking. Either value could change.' }, quote, at }]);
+      continue;
+    }
     const mentions = mentionsIn(sentence, items, text);
     mentions.forEach((m, i) => {
       if (m.items.length > 1) {
@@ -283,19 +289,22 @@ export function readChange(text: string, catalog: Names): ReadChange {
     }
   }
   // "Brake threshold to 1.1 s, and let the warning lamp come on 2.3 s ahead": half an answer would be a wrong one.
-  if (changes.length > 0) {
-    const known = new Set<ParamValue | null>([...changes.map((c) => c.to), ...Object.values(catalog.baseline.parameters)]);
+  if ([...seen.values()].flat().some((u) => u.value !== null && 'value' in u.value)) {
+    const taken = [...seen.values()].flat().flatMap((u) => (u.value && 'value' in u.value ? [u.value.value] : []));
+    const known = new Set<ParamValue | null>([...taken, ...Object.values(catalog.baseline.parameters)]);
     for (const item of items) {
       if (item.kind !== 'parameter' || !item.def.tryable || seen.has(item) || fitsSeveral.some((f) => f.items.includes(item))) continue;
       const { unit, label, tryable } = item.def;
       for (const raw of sentences) {
-        const left = plain(raw)
-          .split(APART)
+        const sentence = plain(raw);
+        // A sentence about nothing else can be read as a whole.
+        const left = (items.some((x) => x !== item && isAbout(x, sentence)) ? sentence.split(APART) : [sentence])
           .filter((part) => isAbout(item, part) && !ANOTHER_WARNING.test(part) && !REPORTED.test(part) && (unit === 's' || WISH.test(part)))
           .flatMap((part) => looseNumbersFor(part, unit, tryable))
           .find((v) => !known.has(v));
-        if (left === undefined) continue;
-        unclear.push({ label, why: `The text does not name it, but speaks of ${withUnit(left, unit)}.`, quote: raw.trim().slice(0, 240) });
+        const vague = left === undefined && changes.length > 0 && sentence.split(APART).some((part) => isAbout(item, part) && MOVES.test(part) && !NEGATED.test(part) && !STAYS.test(part));
+        if (left === undefined && !vague) continue;
+        unclear.push({ label, why: left === undefined ? 'The text gives no value.' : `The text does not name it, but speaks of ${withUnit(left, unit)}.`, quote: raw.trim().slice(0, 240) });
         break;
       }
     }
