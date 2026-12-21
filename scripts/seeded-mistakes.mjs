@@ -56,7 +56,8 @@ function caught([name, from, to, file = ENGINE]) {
     execFile(process.execPath, [vitest, 'run', 'test/reference'], { cwd: dir }, (error, stdout) => {
       rmSync(dir, { recursive: true, force: true });
       // A crash is not a catch: the test itself must have run and failed.
-      done(Boolean(error) && /Tests\s+[1-9]\d* failed/.test(stdout));
+      const plain = stdout.replace(/\u001b\[[0-9;]*m/g, '');
+      done(Boolean(error) && /Tests\s+[1-9]\d* failed/.test(plain));
     });
   });
 }
