@@ -131,9 +131,9 @@ export const SAMPLE_RUNS: TestRun[] = [
   ...MODELED_CASES.flatMap((c) => [sampleRun(c.id, BASELINE, offset(c), impact(c)), sampleRun(c.id, BASELINE, offset(c) / 2, impact(c))]),
   // Calibration study at 1.1 s: a full pair for stationary 60 km/h at maximum mass,
   // and a single run for stationary 60 km/h in running order.
-  sampleRun('stat-mm-60', B_STUDY, -0.5, 7, '2026-09-02'),
-  sampleRun('stat-mm-60', B_STUDY, -1.1, 8, '2026-09-02'),
-  sampleRun('stat-ro-60', B_STUDY, -0.8, 6, '2026-09-03'),
+  sampleRun('stat-mm-60', B_STUDY, -0.5, 18, '2026-09-02'),
+  sampleRun('stat-mm-60', B_STUDY, -1.1, 17, '2026-09-02'),
+  sampleRun('stat-ro-60', B_STUDY, -0.8, 16, '2026-09-03'),
 ];
 
 /** Raise this when the bundled assumptions change; saved assessments then show as out of date. */

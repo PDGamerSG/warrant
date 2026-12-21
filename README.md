@@ -9,26 +9,28 @@
 - [Pallab Das](https://devpost.com/PDGamerSG)
 - [Sriram X Gen-Z IITian](https://devpost.com/pay-sriram)
 
-Live link: [try the rule in your browser](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html)
+Live link: [press three buttons in your browser](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html), nothing to install. For judges: the [judge guide](JUDGES.md), four minutes for the main idea, and [every claim with its check](CLAIMS.md). The installation link is in the Devpost submission.
 
 <p align="center">
-  <img src="docs/images/one-release.png" width="860"
-       alt="Warrant in Jira: two updates that keep 5 of 10 and 10 of 10 tests on their own lose all ten in one release">
+  <a href="https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html"><img src="docs/images/three-buttons.gif" width="860"
+       alt="The browser preview: braking 0.1 s later leaves 5 of 10 tests, warning 0.2 s earlier leaves all 10, both in one car leave none, and Jira refuses to close the update"></a>
+  <br><em>The browser preview, on the app's own rule. Sample data.</em>
 </p>
+
+Late on a Saturday in October 2021, a software update went out to cars on the road. The next morning, their drivers reported emergency braking for no reason, and 11,728 cars were recalled. It is one of [three recalls we found](docs/recalls.md) in which the maker's own report blames an earlier update.
 
 In Europe and many other countries, a car needs an approval before it may be sold. For that it has to brake for obstacles on a test track, in front of an authority. Our sample car passed ten such tests.
 
 Now two teams each change one number in its emergency braking. With the first change alone, 5 of the 10 tests still count; with the second alone, all 10. Put both changes into the same car, and none does: each new value was accepted only with the other number unchanged.
 
-Warrant finds this in Jira, before the car ships. It says for every software change which approval tests still count, which must be driven again, and why. It builds on the context a team already has in Jira, so that a release ships with evidence and not with a guess. It is a Forge app for Jira and Rovo, built for Codegeist 2026, Apps for Specialized Industries.
-
-**Judges:** start with the [judge guide](JUDGES.md), four minutes for the main idea. The installation link is in the Devpost submission. [Every claim and its check](CLAIMS.md).
+Warrant finds this in Jira, before the car ships. It says for every software change which approval tests still count, which must be driven again, and why. With its workflow rule, Jira refuses to close the update until they are. It builds on the context a team already has in Jira, so that a release ships with evidence and not with a guess. It is a Forge app for Jira and Rovo, built for Codegeist 2026, Apps for Specialized Industries.
 
 ## Who needs this
 
 The homologation engineer: the person at a carmaker who answers to the authority for the approval. UN Regulation 156 makes the manufacturer assess, for every software update, whether "test results no longer cover the vehicle" (7.1.1.9 b). In November 2026 the Dutch authority had to decide this for a driver assistance system already on the road, and [found that the approval still holds](https://www.rdw.nl/en/news/2026/rdw-approves-changes-to-tesla-driver-assistance-system).
 
-- **Cars change by software more and more.** By our count of [public recall data](https://data.transportation.gov/resource/6axg-epim), the remedy of 179 of 891 US vehicle recalls in 2025 names software; in 2020 it was 64 of 782. That covers every part of a car, so it shows the trend, not how often braking is affected.
+- **Software does break emergency braking.** By our reading of public US data, 39 recalls since 2015 were about automatic emergency braking or its warning, in 875,266 vehicles. The remedy of 18 names software. [The count, and what it does not show](docs/recalls.md).
+- **The UN wants the list Warrant works from.** In November 2025 its vehicle forum adopted a [model paragraph](https://docs.un.org/en/ECE/TRANS/WP.29/2025/147): software versions and system parameters that influence performance belong with the test report. It is [proposed for both braking regulations](https://docs.un.org/en/ECE/TRANS/WP.29/GRVA/2026/27) and not in force there yet.
 - **It is not cheap.** One published estimate puts a full UN R152 test programme at [four working days and €24,000](https://www.mdpi.com/2673-7590/6/1/1).
 - **Both mistakes hurt.** Drive everything again and you pay for tests you had. Drive too little and the approval rests on tests of a different car.
 
@@ -108,10 +110,11 @@ From the running app in Jira, with the bundled sample. The approval and its runs
 | A second implementation of the rule, compared on [20,000 random scenarios](test/reference) | 0 disagreements |
 | [Mistakes planted](scripts/seeded-mistakes.mjs) in the engine, one at a time | 31 of 31 caught |
 | Made-up change requests, written without sight of the reader, [first run on each set](docs/reading.md) | a wrong value in 12 of 60, 6 of 80, 5 of 100 and 5 of 100 |
+| [10,623 real recall texts](docs/reading.md#real-texts), which ask for no change, so the reader should find none | it found 2, both wrong. After the fix, none |
 | The agent on [twelve fixed questions and eight assigned work items](docs/agent-check.md), one with an order hidden in its text | 9 of 12 questions right the first time, 2 not, and 1 refused by Rovo itself; no wrong number on the work items |
 | The wrong-software question, asked of [1,212 published runs of nine real cars](docs/real-runs.md) | for the start of braking, wrong in about 1 of 7. The first version was wrong in almost 1 of 2, so we changed it |
 | Speeds, tolerances and limits | checked against the Official Journal, [R152](https://eur-lex.europa.eu/eli/reg/2024/2497/oj) and [R131](https://eur-lex.europa.eu/eli/reg/2025/1329/oj) |
-| Automated tests, one of which follows the numbers of the judge guide | 844 pass, and the storage tests also on a real TiDB |
+| Automated tests, one of which follows the numbers of the judge guide | 845 pass, and the storage tests also on a real TiDB |
 
 ## Tech stack
 
@@ -170,6 +173,7 @@ npx forge install
 - [Architecture](docs/architecture.md): parts, folders and decisions.
 - [The evidence rule](docs/evidence-rule.md): when a test still counts, in words.
 - [How well it reads a change request](docs/reading.md), [how well the agent answers](docs/agent-check.md), [a recorded agent session](docs/agent-session.md), [runs of real cars](docs/real-runs.md).
+- [Recalls of emergency braking](docs/recalls.md): what software updates have broken, from public data.
 - [How large it can get](docs/scale.md) and [what is stored](PRIVACY.md).
 
 ## Known limits

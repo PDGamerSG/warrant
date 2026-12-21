@@ -5,12 +5,8 @@
 import { issueSummary } from '../view/issue-summary';
 import type { JiraPort } from '../jira/port';
 import type { Store } from '../store/types';
+import { answerFor, type GateAnswer } from './refusal';
 
-export type GateAnswer = { allowed: true } | { allowed: false; why: string };
-
-const cases = (n: number) => `${n} ${n === 1 ? 'test is' : 'tests are'}`;
-
-/** The stricter rule also asks for the second signature and for an assessment without open points. */
 export async function mayMoveOn(store: Store, issueId: string, strict = false): Promise<GateAnswer> {
   const s = await issueSummary(store, issueId);
   if (!s || s.kind === 'approval') return { allowed: true };
@@ -22,28 +18,8 @@ export async function mayMoveOn(store: Store, issueId: string, strict = false): 
         }
       : { allowed: true };
   }
-  const open = s.total - s.supported;
-  const problems = [
-    open > 0
-      ? `${cases(open)} still open and ${s.newRunsNeeded} new ${s.newRunsNeeded === 1 ? 'run is' : 'runs are'} needed`
-      : null,
-    s.assessmentStatus === 'current'
-      ? null
-      : s.assessmentStatus === null
-        ? 'no UN R156 assessment is saved'
-        : `the assessment is out of date. ${s.assessment}`,
-    ...(strict && s.assessmentStatus === 'current'
-      ? [
-          // Open tests are named above already.
-          ...s.openPoints.filter((p) => !/^\d+ tests? still needs? /.test(p)).map((p) => p.replace(/\.$/, '')),
-          s.signed === null ? `${s.assessmentId} still needs the signature of a second person` : null,
-        ]
-      : []),
-  ].filter((p): p is string => p !== null);
-  return problems.length === 0 ? { allowed: true } : { allowed: false, why: `Warrant: ${s.updateId} cannot move on. ${capital(problems.join('; '))}${/[.]$/.test(problems.at(-1)!) ? '' : '.'}` };
+  return answerFor(s, strict);
 }
-
-const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 /** Set when the approval behind an update or a re-test task was deleted in Jira: then nobody can open the update to finish it. */
 async function approvalGone(store: Store, jira: Pick<JiraPort, 'existing'>, issueId: string): Promise<string | null> {

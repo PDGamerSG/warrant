@@ -137,6 +137,9 @@ export interface Mention {
   phrase?: true;
 }
 
+/** The controller of a trailer brake is another part. */
+const OTHER_BRAKE = '(?<!\\b(?:trailer|parking|park|hand|engine|exhaust)[\\s-]+)';
+
 /** Finds the items a sentence names. `text` is all of the request, which tells what its phrases are about. */
 export function mentionsIn(sentence: string, items: Item[], text: string): Mention[] {
   const all: Mention[] = [];
@@ -145,7 +148,7 @@ export function mentionsIn(sentence: string, items: Item[], text: string): Menti
       all.push({ start: m.index, end: m.index + m[0].length, items: matching, words: m[0], ...(phrase && { phrase }) });
     }
   };
-  for (const item of items) for (const spelling of spellings(item.def)) add(spelling, [item]);
+  for (const item of items) for (const spelling of spellings(item.def)) add(item.kind === 'component' ? OTHER_BRAKE + spelling : spelling, [item]);
   // "Brake threshold" alone, where the approval has one for cars and one for crossing targets.
   const heads = new Map<string, Item[]>();
   for (const item of items) {
@@ -231,7 +234,8 @@ export function looseNumbersFor(text: string, unit: string, { lo, hi }: { lo: nu
   });
 }
 
-export const versionsIn = (text: string): string[] => [...text.matchAll(/(?<![\w.-])v?(\d+(?:\.\d+)+)(?![\w.]*\d)(?!\s*(?:%|(?:ms|s|secs?|seconds?|m|km|km\/h|kph|mph|m\/s)(?![A-Za-z])))/gi)].map((m) => m[1]!);
+/** "4.2.0", but not the 6.8 of a 6.8L engine. */
+export const versionsIn = (text: string): string[] => [...text.matchAll(/(?<![\w.-])v?(\d+(?:\.\d+)+)(?![\w.]*\d)(?![\s-]*(?:%|(?:ms|s|secs?|seconds?|m|km|km\/h|kph|mph|m\/s|l|lit(?:er|re)s?|v|volts?|kwh?|nm|mm|cm|kg|lbs?|bar)(?![A-Za-z])))/gi)].map((m) => m[1]!);
 
 const AMOUNT = '(\\d+(?:\\.\\d+)?)\\s*(ms|milliseconds?|seconds?|secs?|s|km\\/h|kph|kmh|%|percent)';
 /** "+0.1 s" is a difference. A dash before a number is mostly a separator. */

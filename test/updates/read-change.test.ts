@@ -97,6 +97,15 @@ describe('reading a change out of a work item', () => {
     expect(read('The new navigation map has 1.1 million roads.')).toEqual({ changes: [], unclear: [], warnings: [], startElsewhere: 0 });
   });
 
+  // Two of 10,623 real recall texts were read like this.
+  it('takes neither the size of an engine for a version nor the controller of a trailer brake for ours', () => {
+    const read = (text: string) => readChange(text, SAMPLE_CATALOG);
+    expect(read('Vehicles equipped with a 6.8L engine and an optional trailer brake controller. The trailer brakes may not act.')).toMatchObject({ changes: [], unclear: [] });
+    expect(read('Braking controller for the 6.8 litre engine')).toMatchObject({ changes: [] });
+    expect(read('The parking brake controller gets version 4.2.0.')).toMatchObject({ changes: [] });
+    expect(read('The trailer brake controller stays. Brake controller to 4.2.0.').changes).toMatchObject([{ key: 'aeb-ctrl', to: '4.2.0' }]);
+  });
+
   it('tells the crossing threshold of a van from the other one', () => {
     const checked = checkApproval(exampleApproval(), '2026-12-20');
     if (!checked.ok) throw new Error('the example should pass');

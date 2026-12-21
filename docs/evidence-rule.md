@@ -15,6 +15,14 @@ The app says *test* where this page says *case*, *still counts* for *keeps evide
 - **Statement about a version:** a named reviewer's word that two versions of a component differ in nothing that matters to braking, except the values listed as changed in an update. It has a basis and a date, is never edited, and can be withdrawn.
 - **Resolution:** a reviewer's documented answer to a failed run, with the Technical Service's reference (R152 6.10.2). It says whether the cause was a fault in the test setup or something else.
 
+## What the official texts say
+
+The rule is ours. The texts ask the question and leave the method open.
+
+- **The question, test by test.** The [guidance on UN R156](https://docs.un.org/en/ECE/TRANS/WP.29/2026/46) (paragraph 7.1.1.9 there) wants a process that assesses whether an update might change the outcome of an approval test under the conditions in which it was driven, and what evidence that conclusion needs. It names no way to decide.
+- **The data.** In November 2025 the UN's vehicle forum adopted a [model paragraph](https://docs.un.org/en/ECE/TRANS/WP.29/2025/147) for its regulations: the manufacturer gives the Technical Service information, such as software versions and system parameters, on all hardware and software that influences performance, and it is appended to the test report. That is the table an approval in Warrant begins with. It is [proposed for R152 and R131](https://docs.un.org/en/ECE/TRANS/WP.29/GRVA/2026/27) and not in force there.
+- **Warrant is stricter.** Under R152 7.1.1 an authority may extend an approval when it considers that a change has no adverse effect. Warrant counts a result only when nothing that matters to braking has changed, or when a named engineer has accepted the range. So an authority may accept more than Warrant does. No text we know mentions such an accepted range.
+
 ## Steps
 
 1. **Compatible evidence.** Keep runs and reports for the case with the approval's vehicle variant and test-plan revision, on a known build in the approval's baseline branch. The new build must be in that branch too. A run must also have been driven inside the test conditions Warrant records (listed below). Everything else is history and never counts.
