@@ -724,11 +724,15 @@ resolver.define(
   'getIssueSummary',
   guarded(async ({ context }) => {
     const id = context.extension?.issue?.id;
-    if (id === undefined || !(await schemaReady())) return { summary: null };
+    if (id === undefined) return { summary: null };
+    if (!(await schemaReady())) return { error: 'Warrant is still setting up its database. Open this work item again in a minute.' };
     const d = deps(context);
     const summary = await issueSummary(d.store, String(id));
     // A re-test task may be visible to someone who cannot open the update it belongs to.
-    if (summary && summary.kind !== 'approval' && !(await openUpdate(d, summary.updateId)).ok) return { summary: null };
+    if (summary && summary.kind !== 'approval') {
+      const opened = await openUpdate(d, summary.updateId);
+      if (!opened.ok) return { error: opened.error };
+    }
     // Not tracked: the answer for what its text asks for, so that nobody has to look for it.
     return { summary: summary ?? (await requestSummary(d, String(id))) };
   }),

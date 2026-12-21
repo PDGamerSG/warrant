@@ -13,6 +13,7 @@ function App() {
   const project = (useProductContext()?.extension as { project?: { key?: string } } | undefined)?.project?.key;
   const [reading, setReading] = useState<WorkItemReading | null>(null);
   const [approvals, setApprovals] = useState<ApprovalSummary[]>([]);
+  const [unlisted, setUnlisted] = useState(false);
   const [approval, setApproval] = useState<ApprovalView | null>(null);
   const [change, setChange] = useState<ChangeEdits | null>(null);
   const [editing, setEditing] = useState(false);
@@ -49,8 +50,8 @@ function App() {
     void read();
     api
       .listApprovals()
-      .then((r) => !failed(r) && setApprovals(r.approvals))
-      .catch(() => undefined);
+      .then((r) => (failed(r) ? setUnlisted(true) : setApprovals(r.approvals)))
+      .catch(() => setUnlisted(true));
   }, [read]);
 
   const open = (updateId: string) =>
@@ -111,6 +112,7 @@ function App() {
       )}
       {reading && !tracked && !made && (
         <Stack space="space.200">
+          {unlisted && <Text>The other approvals could not be loaded. Close this window and open it again to choose one.</Text>}
           {options.length > 1 && (
             <Stack space="space.050">
               <Label labelFor="assess-approval">Approval the car has</Label>

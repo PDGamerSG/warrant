@@ -11,7 +11,7 @@ import type { Catalog, CatalogParameter } from '../approvals/catalog';
 import { applyChange } from '../engine/revision';
 import { digestOf } from '../records/digest';
 import { writtenByWarrant } from '../jira/issues';
-import { OPERATION_PROPERTY } from '../jira/port';
+import { JiraError, OPERATION_PROPERTY } from '../jira/port';
 import { withUnit } from '../view/format';
 import { issueSummary } from '../view/issue-summary';
 import { notDecided } from '../view/not-decided';
@@ -115,8 +115,15 @@ export async function commentOnce(deps: AccessDeps, issueId: string, lines: stri
   const digest = digestOf(lines).slice(0, 16);
   const last = await deps.jira.readProperty(issueId, COMMENT_PROPERTY);
   if ((last as { digest?: unknown } | null)?.digest === digest) return false;
-  await deps.jira.addComment(issueId, lines);
+  // Marked first: when one of the two calls fails, a missing comment is better than the same one twice.
   await deps.jira.setProperty(issueId, COMMENT_PROPERTY, { digest });
+  try {
+    await deps.jira.addComment(issueId, lines);
+  } catch (error) {
+    // Jira refused it for certain, so the next try may write it.
+    if (error instanceof JiraError && !error.ambiguous) await deps.jira.setProperty(issueId, COMMENT_PROPERTY, last ?? {}).catch(() => undefined);
+    throw error;
+  }
   return true;
 }
 

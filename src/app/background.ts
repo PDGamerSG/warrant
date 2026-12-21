@@ -11,7 +11,8 @@ import { appDeps, schemaReady } from './deps';
 const gate = (strict: boolean) => async (args: { issue?: { id?: string | number } } | undefined) => {
   try {
     if (!(await schemaReady())) return { result: true };
-    return await workflowAnswer(appDeps(undefined).store, args, strict);
+    const { store, jira } = appDeps(undefined);
+    return await workflowAnswer(store, args, strict, jira);
   } catch (error) {
     console.error('Warrant workflow rule failed:', error);
     // The rule was added to stop unfinished updates, so without an answer it stops.

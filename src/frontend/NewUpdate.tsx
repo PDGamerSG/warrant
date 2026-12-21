@@ -37,6 +37,7 @@ export function NewUpdate({
   onCreated: (updateId: string) => void;
 }) {
   const [approvals, setApprovals] = useState<ApprovalSummary[]>([]);
+  const [unlisted, setUnlisted] = useState(false);
   const [approval, setApproval] = useState<ApprovalView | null>(null);
   const [change, setChange] = useState<ChangeEdits>(nothing(initial));
   const [title, setTitle] = useState('');
@@ -56,8 +57,8 @@ export function NewUpdate({
   useEffect(() => {
     api
       .listApprovals()
-      .then((r) => !failed(r) && setApprovals(r.approvals))
-      .catch(() => undefined);
+      .then((r) => (failed(r) ? setUnlisted(true) : setApprovals(r.approvals)))
+      .catch(() => setUnlisted(true));
   }, []);
   useEffect(() => {
     let current = true;
@@ -154,6 +155,7 @@ export function NewUpdate({
             <HelperMessage>Warrant reads the values from its title, description and comments, and tracks that work item instead of creating a new one.</HelperMessage>
           </Stack>
           {reading && <ReadFrom read={reading.read} issueKey={reading.issue.key} />}
+          {unlisted && <Text>The other approvals could not be loaded. Close this window and open it again to choose one.</Text>}
           {options.length > 1 && (
             <Stack space="space.050">
               <Label labelFor="new-update-approval">Approval</Label>

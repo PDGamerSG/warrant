@@ -14,14 +14,17 @@ const accountOf = (p: ActionPayload | undefined): string | undefined => {
   return typeof id === 'string' ? id : undefined;
 };
 
-const action = (answer: Answer) => async (payload: ActionPayload | undefined, context?: { accountId?: string; principal?: { accountId?: string } }) => {
+const NOTHING_CHANGED = 'Warrant could not read the answer. Nothing was changed.';
+const LOOK_FIRST = 'Warrant could not finish this. Part of it may be done: open the work item or Warrant and look before trying again.';
+
+const action = (answer: Answer, onError = NOTHING_CHANGED) => async (payload: ActionPayload | undefined, context?: { accountId?: string; principal?: { accountId?: string } }) => {
   try {
     if (!(await schemaReady())) return { error: 'Warrant is still setting up its database. Try again in a minute.' };
     return await answer(appDeps(context?.principal?.accountId ?? context?.accountId ?? accountOf(payload)), payload ?? {});
   } catch (error) {
     if (error instanceof NeedsAuthenticationError) throw error;
     console.error('Warrant action failed:', error);
-    return { error: 'Warrant could not read the answer. Nothing was changed.' };
+    return { error: onError };
   }
 };
 
@@ -31,13 +34,13 @@ export const explainCaseAction = action(explainCase);
 export const previewChangeAction = action(previewChange);
 export const mapParameterAction = action(mapParameter);
 export const assessChangeAction = action(assessChange);
-export const trackChangeAction = action(trackChange);
-export const commentAnswerAction = action(commentAnswer);
+export const trackChangeAction = action(trackChange, LOOK_FIRST);
+export const commentAnswerAction = action(commentAnswer, LOOK_FIRST);
 export const checkReleaseAction = action(checkReleaseAnswer);
 export const compareWaysAction = action(compareWays);
 export const testPlanAction = action(getTestPlan);
 export const planRetestTasksAction = action(planRetestTasks);
-export const createRetestTasksAction = action(createRetestTasks);
+export const createRetestTasksAction = action(createRetestTasks, LOOK_FIRST);
 
 /** Behind the automation step. A rule stops and shows its owner the message only for errors in this form. */
 export async function ruleStepAction(payload: ActionPayload | undefined, context?: { accountId?: string; principal?: { accountId?: string } }) {

@@ -79,6 +79,10 @@ describe('a site where nothing is loaded yet', () => {
   it('can still answer for a change in words, with the sample approval', async () => {
     const f = fakeDeps();
     expect(await assessChange(f.deps, { change: 'brake threshold goes from 1.2 s to 1.1 s' })).toMatchObject({ supportedCases: 5, cases: 10, newRunsNeeded: 9 });
+    // A question put to the agent is not a doubt about the value. In a work item it is.
+    for (const change of ['Which braking tests still count if the brake threshold goes from 1.2 s to 1.1 s?', 'What if we lower the brake threshold to 1.1 s?', 'maybe brake threshold 1.1 s'])
+      expect(await assessChange(f.deps, { change }), change).toMatchObject({ supportedCases: 5, cases: 10, newRunsNeeded: 9 });
+    expect(await assessChange(f.deps, { change: 'What if the brake threshold is 1.1 s or 1.0 s?' })).toMatchObject({ error: expect.stringContaining('could not read a new value with certainty') });
     expect(await getUpdateEvidence(f.deps, { update: 'U-102' })).toEqual(NOT_OPEN);
   });
 

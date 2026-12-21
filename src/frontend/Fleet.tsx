@@ -16,6 +16,8 @@ export function Fleet({
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** By approval: the update a lost answer of Jira left unfinished, so that a second press finishes it. */
+  const [pending, setPending] = useState<Record<string, string>>({});
   if (rows.length === 0) return null;
 
   const assess = async (row: FleetRow) => {
@@ -23,9 +25,13 @@ export function Fleet({
     setError(null);
     try {
       const edits = Object.fromEntries(Object.entries(row.edits).map(([k, v]) => [k, String(v)]));
-      const r = await api.createUpdate({ approvalId: row.approvalId, title: '', edits, components: row.components, retryOf: null, spaceId: spaceId ?? null });
+      const r = await api.createUpdate({ approvalId: row.approvalId, title: '', edits, components: row.components, retryOf: pending[row.approvalId] ?? null, spaceId: spaceId ?? null });
       if (r.ok) onCreated?.(r.updateId);
-      else setError(r.error);
+      else {
+        setError(r.error);
+        const unfinished = r.pending;
+        if (unfinished) setPending((p) => ({ ...p, [row.approvalId]: unfinished }));
+      }
     } catch (e) {
       setError(message(e));
     } finally {

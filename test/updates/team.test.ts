@@ -136,6 +136,16 @@ describe('the plan for the test track', () => {
   });
 });
 
+/** A second approval, and an update assessed against it. */
+async function withVan(f: Awaited<ReturnType<typeof loaded>>) {
+  const van = await createApproval(f.deps, PLAN, exampleApproval(), '2026-12-19', null);
+  if (!van.ok) throw new Error('the example should be accepted');
+  const { catalog } = (await f.store.getApproval(van.approvalId))!;
+  const update = await createUpdate(f.deps, PLAN, catalog, { title: 'Earlier crossing brake', edits: { 'aeb.crossing_ttc_s': 1.1 }, components: {}, retryOf: null });
+  if (!update.ok) throw new Error(update.error);
+  return { van, update };
+}
+
 describe('the overview', () => {
   it('shows every update the viewer can open, with its answer and its assessment', async () => {
     const f = await loaded();
@@ -152,11 +162,7 @@ describe('the overview', () => {
 
   it('hides an update when the approval behind it is hidden', async () => {
     const f = await loaded();
-    const van = await createApproval(f.deps, PLAN, exampleApproval(), '2026-12-19', null);
-    if (!van.ok) throw new Error('the example should be accepted');
-    const { catalog } = (await f.store.getApproval(van.approvalId))!;
-    const update = await createUpdate(f.deps, PLAN, catalog, { title: 'Earlier crossing brake', edits: { 'aeb.crossing_ttc_s': 1.1 }, components: {}, retryOf: null });
-    if (!update.ok) throw new Error(update.error);
+    const { van, update } = await withVan(f);
     expect((await overview(f.deps)).rows).toHaveLength(3);
     f.jira.hidden.add(f.jira.byKey(van.issueKey).id);
     expect((await overview(f.deps)).rows).toHaveLength(2);
@@ -192,6 +198,16 @@ describe('the workflow rule', () => {
     expect(await workflowAnswer(f.store, { issue: { id } })).toEqual({ result: true });
     expect(await workflowAnswer(f.store, { issue: { id: '999' } })).toEqual({ result: true });
     expect(await workflowAnswer(f.store, undefined)).toEqual({ result: true });
+  });
+
+  it('says so when the approval behind an update was deleted, and still holds it', async () => {
+    const f = await loaded();
+    const { update, van } = await withVan(f);
+    const id = f.jira.byKey(update.issueKey).id;
+    const held = await workflowAnswer(f.store, { issue: { id } }, false, f.jira);
+    expect(held).toMatchObject({ result: false, errorMessage: expect.stringContaining('cannot move on') });
+    f.jira.deleted.add(f.jira.byKey(van.issueKey).id);
+    expect(await workflowAnswer(f.store, { issue: { id } }, false, f.jira)).toMatchObject({ result: false, errorMessage: expect.stringContaining(`${van.issueKey}, the approval ${update.updateId} was assessed against, was deleted in Jira`) });
   });
 });
 

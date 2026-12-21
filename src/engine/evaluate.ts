@@ -178,7 +178,7 @@ function within(value: number, nominal: number, plus: number, minus: number): bo
 }
 
 /** True when the measured setup lies inside the case's test conditions (R152 6.1 to 6.7). */
-function insideConditions(run: TestRun, c: TestCase): boolean {
+export function insideConditions(run: TestRun, c: TestCase): boolean {
   const s = run.setup;
   const { maxOffsetM, aboveLux } = conditionsFor(c);
   const subject = c.subjectSpeed;

@@ -36,7 +36,7 @@ describe('importing a pasted run', () => {
     const outcome = await importRuns(deps, SAMPLE_CATALOG, example(buildId));
     expect(outcome).toEqual({
       ok: true,
-      imported: [{ id: 'run-SAMPLE-LAB-1003', caseId: 'stat-mm-40', buildId, ref: 'SAMPLE-LAB-1003', failedChecks: ['impact-speed'] }],
+      imported: [{ id: 'run-SAMPLE-LAB-1003', caseId: 'stat-mm-40', buildId, ref: 'SAMPLE-LAB-1003', failedChecks: ['impact-speed'], setAside: false }],
       alreadyThere: [],
     });
     const mm40 = await caseState(store, 'stat-mm-40');
@@ -45,6 +45,15 @@ describe('importing a pasted run', () => {
     // The older passes are still there; the failure decides.
     expect(mm40.considered.filter((e) => e.passed)).toHaveLength(2);
     expect(store.auditLog.at(-1)).toMatchObject({ action: 'results-added', subject: 'U-102', updateId: 'U-102', actor: 'reviewer-1' });
+  });
+
+  it('says when a run was driven outside the test conditions, because it will never count', async () => {
+    const { store, deps, buildId } = await loaded();
+    const before = await caseState(store, 'stat-mm-40');
+    const wet = example(buildId).replace(/\bdry\b/, 'wet');
+    expect(wet).not.toBe(example(buildId));
+    expect(await importRuns(deps, SAMPLE_CATALOG, wet)).toMatchObject({ ok: true, imported: [{ setAside: true }] });
+    expect((await caseState(store, 'stat-mm-40')).state).toBe(before.state);
   });
 
   it('imports the same row once', async () => {

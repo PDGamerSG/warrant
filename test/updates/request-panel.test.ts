@@ -46,6 +46,11 @@ describe('the panel on a change request', () => {
     expect(await requestSummary(f.deps, issue.id)).toMatchObject({ kind: 'question', asks: [{ why: 'A later comment speaks of 1.15 s.' }] });
   });
 
+  it('says that there is nothing to compare with before an approval is there', async () => {
+    const fresh = fakeDeps();
+    expect(await requestSummary(fresh.deps, fresh.jira.write('Brake later', 'Brake threshold to 1.1 s.').id)).toEqual({ kind: 'no-approval' });
+  });
+
   it('says nothing about other work items, and reads no comments for them', async () => {
     let asked = 0;
     const comments = f.jira.commentsOf.bind(f.jira);

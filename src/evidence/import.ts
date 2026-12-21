@@ -2,7 +2,7 @@
 // the lab reference, so pasting the same rows twice changes nothing.
 
 import { today, type Catalog } from '../approvals/catalog';
-import { checkResults } from '../engine/evaluate';
+import { checkResults, insideConditions } from '../engine/evaluate';
 import type { CheckId } from '../engine/types';
 import { approvedSoftware } from '../approvals/approved';
 import type { Store } from '../store/types';
@@ -21,6 +21,8 @@ export interface ImportedRun {
   buildId: string;
   ref: string;
   failedChecks: CheckId[];
+  /** Driven outside the test conditions: kept as history, never counted. */
+  setAside: boolean;
 }
 
 export type ImportOutcome =
@@ -61,10 +63,11 @@ export async function importRuns(deps: EvidenceDeps, catalog: Catalog, text: str
         alreadyThere.push(ref);
         continue;
       }
-      const failedChecks = checkResults(run, cases.find((c) => c.id === run.caseId)!)
+      const testCase = cases.find((c) => c.id === run.caseId)!;
+      const failedChecks = checkResults(run, testCase)
         .filter((c) => !c.passed)
         .map((c) => c.check);
-      imported.push({ id: run.id, caseId: run.caseId, buildId: run.buildId, ref, failedChecks });
+      imported.push({ id: run.id, caseId: run.caseId, buildId: run.buildId, ref, failedChecks, setAside: !insideConditions(run, testCase) });
     }
   }
 

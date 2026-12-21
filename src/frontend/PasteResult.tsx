@@ -64,6 +64,7 @@ export function PasteResult({
 
   const doubts = outcome && !outcome.ok ? (outcome.doubts ?? []) : [];
   const failures = outcome?.ok ? outcome.imported.filter((r) => r.failedChecks.length > 0) : [];
+  const setAside = outcome?.ok ? outcome.imported.filter((r) => r.setAside) : [];
   return (
     <Stack space="space.100">
       <Heading size="small">Add test results</Heading>
@@ -105,7 +106,7 @@ export function PasteResult({
       {text.trim() === '' && <Text>Columns: {RUN_COLUMNS.join(', ')}</Text>}
       {outcome?.ok && outcome.imported.length > 0 && (
         <SectionMessage
-          appearance={failures.length > 0 ? 'warning' : 'success'}
+          appearance={failures.length + setAside.length > 0 ? 'warning' : 'success'}
           title={outcome.imported.length === 1 ? `Added ${outcome.imported[0]!.ref}` : `Added ${outcome.imported.length} results`}
         >
           <Text>
@@ -114,6 +115,12 @@ export function PasteResult({
               : `${failures.length} of ${outcome.imported.length} failed.`}{' '}
             The test table shows what it means.
           </Text>
+          {setAside.length > 0 && (
+            <Text>
+              Driven outside the test conditions, so kept as history and never counted: {setAside.slice(0, SHOWN).map((r) => `${r.ref} (${caseLabel(r.caseId)})`).join(', ')}
+              {setAside.length > SHOWN ? ` and ${setAside.length - SHOWN} more` : ''}. Its measured setup is in the details of the test.
+            </Text>
+          )}
           {failures.slice(0, SHOWN).map((r) => (
             <Text key={r.ref}>
               {r.ref}, {caseLabel(r.caseId)}: failed {r.failedChecks.map((c) => CHECK_TEXT[c] ?? c).join(', ')}.

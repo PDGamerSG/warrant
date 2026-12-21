@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exampleApproval, exampleTruck } from '../../src/approvals/example';
 import { createApproval } from '../../src/approvals/setup';
+import { JiraError } from '../../src/jira/port';
 import { loadSample } from '../../src/sample/loader';
 import { ruleStep } from '../../src/updates/rule-step';
 import { PLAN, fakeDeps } from '../fakes/deps';
@@ -58,6 +59,24 @@ describe('the step in a Jira automation rule', () => {
       ].join('\n'),
     ]);
     expect(await ruleStep(f.deps, issue.key)).toMatchObject({ commented: false });
+  });
+
+  it('writes a comment once, also when Jira refuses or loses one', async () => {
+    const issue = f.jira.write('Emergency braking feels late');
+    const write = f.jira.addComment.bind(f.jira);
+    f.jira.addComment = async () => {
+      throw new JiraError('Comments are closed', 403, false);
+    };
+    await expect(ruleStep(f.deps, issue.key)).rejects.toThrow('Comments are closed');
+    // Written, but the answer was lost.
+    f.jira.addComment = async (id, text) => {
+      await write(id, text);
+      throw new JiraError('socket hang up', null, true);
+    };
+    await expect(ruleStep(f.deps, issue.key)).rejects.toThrow('socket hang up');
+    f.jira.addComment = write;
+    expect(await ruleStep(f.deps, issue.key)).toMatchObject({ commented: false });
+    expect(issue.comments).toHaveLength(1);
   });
 
   it.each(['Order brake pads for the workshop cars', 'New camera for the photo studio', 'Radar chart on the sales dashboard'])('stays silent on %s', async (title) => {
