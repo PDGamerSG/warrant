@@ -367,8 +367,7 @@ export function UpdatePanel({
                 {review.stored && review.canEdit ? (
                   <PasteResult
                     updateId={selected}
-                    example={review.example}
-                    exampleTable={review.exampleTable}
+                    examples={review.examples}
                     caseLabel={labelOf}
                     cases={review.approval.cases}
                     known={{ build: review.buildId ?? '', variant: review.approval.vehicleVariant, test_plan: review.approval.testPlanRevision }}

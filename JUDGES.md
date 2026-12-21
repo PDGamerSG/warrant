@@ -14,7 +14,7 @@ The installation link is in the Devpost submission. All test results in the app 
 
 The page opens on **U-102**: emergency braking starts 1.1 s before impact instead of 1.2 s, so later. The car was approved on 20 runs, two for each of ten tests.
 
-**5 of 10 tests still count: drive 9 new runs, not 20.**
+**5 of 10 tests still count: drive 9 new runs, not 20.** At the sample's pace of 6 runs a day that is 2 days on the track instead of 4.
 
 - *Stationary car, 60 km/h, fully loaded* **still counts**: two runs were driven at exactly 1.1 s.
 - Four stationary tests count **by assumption** EQ-1: an engineer accepted 1.0 to 1.2 s for named tests.
@@ -43,10 +43,11 @@ If you give both work items the same fix version in Jira, **All updates** shows 
 
 1. Choose **U-102** again. Open **Re-test tasks** and press **Create 5 tasks**. They appear in Jira. Below them: one study that covers five tests could save all **9** runs, and the runs in track order. **Attach the sheet for the lab** puts a file on the update's work item; **Add results** can read it back from there once it is filled in.
 2. Open **Add results** and press **Fill in a sample with the lab's own columns**. Warrant matches them by name, turns m/s into km/h and *OK* into *pass*. Press **Use these columns**, then **Add results**: *Stationary car, 60 km/h, driver only* now has its second run and **still counts**. **6 of 10**, **8** new runs.
-3. Fill in the sample failed run and add it: 12 km/h impact, limit 0. *Stationary car, 40 km/h, fully loaded* goes **on hold**, and the total rises to **10** new runs.
-4. Open its **Details** and record the cause. The hold ends, but the test still needs two runs: a run on the new value failed, so the assumption no longer carries it.
-5. Open **Assessment**, press **Fill in sample answers** and save. The sample leaves one check open on purpose, and the saved assessment says so. The card below offers the dossier for the Technical Service as a PDF, to save or to attach to the work item. You saved it, so Warrant asks for **someone else** to sign it. Then save another value: the assessment shows as out of date.
-6. Open any of the created work items. The **Warrant** panel shows the state of the update or test. In a narrow view, Jira folds it under **Apps**.
+3. Press **Fill in a sample from a car that was not updated** and add it. The row names the new software, but braking began 1.21 s before impact, as with the approved one. Warrant adds nothing and asks whether this software was on the car.
+4. Fill in the sample failed run and add it: 12 km/h impact, limit 0. *Stationary car, 40 km/h, fully loaded* goes **on hold**, and the total rises to **10** new runs.
+5. Open its **Details** and record the cause. The hold ends, but the test still needs two runs: a run on the new value failed, so the assumption no longer carries it.
+6. Open **Assessment**, press **Fill in sample answers** and save. The sample leaves one check open on purpose, and the saved assessment says so. The card below offers the dossier for the Technical Service as a PDF, to save or to attach to the work item. You saved it, so Warrant asks for **someone else** to sign it. Then save another value: the assessment shows as out of date.
+7. Open any of the created work items. The **Warrant** panel shows the state of the update or test. In a narrow view, Jira folds it under **Apps**.
 
 To check that an assessment was not changed: **Attach as a file to verify** puts the file on the work item and its SHA-256 in a comment beside it. Then run `node scripts/verify-assessment.mjs U-102-A1.json <SHA-256 from the comment>`.
 

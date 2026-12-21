@@ -40,6 +40,7 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 
 - **Creates re-test tasks in Jira** when the reviewer confirms them, plans the test track, hands the lab a sheet and reads the filled one back from the work item.
 - **Takes the lab's own table.** Columns are matched by name, m/s becomes km/h, OK becomes pass. A person checks the match, and Warrant checks every row.
+- **Asks when a run was driven on the wrong software.** A lab can record when braking began and when the warning came. If that fits the approved software better than the new one the row names, Warrant adds nothing until a person confirms what was on the car.
 - **Treats a failure as a failure.** A failed run holds its test, also when it lies inside an assumption. Once a run on the new values has failed, no assumption can carry the test; it needs two runs of its own.
 - **Counts days, not only runs.** Enter how many runs your team drives in a day, and Warrant shows days on the track. For a release with a date in Jira it gives the last day to start, and says when that day has passed.
 - **Shows what would save runs:** one study over the changed value, the tests it would have to cover and the runs it saves.

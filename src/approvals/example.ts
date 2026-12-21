@@ -12,13 +12,13 @@ const BUILD = 'VAN-SW-2026.1';
 const DECLARED = ['System engineer (sample)', '2026-01-19'] as const;
 
 const SOFTWARE: string[][] = [
-  ['aeb.car_ttc_s', 'value', 'Brake threshold, cars', 's', '1.3', 'car', '0.8', '2', '0.05', '', 'seconds before impact at which braking for a car starts', ...DECLARED, 'Function split FS-12 (sample): read by the car-target branch only.', ''],
-  ['aeb.crossing_ttc_s', 'value', 'Brake threshold, crossing', 's', '1.0', 'pedestrian; bicycle', '0.6', '1.6', '0.05', '', 'seconds before impact at which braking for a pedestrian or bicycle starts', ...DECLARED, 'Function split FS-12 (sample): read by the crossing-target branch only.', ''],
-  ['aeb.warn_lead_s', 'value', 'Warning lead time', 's', '2.2', 'yes', '1', '3.2', '0.1', '', 'seconds before impact at which the driver is warned', '', '', '', ''],
-  ['aeb.max_speed_kph', 'value', 'Highest active speed', 'km/h', '80', 'yes', '40', '130', '5', 'yes', 'speed up to which emergency braking is active', '', '', '', ''],
-  ['aeb-ctrl', 'component', 'Braking controller', '', '7.2.0', 'yes', '', '', '', '', '', '', '', '', 'UN R13-H'],
-  ['camera-fw', 'component', 'Camera software', '', '3.0.4', 'yes', '', '', '', '', '', '', '', '', 'UN R79'],
-  ['nav-app', 'component', 'Navigation app', '', '12.1', 'no', '', '', '', '', '', ...DECLARED, 'Interface review IR-40 (sample): no signal to the braking controller.', ''],
+  ['aeb.car_ttc_s', 'value', 'Brake threshold, cars', 's', '1.3', 'car', '0.8', '2', '0.05', '', 'seconds before impact at which braking for a car starts', ...DECLARED, 'Function split FS-12 (sample): read by the car-target branch only.', '', 'brake_start'],
+  ['aeb.crossing_ttc_s', 'value', 'Brake threshold, crossing', 's', '1.0', 'pedestrian; bicycle', '0.6', '1.6', '0.05', '', 'seconds before impact at which braking for a pedestrian or bicycle starts', ...DECLARED, 'Function split FS-12 (sample): read by the crossing-target branch only.', '', 'brake_start'],
+  ['aeb.warn_lead_s', 'value', 'Warning lead time', 's', '2.2', 'yes', '1', '3.2', '0.1', '', 'seconds before impact at which the driver is warned', '', '', '', '', 'warning'],
+  ['aeb.max_speed_kph', 'value', 'Highest active speed', 'km/h', '80', 'yes', '40', '130', '5', 'yes', 'speed up to which emergency braking is active', '', '', '', '', ''],
+  ['aeb-ctrl', 'component', 'Braking controller', '', '7.2.0', 'yes', '', '', '', '', '', '', '', '', 'UN R13-H', ''],
+  ['camera-fw', 'component', 'Camera software', '', '3.0.4', 'yes', '', '', '', '', '', '', '', '', 'UN R79', ''],
+  ['nav-app', 'component', 'Navigation app', '', '12.1', 'no', '', '', '', '', '', ...DECLARED, 'Interface review IR-40 (sample): no signal to the braking controller.', '', ''],
 ];
 
 /** Two passing runs for each case, measured a little inside the tolerance. */
@@ -53,6 +53,8 @@ function exampleRuns(): string[][] {
         activation: 'pass',
         date: '2026-04-21',
         source: `SAMPLE-VAN-${String(n).padStart(3, '0')}`,
+        brake_ttc_s: '',
+        warning_ttc_s: '',
       };
       return RUN_COLUMNS.map((column) => row[column]);
     }),

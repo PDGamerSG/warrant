@@ -6,7 +6,7 @@
 import { casesNear } from '../engine/case-words';
 import { caseLabel } from '../engine/regulation';
 import type { TestCase } from '../engine/types';
-import { RUN_COLUMNS, type RunColumn } from './run-row';
+import { OPTIONAL_RUN_COLUMNS, RUN_COLUMNS, type RunColumn } from './run-row';
 import { csvLine, splitTable } from './table';
 
 /** Where a column of Warrant comes from: a column of the lab's table, or one value for every row. */
@@ -25,6 +25,8 @@ const NAMES: Array<[RunColumn, RegExp]> = [
   ['target_kph', /\b(target|gvt|evt|ept|ebt|lead|pedestrian|bicycle|cyclist) (vehicle )?(speed|velocity)\b|^v (target|gvt|evt|ept|ebt)$/],
   ['impact_kph', /\b(impact|collision|residual) (speed|velocity)\b|^v (imp|impact|coll|collision)\b|^impact$/],
   ['subject_kph', /\b(vut|subject|ego|host|vehicle|test|initial) (vehicle )?(speed|velocity)\b|^v (vut|ego|subject|test|0)$|^(speed|velocity|geschwindigkeit)$/],
+  ['brake_ttc_s', /\b(ttc|time to collision)\b.*\b(brake|braking|aeb)\b|\b(brake|braking|aeb)\b.*\b(ttc|time to collision)\b/],
+  ['warning_ttc_s', /\b(ttc|time to collision)\b.*\b(warning|fcw)\b|\b(warning|fcw)\b.*\b(ttc|time to collision)\b/],
   ['ttc_start_s', /\b(ttc|time to collision)\b/],
   ['warning_timing', /\b(warning|fcw)\b.*\b(timing|time|lead|in time)\b/],
   ['warning_modes', /\b(warning|fcw)\b.*\b(modes?|types?|signals?)\b/],
@@ -57,6 +59,8 @@ const UNITS: Partial<Record<RunColumn, { to: string; from: Record<string, number
   lateral_offset_m: { to: 'm', from: { cm: 0.01, mm: 0.001 } },
   approach_s: { to: 's', from: { ms: 0.001 } },
   ttc_start_s: { to: 's', from: { ms: 0.001 } },
+  brake_ttc_s: { to: 's', from: { ms: 0.001 } },
+  warning_ttc_s: { to: 's', from: { ms: 0.001 } },
   light_lux: { to: 'lux', from: { klx: 1000, klux: 1000 } },
 };
 
@@ -73,7 +77,7 @@ export function labHeader(text: string): { header: string[]; rows: string[][] } 
   const [header, ...rows] = table;
   const own = new Set<string>(RUN_COLUMNS);
   const lower = header!.map((h) => h.toLowerCase());
-  if (rows.length === 0 || (lower.every((h) => own.has(h)) && RUN_COLUMNS.every((c) => lower.includes(c)))) return null;
+  if (rows.length === 0 || (lower.every((h) => own.has(h)) && RUN_COLUMNS.every((c) => OPTIONAL_RUN_COLUMNS.includes(c) || lower.includes(c)))) return null;
   // A first row of values has numbers in it; a header has names only.
   if (header!.filter((h) => /^-?\d+([.,]\d+)?$/.test(h)).length > 0) return null;
   return { header: header!, rows };
@@ -145,7 +149,7 @@ export function convertTable(text: string, match: Match, cases: readonly TestCas
   const label = new Map(cases.map((c) => [c.id, caseLabel(c)]));
   return {
     text: [RUN_COLUMNS.join(','), ...converted.map((r) => csvLine(RUN_COLUMNS.map((c) => r[c])))].join('\n'),
-    missing: origins.filter(([c, o]) => !o && c !== 'target_kph').map(([c]) => c),
+    missing: origins.filter(([c, o]) => !o && c !== 'target_kph' && !OPTIONAL_RUN_COLUMNS.includes(c)).map(([c]) => c),
     notes: [
       ...uneven.slice(0, 5),
       ...(named.length > 0 ? [`Tests read from words: ${[...new Set(named.map((r) => label.get(r.case)!))].join('; ')}.`] : []),
@@ -178,6 +182,8 @@ export function exampleLabTable(opts: { buildId: string; date: string }): string
     'Warning modes': 'OK',
     'Braking demand': 'OK',
     Activation: 'OK',
+    'TTC at brake onset [s]': '1.09',
+    'TTC at warning [s]': '1.98',
     Operator: 'Track team (sample)',
   };
   return `${csvLine(Object.keys(row))}\n${csvLine(Object.values(row))}`;

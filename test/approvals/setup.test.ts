@@ -56,6 +56,21 @@ describe('checking an approval before it is stored', () => {
     );
   });
 
+  it('takes what a lab measures of a value, for a number in seconds only', () => {
+    const r = checked({});
+    expect(r.ok && r.catalog.parameters.map((p) => [p.key, p.measuredAs])).toEqual([
+      ['aeb.car_ttc_s', 'brake-start'],
+      ['aeb.crossing_ttc_s', 'brake-start'],
+      ['aeb.warn_lead_s', 'warning'],
+      ['aeb.max_speed_kph', undefined],
+    ]);
+    expect(errorsOf(software('aeb.warn_lead_s', ',warning', ',horn'))).toEqual(['Software values, row 3, measured_as: expected brake_start or warning, got "horn".']);
+    expect(errorsOf(software('aeb.max_speed_kph', ',yes,speed up to which emergency braking is active,,,,,', ',yes,speed up to which emergency braking is active,,,,,warning'))).toEqual([
+      'Software values, row 4, measured_as: only a time before impact, in s, can be measured this way.',
+    ]);
+    expect(errorsOf(software('aeb-ctrl', 'UN R13-H,', 'UN R13-H,warning'))).toEqual(['Software values, row 5, measured_as: only a value can be measured, not a component.']);
+  });
+
   it('refuses an approval in which nothing affects braking', () => {
     const only = [draft.software.split('\n')[0], draft.software.split('\n').at(-1)].join('\n');
     expect(errorsOf({ software: only })).toEqual(['Software values: at least one value or component must affect braking.']);
@@ -153,7 +168,7 @@ describe('an approval of your own', () => {
 });
 
 describe('other regulations a component also serves', () => {
-  const withRegulations = (text: string) => checkApproval({ ...exampleApproval(), software: exampleApproval().software.replace(/UN R79$/m, text) }, '2026-12-19');
+  const withRegulations = (text: string) => checkApproval({ ...exampleApproval(), software: exampleApproval().software.replace(/UN R79,$/m, `${text},`) }, '2026-12-19');
 
   it('are kept in one spelling, without UN R152 itself', () => {
     const checked = withRegulations('r79; UNECE R155;UN R152; GB/T 39323');
@@ -165,8 +180,8 @@ describe('other regulations a component also serves', () => {
     expect(withRegulations('R79; <script>')).toMatchObject({ ok: false, errors: [expect.stringContaining('also_serves')] });
   });
 
-  it('can be left out, as in tables made before', () => {
-    const lines = exampleApproval().software.split('\n').map((l) => l.replace(/,[^,]*$/, ''));
+  it('can be left out with the measured value, as in tables made before', () => {
+    const lines = exampleApproval().software.split('\n').map((l) => l.replace(/,[^,]*,[^,]*$/, ''));
     expect(checkApproval({ ...exampleApproval(), software: lines.join('\n') }, '2026-12-19')).toMatchObject({ ok: true });
   });
 });

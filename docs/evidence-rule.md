@@ -61,6 +61,12 @@ Once the newest assessment of an update says that an extension was granted, its 
 
 A table with other column names is matched by those names, and a person checks the match. Units are converted (m/s, mph, cm, mm, ms, klx), and common words for pass, fail and the two loads are understood. An impact speed is kept to one decimal and always rounded up, because a run rounded down could pass a limit it missed. What cannot be read stays as it was, and the check of the rows refuses it.
 
+## Was the software on the car?
+
+A run counts for the software its row names, so a car that was not updated before the test would give wrong evidence. Two optional columns help: `brake_ttc_s` and `warning_ttc_s`, the time to collision when braking began and when the warning came. An approval says which of its values they measure.
+
+When the measured time lies closer to the value of an approved software than to the value of the software the row names, nothing is stored and Warrant asks. No tolerance is assumed: only the two distances are compared, and equal ones raise no question. If the two values are the same, the time cannot tell them apart. A person can confirm the software; the history keeps who did, and the details of the test keep the remark. The rule itself does not change: a confirmed run counts like any other.
+
 ## Test conditions
 
 Recorded and checked for each run: subject and target speed with tolerance, load state, lateral offset (0.2 m for cars, 0.1 m for crossing targets), straight approach (2 s), time to collision at the start (4 s), dry surface, slope (1%), temperature (0 to 45 °C), light (above 1,000 lux for cars, 2,000 for crossing targets) and fuel (50%).

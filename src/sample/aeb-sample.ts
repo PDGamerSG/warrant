@@ -38,6 +38,7 @@ export const SAMPLE_PARAMETERS: CatalogParameter[] = [
     label: 'Brake threshold',
     unit: 's',
     influences: ['aeb'],
+    measuredAs: 'brake-start',
     tryable: { lo: 0.6, hi: 1.8, step: 0.05, meaning: 'seconds before impact at which emergency braking starts' },
   },
   {
@@ -45,6 +46,7 @@ export const SAMPLE_PARAMETERS: CatalogParameter[] = [
     label: 'Warning lead time',
     unit: 's',
     influences: ['aeb'],
+    measuredAs: 'warning',
     tryable: { lo: 1, hi: 3, step: 0.1, meaning: 'seconds before impact at which the driver is warned' },
   },
   {

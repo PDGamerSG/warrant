@@ -9,7 +9,7 @@ import { exampleApproval } from '../src/approvals/example';
 import { createApproval } from '../src/approvals/setup';
 import { runsNeeded } from '../src/engine/effort';
 import { importRuns } from '../src/evidence/import';
-import { exampleFailedRow } from '../src/evidence/run-row';
+import { exampleFailedRow, exampleOldSoftwareRow } from '../src/evidence/run-row';
 import { recordResolution } from '../src/evidence/resolve';
 import { saveAssessment } from '../src/records/assessment';
 import { toRecordViews } from '../src/records/record-view';
@@ -98,6 +98,11 @@ describe('the judge path', () => {
     expect(await importRuns(deps, SAMPLE_CATALOG, convertTable(table, match, SAMPLE_APPROVAL.cases).text)).toMatchObject({ ok: true, imported: { length: 1 } });
     expect((await stateOf('stat-ro-60')).state).toBe('carried-forward');
     expect(toUpdateView((await review()).result, (await review()).input).headline).toBe('6 of 10 tests still count: drive 8 new runs, not 20');
+
+    // The run from a car that was not updated is stopped, and changes nothing.
+    const sample = { buildId: first.revision.buildId, date: '2026-12-01', vehicleVariant: SAMPLE_APPROVAL.vehicleVariant, testPlanRevision: SAMPLE_APPROVAL.testPlanRevision };
+    expect(await importRuns(deps, SAMPLE_CATALOG, exampleOldSoftwareRow(sample))).toMatchObject({ ok: false, doubts: [{ what: 'Braking began', measured: '1.21 s', named: '1.1 s', approved: '1.2 s' }] });
+    expect(runsNeeded((await review()).result.cases)).toBe(8);
 
     const failed = await importRuns(
       deps,

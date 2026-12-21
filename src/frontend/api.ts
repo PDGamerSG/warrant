@@ -69,6 +69,15 @@ export interface TaskCell {
   status: string;
 }
 
+export interface Examples {
+  /** A failed run: stationary car, 40 km/h. */
+  failed: string;
+  /** A passing run in a lab's own columns. */
+  labTable: string;
+  /** A passing run whose timing fits the approved software. */
+  oldSoftware: string;
+}
+
 export interface UpdateReview {
   stored: boolean;
   /** Whether the viewer can edit the update's issue, and so act as its reviewer. */
@@ -96,10 +105,8 @@ export interface UpdateReview {
   assumptions: AssumptionRow[];
   /** Newest first. `mine` marks the ones the viewer saved, which someone else has to sign. */
   records: Array<RecordView & { mine: boolean }>;
-  /** A failed stationary 40 km/h run on the current build, ready to paste. */
-  example?: string;
-  /** A passing run on the current build, in a lab's own columns. */
-  exampleTable?: string;
+  /** Runs on the current build, ready to paste. For the sample only. */
+  examples?: Examples;
   tasks: Record<string, TaskCell>;
   taskable: string[];
 }
@@ -138,8 +145,8 @@ export const api = {
   rebaseUpdate: (updateId: string, baseRevision: number) => call<SaveOutcome>('rebaseUpdate', { updateId, baseRevision }),
   confirmTasks: (updateId: string, revision: number, caseIds: string[]) =>
     call<ConfirmResult>('confirmTasks', { updateId, revision, caseIds }),
-  importRuns: async (updateId: string, text: string): Promise<ImportOutcome> => {
-    const r = await call<ImportOutcome | Failure>('importRuns', { updateId, text });
+  importRuns: async (updateId: string, text: string, softwareConfirmed: boolean): Promise<ImportOutcome> => {
+    const r = await call<ImportOutcome | Failure>('importRuns', { updateId, text, softwareConfirmed });
     return 'error' in r ? { ok: false, errors: [r.error] } : r;
   },
   attachSheet: (updateId: string) => call<Outcome<{ issueKey: string; name: string }>>('attachSheet', { updateId }),

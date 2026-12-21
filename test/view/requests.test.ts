@@ -54,11 +54,17 @@ describe('confirm request', () => {
 });
 
 describe('import request', () => {
+  it('takes a confirmation only when it is exactly true', () => {
+    const confirmed = (softwareConfirmed: unknown) => parseImportRequest({ updateId: 'U-102', text: 'x', softwareConfirmed });
+    expect([true, 'true', 1, undefined].map((v) => confirmed(v).ok && (confirmed(v) as { softwareConfirmed: boolean }).softwareConfirmed)).toEqual([true, false, false, false]);
+  });
+
   it('accepts pasted text', () => {
     expect(parseImportRequest({ updateId: 'U-102', text: 'test,build\nx,y' })).toEqual({
       ok: true,
       updateId: 'U-102',
       text: 'test,build\nx,y',
+      softwareConfirmed: false,
     });
   });
 

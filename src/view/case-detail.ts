@@ -4,6 +4,7 @@
 
 import { checkResults, type EvaluateInput } from '../engine/evaluate';
 import { GROUP_LABEL, caseLabel, failedShareLimit, groupOfCase } from '../engine/regulation';
+import { softwareDoubts } from '../evidence/software-doubt';
 import type {
   CaseResult,
   CaseState,
@@ -143,6 +144,7 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
       date: run?.date ?? report?.date ?? '—',
       checks: run ? runChecks(run, testCase) : [],
       ...(run && { setup: setupText(run) }),
+      doubts: run ? softwareDoubts(run, testCase, input.parameters, [input.revision.fromBuild]) : [],
       run,
       build: report ? builds.get(report.buildId) : undefined,
     };
@@ -165,6 +167,7 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
     const note = [
       same ? 'Driven on the same braking values as the new software.' : `Driven with a different ${differences.map((x) => x.label.toLowerCase()).join(' and ')}.`,
       e.resolved ? 'Failure resolved.' : null,
+      ...d.doubts.map((x) => `${x.what} ${x.measured} before impact. That fits the approved software (${x.approved}) better than this build (${x.named}).`),
     ]
       .filter(Boolean)
       .join(' ');
@@ -276,5 +279,9 @@ function runChecks(run: TestRun, testCase: EvaluateInput['approval']['cases'][nu
 function setupText(run: TestRun): string {
   const s = run.setup;
   const target = s.targetSpeed == null || s.targetSpeed === 0 ? 'stationary target' : `target ${s.targetSpeed} km/h`;
-  return `${s.subjectSpeed} km/h, ${target}, ${s.load === 'max-mass' ? 'fully loaded' : 'driver only'}`;
+  const times = [
+    s.brakeStartTtcS === undefined ? null : `braking began ${s.brakeStartTtcS} s before impact`,
+    s.warningTtcS === undefined ? null : `warning ${s.warningTtcS} s before impact`,
+  ];
+  return [`${s.subjectSpeed} km/h`, target, s.load === 'max-mass' ? 'fully loaded' : 'driver only', ...times].filter(Boolean).join(', ');
 }

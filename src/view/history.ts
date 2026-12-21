@@ -53,7 +53,8 @@ function sentence(e: HistoryEntry, catalog: Catalog): string {
     case 'results-added': {
       const runs = list(d.runs);
       const failed = runs.filter((r) => list(r.failedChecks).length > 0);
-      return `Added ${several(runs.length, 'result', 'results')} (${runs.slice(0, 4).map((r) => r.ref).join(', ')}${runs.length > 4 ? ', …' : ''})${failed.length > 0 ? `, ${failed.length} failed: ${failed.slice(0, 3).map((r) => label(r.caseId)).join('; ')}` : ''}.`;
+      const confirmed = Array.isArray(d.softwareConfirmed) ? d.softwareConfirmed.map(String) : [];
+      return `Added ${several(runs.length, 'result', 'results')} (${runs.slice(0, 4).map((r) => r.ref).join(', ')}${runs.length > 4 ? ', …' : ''})${failed.length > 0 ? `, ${failed.length} failed: ${failed.slice(0, 3).map((r) => label(r.caseId)).join('; ')}` : ''}.${confirmed.length > 0 ? ` Confirmed the software of ${confirmed.join(', ')}, whose timing fits other software better.` : ''}`;
     }
     case 'resolution-recorded':
       return `Recorded why ${d.ref ?? e.subject} failed: ${d.kind === 'setup-fault' ? 'test-setup fault' : 'another cause'}.`;

@@ -4,8 +4,10 @@
 import { today, type Catalog } from '../approvals/catalog';
 import { checkResults } from '../engine/evaluate';
 import type { CheckId } from '../engine/types';
+import { approvedSoftware } from '../approvals/approved';
 import type { Store } from '../store/types';
 import { parseRunRows } from './run-row';
+import { softwareDoubts, type SoftwareDoubt } from './software-doubt';
 
 export interface EvidenceDeps {
   store: Store;
@@ -23,11 +25,14 @@ export interface ImportedRun {
 
 export type ImportOutcome =
   /** `alreadyThere` lists lab references Warrant holds already; those rows changed nothing. */
-  { ok: true; imported: ImportedRun[]; alreadyThere: string[] } | { ok: false; errors: string[] };
+  { ok: true; imported: ImportedRun[]; alreadyThere: string[] }
+  /** With `doubts` the rows are fine, but a person has to say that the software they name was on the car. */
+  | { ok: false; errors: string[]; doubts?: SoftwareDoubt[] };
 
 const AT_ONCE = 10;
 
-export async function importRuns(deps: EvidenceDeps, catalog: Catalog, text: string): Promise<ImportOutcome> {
+/** Takes the catalog as it was set up. */
+export async function importRuns(deps: EvidenceDeps, catalog: Catalog, text: string, { softwareConfirmed = false } = {}): Promise<ImportOutcome> {
   const { store } = deps;
   const approvalId = catalog.approval.id;
   const { cases } = catalog.approval;
@@ -39,6 +44,10 @@ export async function importRuns(deps: EvidenceDeps, catalog: Catalog, text: str
   const imported: ImportedRun[] = [];
   const alreadyThere: string[] = [];
   const fresh = parsed.runs.filter((r) => !bundled.has(r.source.ref) || void alreadyThere.push(r.source.ref));
+  const approved = (await approvedSoftware(store, catalog)).map((s) => s.build);
+  const doubts = fresh.flatMap((r) => softwareDoubts(r, cases.find((c) => c.id === r.caseId)!, catalog.parameters, approved));
+  if (doubts.length > 0 && !softwareConfirmed) return { ok: false, errors: [], doubts };
+  const doubted = new Set(doubts.map((d) => d.ref));
   // Numbers are taken in one block, so the rows keep their order however they are written.
   const first = fresh.length > 0 ? (await store.nextSeq('evidence', fresh.length)) - fresh.length + 1 : 0;
   for (let i = 0; i < fresh.length; i += AT_ONCE) {
@@ -59,13 +68,14 @@ export async function importRuns(deps: EvidenceDeps, catalog: Catalog, text: str
 
   for (const owner of new Set(imported.map((r) => updateOfBuild(r.buildId)))) {
     const runs = imported.filter((r) => updateOfBuild(r.buildId) === owner);
+    const confirmed = runs.map((r) => r.ref).filter((ref) => doubted.has(ref));
     await store.audit(
       {
         actor: deps.actor,
         action: 'results-added',
         subject: owner ?? approvalId,
         ...(owner && { updateId: owner }),
-        detail: { runs: runs.map(({ ref, caseId, failedChecks }) => ({ ref, caseId, failedChecks })) },
+        detail: { runs: runs.map(({ ref, caseId, failedChecks }) => ({ ref, caseId, failedChecks })), ...(confirmed.length > 0 && { softwareConfirmed: confirmed }) },
       },
       deps.nowMs(),
     );
