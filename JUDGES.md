@@ -84,4 +84,4 @@ Under **Approvals**, the **RXSWIN register** lists the software behind every RXS
 
 For a workflow, a Jira admin can add the rule *Braking-test evidence is complete (Warrant)* to a transition. Jira then refuses to close an update that still has open tests or no current assessment. A second rule also asks for the second signature.
 
-For an automation rule (Jira calls it a flow), choose the trigger *Work item created* and the action *Assess braking tests and comment*. Jira asks once to connect Automation to Warrant. From then on every new change request gets its answer as a comment, and other work items get none.
+For an automation rule (Jira calls it a flow), choose the trigger *Work item created* and the action *Assess braking tests and comment*. Jira asks once to connect Automation to Warrant. From then on every new change request gets its answer as a comment. A text about emergency braking or camera software without a value gets a question, and other work items get none.
