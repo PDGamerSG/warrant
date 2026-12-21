@@ -70,7 +70,7 @@ function sliders() {
   const both = card('both', { parameters: { ...changed(BRAKE, b), ...changed(WARN, w) }, components: {} });
   $('finding').textContent =
     both < Math.min(one, two)
-      ? `Alone, ${one} and ${two} tests still count. In one car, ${both === 0 ? 'none does' : `${both} do`}. No limit was crossed: no test has ever seen both changes.`
+      ? `Alone, ${one} and ${two} tests still count. In one car, ${both === 0 ? 'none does' : `${both} do`}. Each new value was accepted only with the other number unchanged.`
       : both === one && both === two && both === 10
         ? 'Every test still counts, alone and together.'
         : 'Together they cost no more tests than one of them alone.';

@@ -7,6 +7,7 @@
 - The assessment covers what UN R156 asks about evidence, notification and approval. Target vehicles, safe execution of the update and informing the driver are not part of it.
 - A change is read from a work item by fixed rules, in English, for the values and components of your approval. New ways to write it can be misread: see [how well a change request is read](reading.md).
 - A second person's signature was tested automatically only, because our test sites have one user. That the author is refused was seen in Jira.
+- The daily check was tested automatically only. It has run on a real site, but had no reason to write a comment there yet.
 - The browser may ask once whether Warrant may download several files.
 - The dashboard widget needs Jira's new dashboards, which Atlassian is still rolling out. Our test sites do not have them yet, so the widget has been deployed but not seen running.
 - MCP access from outside Atlassian needs an admin to turn it on: admin.atlassian.com, **Apps > Connected apps > Warrant > Tools**. The MCP tools only read.

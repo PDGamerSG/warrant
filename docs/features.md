@@ -8,8 +8,10 @@ The short version is in the [README](../README.md).
 - **Answers on the work item itself.** The Warrant panel on a change request shows how many tests still count, the sentence it was read from and the updates it cannot ship with, before anybody has opened Warrant. Where something is unclear, it shows the question.
 - **Finds the ones nobody assessed.** Warrant looks through the open work items for texts that name a value of your approval, and lists each with its answer.
 - **Answers by itself.** As a step in a Jira automation rule, it comments on a new change request: which tests still count, what it read, or which value is missing. Where a text only comes close to emergency braking, such as new camera software, it asks a person to look. Work items that have nothing to do with braking get no comment.
-- **Works out every performance test:** still counts, still counts by a named assumption, needs new runs, or on hold. Each row names the lab reports and the reason. All 44 tests of UN R152 are modeled, for passenger cars and vans, and all of UN R131, for trucks and buses. One rule decides both.
+- **Works out every performance test:** still counts, still counts by a named assumption, needs new runs, or on hold. Each row names the lab reports and the reason. All 44 tests of UN R152 are modeled, for passenger cars and vans, and the performance tests of UN R131, for trucks and buses. One rule decides both.
 - **Shows every test at every value.** A grid with the tests down and the values across, and the runs each cell would cost. Drag the value or press a column. The grid covers the whole range exactly, not by sampling.
+
+![The answer for one changed number: 5 of 10 tests still count, and a grid shows what every other value would cost](images/answer.png)
 
 ![Change requests nobody has assessed, and the releases planned in Jira, each with its answer](images/jira-work.png)
 
@@ -17,7 +19,7 @@ The short version is in the [README](../README.md).
 
 **Finds what a single answer hides**
 
-- **Several updates in one release.** Two updates can each leave the tests alone and still cost all of them together, because no test has seen both changes in one car. Warrant warns beside each update, works out any release you pick, and decides every fix version planned in Jira as one car would get it.
+- **Several updates in one release.** Two updates can each leave the tests alone and still cost all of them together, because each new value was accepted only with the other one unchanged, and no run was driven with both. Warrant warns beside each update, works out any release you pick, and decides every fix version planned in Jira as one car would get it.
 - **The same change on every vehicle.** A value that is fine on the car can cost 44 runs on the van. Every other approval gets its own answer, or a line that says it has no such value.
 - **What it does not decide.** False reactions, failure warning, switching off, and every other regulation the changed software also serves. They stand under each answer, and the assessment asks for a person's answer and the document behind it, so that "all tests still count" never reads as "nothing left to do".
 

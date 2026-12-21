@@ -1,6 +1,6 @@
 # Try the rule without Jira
 
-[`index.html`](index.html) is one file. Download it ([direct link](https://raw.githubusercontent.com/PDGamerSG/warrant/main/preview/index.html), then save the page as `index.html`) and open it in a browser. After cloning the repository, open `preview/index.html`.
+**[Open it in your browser](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html).** It is one file, [`index.html`](index.html), and also works without a network: clone the repository and open `preview/index.html`.
 
 ![The preview: two sliders, and what each change costs alone and together](../docs/images/preview.png)
 
