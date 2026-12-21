@@ -4,7 +4,7 @@ Forge gives an app fixed limits: 150 database queries a second for a site, 4 MiB
 
 ## What was measured
 
-On 21 December 2026, with invented data for one large carmaker: 40 approvals with 22 or 44 tests, 2,000 software updates with 5 revisions and 10 assessments each, 500 test runs for each approval, 50 assumptions for each approval, 200 people.
+On 21 December 2026, with invented data for one large carmaker: 40 approvals with 22 or 44 tests, 2,000 software updates with 5 revisions and 10 assessments each, 500 test runs for each approval and 5,000 for one, 50 assumptions for each approval, 200 people.
 
 The real page, agent and workflow functions ran against a store and a Jira that count every call. The same database code runs against TiDB, the database behind Forge SQL, in `npm run test:sql`. **None of this ran on Forge itself**, so the counts are measured and waiting times are not claimed.
 

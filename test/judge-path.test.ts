@@ -16,6 +16,10 @@ import { toRecordViews } from '../src/records/record-view';
 import { previewChange } from '../src/rovo/answers';
 import { SAMPLE_APPROVAL, SAMPLE_CATALOG } from '../src/sample/aeb-sample';
 import { loadSample } from '../src/sample/loader';
+import { loadSampleRequest, sampleRequest } from '../src/sample/request';
+import { convertTable, exampleLabTable, labHeader, suggestMatch } from '../src/evidence/lab-table';
+import { signAssessment } from '../src/records/sign';
+import { jiraWork } from '../src/updates/jira-work';
 import { confirmTasks, TASKABLE } from '../src/tasks/confirm';
 import { createUpdate } from '../src/updates/create';
 import { fleetCheck } from '../src/updates/fleet';
@@ -38,7 +42,8 @@ describe('the judge path', () => {
 
     // 1. Set up
     await loadSample(deps, PLAN);
-    expect(jira.issues).toHaveLength(2);
+    await loadSampleRequest(deps, PLAN);
+    expect(jira.issues).toHaveLength(3);
 
     // 2. The question
     const first = await review();
@@ -62,7 +67,9 @@ describe('the judge path', () => {
     expect(segmentFor(toMapView(first.input, warning!), 2.2)).toMatchObject({ supported: 0 });
 
     // 4. Start from a work item
-    const request = jira.write('Warn the driver earlier', 'Change the warning lead time from 2.0 s to 2.2 s.');
+    const { issueKey } = (await sampleRequest(deps))!;
+    const request = jira.byKey(issueKey);
+    expect((await jiraWork(deps, null)).requests).toMatchObject([{ issueKey, summary: 'Warn the driver earlier in city traffic', answer: { kept: 10, runsNeeded: 0 } }]);
     const read = await readWorkItem(deps, request.key);
     if (!read.ok) throw new Error(read.error);
     expect(read.read).toMatchObject({ changes: [{ label: 'Warning lead time', approved: 2, to: 2.2 }], unclear: [], warnings: [] });
@@ -72,6 +79,9 @@ describe('the judge path', () => {
     expect((await review('U-103')).result.counts['carried-forward-under-assumption']).toBe(10);
     const release = await checkRelease(deps, ['U-102', 'U-103']);
     expect(release.ok && release.release.together).toMatchObject({ kept: 0, total: 10, runsNeeded: 20, lost: { length: 5 } });
+    const u102 = (await store.getUpdate('U-102'))!;
+    for (const key of [issueKey, u102.issueKey]) jira.byKey(key).fields.fixVersions = [{ id: '1', name: '2027.01' }];
+    expect((await jiraWork(deps, null)).releases).toMatchObject([{ name: '2027.01', approvals: [{ updateIds: ['U-102', 'U-103'], kept: 0, runsNeeded: 20, lost: 5 }], notAssessed: [] }]);
 
     // 5. Act on it
     const before = jira.issues.length;
@@ -82,6 +92,12 @@ describe('the judge path', () => {
     const [sheet] = await resultFiles(deps, 'U-102');
     const taken = await readResultFile(deps, 'U-102', sheet!.id);
     expect(taken.ok && taken.text.trim().split('\n')).toHaveLength(10);
+
+    const table = exampleLabTable({ buildId: first.revision.buildId, date: '2026-12-01' });
+    const match = suggestMatch(labHeader(table)!.header, { variant: SAMPLE_APPROVAL.vehicleVariant, test_plan: SAMPLE_APPROVAL.testPlanRevision });
+    expect(await importRuns(deps, SAMPLE_CATALOG, convertTable(table, match, SAMPLE_APPROVAL.cases).text)).toMatchObject({ ok: true, imported: { length: 1 } });
+    expect((await stateOf('stat-ro-60')).state).toBe('carried-forward');
+    expect(toUpdateView((await review()).result, (await review()).input).headline).toBe('6 of 10 tests still count: drive 8 new runs, not 20');
 
     const failed = await importRuns(
       deps,
@@ -95,7 +111,7 @@ describe('the judge path', () => {
     );
     if (!failed.ok) throw new Error('the sample row should import');
     expect((await stateOf('stat-mm-40')).state).toBe('on-hold');
-    expect(runsNeeded((await review()).result.cases)).toBe(11);
+    expect(runsNeeded((await review()).result.cases)).toBe(10);
     await recordResolution(deps, SAMPLE_CATALOG, { runId: failed.imported[0]!.id, kind: 'setup-fault', technicalServiceRef: 'TS-2026-014', note: 'Target drifted before the run.' });
     expect(await stateOf('stat-mm-40')).toMatchObject({ state: 'needs-evidence', reason: 'failed-on-new-values', runsNeeded: 2 });
 
@@ -111,11 +127,14 @@ describe('the judge path', () => {
       authorityStatus: 'notified-pending' as const,
       authorityReference: '',
     };
-    expect(await saveAssessment(deps, { updateId: 'U-102', revision: 2, evidence: 2, assumptions: 'sample-2', answers })).toMatchObject({ ok: true });
+    expect(await saveAssessment(deps, { updateId: 'U-102', revision: 2, evidence: 3, assumptions: 'sample-2', answers })).toMatchObject({ ok: true });
     expect((await approvalRegister(deps, SAMPLE_CATALOG)).map((r) => [r.rxswin, r.source])).toEqual([
       ['R152-SAMPLE-0001', 'Approval'],
       ['R152-SAMPLE-0002', 'U-102-A1'],
     ]);
+    const [saved] = await store.listRecords('U-102');
+    expect(toRecordViews([saved!], await review())[0]!.attention.join(' ')).toContain('Still to be checked by a person');
+    expect(await signAssessment(deps, { updateId: 'U-102', recordId: 'U-102-A1', digest: saved!.digest, decision: 'agreed', note: '' })).toMatchObject({ ok: false, error: expect.stringContaining('Someone else') });
     expect(await attachAssessment(deps, 'U-102', 'U-102-A1')).toMatchObject({ ok: true, name: 'U-102-A1.json' });
     expect(await attachDossier(deps, 'U-102', 'U-102-A1')).toMatchObject({ ok: true, name: 'U-102-A1-dossier.pdf' });
     expect(await saveRevision(deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } })).toEqual({ ok: true, revision: 3 });

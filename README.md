@@ -57,7 +57,7 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 | Database code and all migrations on an empty TiDB, the database behind Forge SQL | pass, with the same tests as the in-memory store | `npm run test:sql` (needs Docker) |
 | Second implementation of the rule, compared on 10,000 random scenarios (220,000 decisions) | 0 disagreements | `npx vitest run test/reference` |
 | Mistakes planted in the engine, one at a time | 23 of 23 caught by that comparison | `npm run check:mistakes` |
-| Size: 40 approvals, 2,000 updates, 20,000 runs | opening an update takes 16 database queries; [measured, not on Forge](docs/scale.md) | |
+| Size: 40 approvals, 2,000 updates, 24,500 runs | opening an update takes 16 database queries; [measured, not on Forge](docs/scale.md) | |
 | Speeds, tolerances, conditions and impact limits | checked against OJ L 2024/2497 on 19 December 2026 | [`regulation.ts`](src/engine/regulation.ts) |
 
 About 95% of the random decisions are tests without usable evidence. The other 10,500 or so cover every state and every reason. Both implementations come from the same author and the same [written rule](docs/evidence-rule.md), so this shows that the code follows the rule. It does not show that the rule is right. No homologation engineer has reviewed it yet.

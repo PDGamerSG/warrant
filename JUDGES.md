@@ -1,14 +1,14 @@
 # Judge guide
 
-About six minutes for parts 1 to 6, two more for part 7. You need a Jira Cloud site where you can install apps. The numbers below are checked by [`test/judge-path.test.ts`](test/judge-path.test.ts).
+About seven minutes for parts 1 to 6, two more for part 7. You need a Jira Cloud site where you can install apps. The numbers below are checked by [`test/judge-path.test.ts`](test/judge-path.test.ts).
 
 The installation link is in the Devpost submission. All test results in the app are fictional and labelled SAMPLE.
 
 ## 1. Set up (one minute)
 
-1. Install Warrant. In Jira's sidebar choose **Apps**, then **Warrant**, and pick a space for its work items. If the site has only one space, it is already chosen. Warrant is also a tab inside every space, sometimes under **More**. On a new site, create a space first.
+1. Install Warrant. In Jira's sidebar choose **Apps**, then **Warrant**. A space for its work items is already chosen; pick another one if you like. Warrant is also a tab inside every space, sometimes under **More**. On a new site, create a space first.
 2. Right after installing, the page gets its database ready and continues by itself. You can already try values meanwhile.
-3. Press **Load sample**. Warrant creates two Jira work items for two software updates.
+3. Press **Load sample**. Warrant creates three Jira work items: two software updates, and a change request nobody has looked at. A card then says what to try first.
 
 ## 2. The question (one minute)
 
@@ -32,18 +32,21 @@ The grid has a row for every test and a column for every value. A cell says what
 
 ## 4. Start from a Jira work item (one minute)
 
-1. Create a work item in Jira with this description: *Change the warning lead time from 2.0 s to 2.2 s.*
-2. Open its **•••** menu and choose **Assess braking tests**. Warrant quotes the sentence it read. Alone, **all 10 tests still count**. In one car with U-102, **0 of 10** do.
-3. Press **Track … in Warrant**, then **Open U-103 in Warrant**. No second work item was created; the one you wrote is now the update.
+1. Press **All updates**. Under **Change requests nobody has assessed** is the one from the sample, *Warn the driver earlier in city traffic*, with its answer. Warrant found it by the value it names. Any work item you write yourself is found the same way.
+2. Open it. In its **•••** menu choose **Assess braking tests**. Warrant quotes the sentence it read. Alone, **all 10 tests still count**. In one car with U-102, **0 of 10** do.
+3. Press **Track … in Warrant**, then **Open U-103 in Warrant**. No second work item was created; the change request is now the update.
 4. Press **Check a release with U-102**. Five tests count in each update alone and are lost when both ship together: **20** new runs.
 
-## 5. Act on it (two minutes)
+If you give both work items the same fix version in Jira, **All updates** shows that release and decides it by itself.
+
+## 5. Act on it (three minutes)
 
 1. Choose **U-102** again. Open **Re-test tasks** and press **Create 5 tasks**. They appear in Jira. Below them: one study that covers five tests could save all **9** runs, and the runs in track order. **Attach the sheet for the lab** puts a file on the update's work item; **Add results** can read it back from there once it is filled in.
-2. Open **Add results**, fill in the sample failed run and add it: 12 km/h impact, limit 0. *Stationary car, 40 km/h, fully loaded* goes **on hold**, and the total rises to **11** new runs.
-3. Open its **Details** and record the cause. The hold ends, but the test still needs two runs: a run on the new value failed, so the assumption no longer carries it.
-4. Open **Assessment**, press **Fill in sample answers** and save. **Attach the dossier as a PDF** puts the document for the Technical Service on the Jira work item. Then save another value: the assessment shows as out of date.
-5. Open any of the created work items. The **Warrant** panel shows the state of the update or test. In a narrow view, Jira folds it under **Apps**.
+2. Open **Add results** and press **Fill in a sample with the lab's own columns**. Warrant matches them by name, turns m/s into km/h and *OK* into *pass*. Press **Use these columns**, then **Add results**: *Stationary car, 60 km/h, driver only* now has its second run and **still counts**. **6 of 10**, **8** new runs.
+3. Fill in the sample failed run and add it: 12 km/h impact, limit 0. *Stationary car, 40 km/h, fully loaded* goes **on hold**, and the total rises to **10** new runs.
+4. Open its **Details** and record the cause. The hold ends, but the test still needs two runs: a run on the new value failed, so the assumption no longer carries it.
+5. Open **Assessment**, press **Fill in sample answers** and save. The sample leaves one check open on purpose, and the saved assessment says so. The card below offers the dossier for the Technical Service as a PDF, to save or to attach to the work item. You saved it, so Warrant asks for **someone else** to sign it. Then save another value: the assessment shows as out of date.
+6. Open any of the created work items. The **Warrant** panel shows the state of the update or test. In a narrow view, Jira folds it under **Apps**.
 
 To check that an assessment was not changed: **Attach as a file to verify** puts the file on the work item and its SHA-256 in a comment beside it. Then run `node scripts/verify-assessment.mjs U-102-A1.json <SHA-256 from the comment>`.
 
@@ -54,11 +57,12 @@ To check that an assessment was not changed: **Attach as a file to verify** puts
 Needs Rovo on the site. Press **Ask the Warrant agent** on the page, or open the agent and ask:
 
 - Which braking tests still count for U-102, and why?
-- Can U-102 and U-103 ship in one release?
+- Which change requests in Jira has nobody assessed yet?
+- Can U-102 and U-103 ship in one release? You can also name a fix version.
 - How could we avoid some of these runs?
 - Create the re-test tasks for U-102.
 
-With a change request open in Jira: *Which braking tests does the change in this work item affect?* It quotes the sentence, answers, and offers to track it.
+With a change request open in Jira: *Which braking tests does the change in this work item affect?* It quotes the sentence, answers, and offers to track the work item or to leave the answer on it as a comment.
 
 Before it writes anything, the agent shows what it would do and asks. Rovo then shows its own review card, and the app accepts only the code that its preview gave out for exactly that list or change.
 
@@ -75,4 +79,6 @@ Under **Approvals**, the **RXSWIN register** lists the software behind every RXS
 
 **All updates** shows every update and its state. On sites that already have Jira's new dashboards, the same table is a widget.
 
-For a workflow, a Jira admin can add the rule *Braking-test evidence is complete (Warrant)* to a transition. Jira then refuses to close an update that still has open tests or no current assessment.
+For a workflow, a Jira admin can add the rule *Braking-test evidence is complete (Warrant)* to a transition. Jira then refuses to close an update that still has open tests or no current assessment. A second rule also asks for the second signature.
+
+For an automation rule (Jira calls it a flow), choose the trigger *Work item created* and the action *Assess braking tests and comment*. Jira asks once to connect Automation to Warrant. From then on every new change request gets its answer as a comment, and other work items get none.
