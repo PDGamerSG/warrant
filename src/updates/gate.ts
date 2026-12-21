@@ -9,7 +9,8 @@ export type GateAnswer = { allowed: true } | { allowed: false; why: string };
 
 const cases = (n: number) => `${n} ${n === 1 ? 'test is' : 'tests are'}`;
 
-export async function mayMoveOn(store: Store, issueId: string): Promise<GateAnswer> {
+/** The stricter rule also asks for the second signature and for an assessment without open points. */
+export async function mayMoveOn(store: Store, issueId: string, strict = false): Promise<GateAnswer> {
   const s = await issueSummary(store, issueId);
   if (!s || s.kind === 'approval') return { allowed: true };
   if (s.kind === 'task') {
@@ -30,6 +31,13 @@ export async function mayMoveOn(store: Store, issueId: string): Promise<GateAnsw
       : s.assessmentStatus === null
         ? 'no UN R156 assessment is saved'
         : `the assessment is out of date. ${s.assessment}`,
+    ...(strict && s.assessmentStatus === 'current'
+      ? [
+          // Open tests are named above already.
+          ...s.openPoints.filter((p) => !/^\d+ tests? still needs? /.test(p)).map((p) => p.replace(/\.$/, '')),
+          s.signed === null ? `${s.assessmentId} still needs the signature of a second person` : null,
+        ]
+      : []),
   ].filter((p): p is string => p !== null);
   return problems.length === 0 ? { allowed: true } : { allowed: false, why: `Warrant: ${s.updateId} cannot move on. ${capital(problems.join('; '))}${/[.]$/.test(problems.at(-1)!) ? '' : '.'}` };
 }
@@ -37,9 +45,9 @@ export async function mayMoveOn(store: Store, issueId: string): Promise<GateAnsw
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 /** Forge function behind the `jira:workflowValidator` module. */
-export async function workflowAnswer(store: Store, args: { issue?: { id?: string | number } } | undefined) {
+export async function workflowAnswer(store: Store, args: { issue?: { id?: string | number } } | undefined, strict = false) {
   const id = args?.issue?.id;
   if (id === undefined) return { result: true };
-  const answer = await mayMoveOn(store, String(id));
+  const answer = await mayMoveOn(store, String(id), strict);
   return answer.allowed ? { result: true } : { result: false, errorMessage: answer.why };
 }

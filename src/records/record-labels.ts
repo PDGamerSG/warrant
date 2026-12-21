@@ -31,6 +31,8 @@ export interface RecordView {
   checks: Array<{ title: string; label: string; open: boolean; reference: string }>;
   notification: { affectsType: boolean; approvalSought: boolean; rationale: string };
   authority: { label: string; reference: string };
+  /** What a second person said about it, or null while nobody has. */
+  signature: { by: string; at: string; decision: 'agreed' | 'objected'; note: string; /** Whether it was given for this content. */ fits: boolean } | null;
   reviewer: string;
   savedAt: string;
   supersedesId: string | null;

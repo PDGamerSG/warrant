@@ -18,10 +18,11 @@ import {
   Textfield,
   xcss,
 } from '@forge/react';
-import { AUTHORITY_LABEL, CHECK_LABEL, type RecordView } from '../records/record-labels';
+import { AUTHORITY_LABEL, CHECK_LABEL } from '../records/record-labels';
 import { AUTHORITY_STATUSES, CHECK_STATUSES, type AssessmentAnswers, type AuthorityStatus, type CheckStatus, type OutsideCheck, type YesNo } from '../records/types';
 import { api, message, type UpdateReview } from './api';
 import { Person } from './Person';
+import { SaveFile } from './SaveFile';
 
 type YesNoKey = 'changesFunctions' | 'changesApprovalParameter' | 'changesInformationPackage' | 'affectsType' | 'approvalSought';
 type Draft = Omit<AssessmentAnswers, YesNoKey | 'checks'> & Record<YesNoKey, YesNo | null> & { /** Answers by question. A missing one is still open. */ checks: Record<string, Pick<OutsideCheck, 'status' | 'reference'>> };
@@ -121,13 +122,82 @@ function CheckField({ question, value, onChange }: { question: UpdateReview['not
 const STATUS_APPEARANCE = { current: 'success', 'out-of-date': 'warning', superseded: 'neutral' } as const;
 const STATUS_LABEL = { current: 'Current', 'out-of-date': 'Out of date', superseded: 'Superseded' } as const;
 
+/** The second signature: who gave it, or the way to give it for anyone but the person who saved the assessment. */
+function SecondSignature({ record, updateId, canSign, onSigned }: { record: UpdateReview['records'][number]; updateId: string; canSign: boolean; onSigned: () => Promise<void> }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { signature } = record;
+
+  if (signature) {
+    return (
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        <Lozenge appearance={signature.decision === 'objected' || !signature.fits ? 'removed' : 'success'}>
+          {!signature.fits ? 'Signed for other content' : signature.decision === 'agreed' ? 'Signed by a second person' : 'Second person objected'}
+        </Lozenge>
+        <Person accountId={signature.by} />
+        <Text>
+          on {signature.at.slice(0, 10)}
+          {signature.note && signature.decision === 'agreed' ? `: ${signature.note}` : ''}
+        </Text>
+      </Inline>
+    );
+  }
+  if (record.status === 'superseded') return null;
+  if (record.status === 'out-of-date' || !canSign || record.mine) {
+    return (
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        <Lozenge>Not signed yet</Lozenge>
+        <Text>
+          {record.status === 'out-of-date'
+            ? 'It is out of date, so there is nothing to sign.'
+            : record.mine
+              ? 'You saved it, so someone else has to sign it as the second person.'
+              : 'Someone who can edit the work item has to sign it as the second person.'}
+        </Text>
+      </Inline>
+    );
+  }
+
+  const sign = async (decision: 'agreed' | 'objected') => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.signAssessment(updateId, { recordId: record.id, digest: record.digest, decision, note });
+      if (r.ok) await onSigned();
+      else setError(r.error);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const field = `warrant-sign-${record.id}`;
+  return (
+    <Stack space="space.050">
+      <Label labelFor={field}>Sign {record.id} as the second person</Label>
+      <TextArea id={field} name={field} minimumRows={1} maxLength={1000} placeholder="Remark, or what is wrong with it" value={note} onChange={(e) => setNote(e.target.value)} />
+      <Inline space="space.100">
+        <Button onClick={() => void sign('agreed')} isDisabled={busy}>
+          I agree with it
+        </Button>
+        <Button onClick={() => void sign('objected')} isDisabled={busy}>
+          I object
+        </Button>
+      </Inline>
+      <HelperMessage>A signature stays. It covers exactly this content, by its fingerprint.</HelperMessage>
+      {error && <Text>{error}</Text>}
+    </Stack>
+  );
+}
+
 function RecordCard({
   record,
   updateId,
   canPost,
   onPosted,
 }: {
-  record: RecordView;
+  record: UpdateReview['records'][number];
   updateId: string;
   canPost: boolean;
   onPosted: () => Promise<void>;
@@ -198,11 +268,18 @@ function RecordCard({
         <Text>SHA-256</Text>
         <Code>{record.digest.slice(0, 16)}</Code>
       </Inline>
+      <SecondSignature record={record} updateId={updateId} canSign={canPost} onSigned={onPosted} />
       {record.resealed && (
         <Text>
           The digest was renewed on {record.resealed.on}, because the ID of a closed Atlassian account was erased. Before that:{' '}
           {record.resealed.from.slice(0, 16)}.
         </Text>
+      )}
+      {record.status !== 'superseded' && (
+        <Inline space="space.100" shouldWrap>
+          <SaveFile updateId={updateId} kind="dossier" recordId={record.id} name={`${record.id}-dossier.pdf`} type="application/pdf" />
+          <SaveFile updateId={updateId} kind="record" recordId={record.id} name={`${record.id}.json`} type="application/json" />
+        </Inline>
       )}
       {canPost && record.status !== 'superseded' && (
         <Inline space="space.100" shouldWrap>

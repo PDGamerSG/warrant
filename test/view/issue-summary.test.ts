@@ -25,6 +25,9 @@ describe('the Warrant panel on an issue', () => {
       newRunsNeeded: 9,
       open: expect.arrayContaining([{ caseId: 'stat-ro-60', caseLabel: 'Stationary car, 60 km/h, driver only', state: 'needs-evidence', stateLabel: 'Needs new runs' }]),
       assessment: 'No assessment saved yet.',
+      assessmentId: null,
+      signed: null,
+      openPoints: [],
       assessmentStatus: null,
     });
   });

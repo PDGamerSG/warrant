@@ -158,7 +158,7 @@ export function SetUpApproval({
         <Text>
           One row per calibration value or component. In the column affects, write yes, no, or the tests it affects, such as
           pedestrian; bicycle. Anything less than yes needs declared_by, declared_on and basis. A value that can be tried needs
-          lowest and highest.
+          lowest and highest. In also_serves, name other regulations the item serves, such as R79; R13-H.
         </Text>
         <Text>Columns: {SOFTWARE_COLUMNS.join(', ')}</Text>
         <Label labelFor="approval-software">Software values</Label>

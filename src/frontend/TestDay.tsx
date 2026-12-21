@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { Button, DynamicTable, Heading, Inline, Label, Lozenge, Stack, Strong, Text, TextArea } from '@forge/react';
 import type { TestPlan } from '../view/test-plan';
 import { api, message } from './api';
+import { SaveFile } from './SaveFile';
 
 /** The runs to drive in track order, and the sheet the lab fills in. */
-export function TestDay({ plan, updateId, issueKey }: { plan: TestPlan; updateId: string; issueKey: string }) {
+export function TestDay({ plan, updateId, revision, issueKey }: { plan: TestPlan; updateId: string; revision: number; issueKey: string }) {
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -86,6 +87,9 @@ export function TestDay({ plan, updateId, issueKey }: { plan: TestPlan; updateId
           </Button>
         </Inline>
       )}
+      <Inline>
+        <SaveFile updateId={updateId} kind="sheet" name={`${updateId}-r${revision}-lab-sheet.csv`} type="text/csv" />
+      </Inline>
       {said && <Text>{said}</Text>}
     </Stack>
   );

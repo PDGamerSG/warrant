@@ -20,13 +20,14 @@ export function assessmentLines(updateId: string, r: RecordView): string[] {
     ...(r.checks.length > 0 ? [`Outside the rules: ${r.checks.map((c) => `${c.title}: ${c.label.toLowerCase()}${c.reference ? ` (${c.reference})` : ''}`).join('; ')}.`] : []),
     `Notification: ${notification.affectsType ? 'affects the approved type' : 'does not affect the approved type'}; approval ${notification.approvalSought ? 'sought' : 'not sought'}. ${notification.rationale}`,
     `Authority: ${authority.label}${authority.reference ? ` (${authority.reference})` : ''}.`,
+    ...(r.signature ? [`Second person: ${r.signature.decision} on ${r.signature.at.slice(0, 10)}${r.signature.note ? `. ${r.signature.note}` : ''}.`.replace(/\.\.$/, '.')] : ['No second person has signed it yet.']),
     ...(r.attention.length > 0 ? [`Open points: ${r.attention.join(' ')}`] : []),
     `SHA-256 ${r.digest}`,
     'This is the manufacturer’s own assessment. It is not an approval.',
   ];
 }
 
-interface PostDeps {
+export interface PostDeps {
   store: Store;
   jira: JiraPort;
   nowMs: () => number;
@@ -34,14 +35,15 @@ interface PostDeps {
 }
 
 /** A saved assessment that is still what it was, with the update it belongs to. */
-async function intact(deps: PostDeps, updateId: string, recordId: string) {
+async function intact(deps: Pick<PostDeps, 'store'>, updateId: string, recordId: string) {
   const review = await loadReview(deps.store, updateId);
   const records = review ? await deps.store.listRecords(updateId) : [];
   const record = records.find((r) => r.id === recordId);
-  const view = review && toRecordViews(records, review).find((r) => r.id === recordId);
+  const signatures = review ? await deps.store.listSignatures(updateId) : [];
+  const view = review && toRecordViews(records, review, signatures).find((r) => r.id === recordId);
   if (!review || !record || !view) return { error: `${recordId} is not an assessment of ${updateId}.` };
   if (!view.digestVerified) return { error: `${recordId} was changed after it was saved, so Warrant does not pass it on.` };
-  return { review, record, view };
+  return { review, record, view, signature: signatures.find((x) => x.recordId === recordId) };
 }
 
 export async function postAssessment(
@@ -57,40 +59,53 @@ export async function postAssessment(
   return { ok: true, issueKey: update.issueKey };
 }
 
-/**
- * Attaches the assessment as a file that can be checked without Warrant. The fingerprint
- * inside the file proves nothing alone, so the same one goes into a comment first.
- */
-export async function attachAssessment(
-  deps: PostDeps,
-  updateId: string,
-  recordId: string,
-): Promise<{ ok: true; issueKey: string; name: string } | { ok: false; error: string }> {
+export type MadeFile = { ok: true; file: { name: string; text: string | Uint8Array }; issue: { id: string; key: string }; digest: string; revision: number } | { ok: false; error: string };
+
+/** The assessment as a file that can be checked without Warrant. */
+export async function assessmentFile(deps: Pick<PostDeps, 'store'>, updateId: string, recordId: string): Promise<MadeFile> {
   const found = await intact(deps, updateId, recordId);
   if ('error' in found) return { ok: false, error: found.error! };
-  const { update } = found.review;
-  const file = auditFile(found.record);
-  await deps.jira.addComment(update.issueId, [
-    `${file.name} is UN R156 assessment ${recordId} of ${updateId}, revision ${found.record.revision}.`,
-    `SHA-256 ${found.record.digest}`,
-    'A copy of the file is unchanged if this fingerprint can be made from it again. The file says how.',
-  ]);
-  await deps.jira.attach(update.issueId, file);
-  await deps.store.audit({ actor: deps.actor, action: 'assessment-attached', subject: recordId, updateId }, deps.nowMs());
-  return { ok: true, issueKey: update.issueKey, name: file.name };
+  const { record, review } = found;
+  return { ok: true, file: auditFile(record), issue: { id: review.update.issueId, key: review.update.issueKey }, digest: record.digest, revision: record.revision };
 }
 
-/** Attaches the dossier for the Technical Service, made from the saved assessment. */
-export async function attachDossier(
-  deps: PostDeps,
-  updateId: string,
-  recordId: string,
-): Promise<{ ok: true; issueKey: string; name: string } | { ok: false; error: string }> {
+/** The dossier for the Technical Service, made from the saved assessment. */
+export async function dossierFile(deps: Pick<PostDeps, 'store'>, updateId: string, recordId: string): Promise<MadeFile> {
   const found = await intact(deps, updateId, recordId);
   if ('error' in found) return { ok: false, error: found.error! };
-  const { update, catalog, stored } = found.review;
-  const dossier = toDossier({ record: found.record, catalog, issueKey: update.issueKey, summary: update.summary, assumptions: allAssumptions(catalog, stored) });
-  await deps.jira.attach(update.issueId, { name: dossier.fileName, text: await renderPdf(dossier, found.record.savedAt) });
+  const { record, review, signature } = found;
+  const { update, catalog, stored } = review;
+  const dossier = toDossier({ record, catalog, issueKey: update.issueKey, summary: update.summary, assumptions: allAssumptions(catalog, stored), signature });
+  return {
+    ok: true,
+    file: { name: dossier.fileName, text: await renderPdf(dossier, record.savedAt) },
+    issue: { id: update.issueId, key: update.issueKey },
+    digest: record.digest,
+    revision: record.revision,
+  };
+}
+
+export type AttachOutcome = { ok: true; issueKey: string; name: string } | { ok: false; error: string };
+
+/** The fingerprint inside the file proves nothing alone, so the same one goes into a comment first. */
+export async function attachAssessment(deps: PostDeps, updateId: string, recordId: string): Promise<AttachOutcome> {
+  const made = await assessmentFile(deps, updateId, recordId);
+  if (!made.ok) return made;
+  const { file, issue } = made;
+  await deps.jira.addComment(issue.id, [
+    `${file.name} is UN R156 assessment ${recordId} of ${updateId}, revision ${made.revision}.`,
+    `SHA-256 ${made.digest}`,
+    'A copy of the file is unchanged if this fingerprint can be made from it again. The file says how.',
+  ]);
+  await deps.jira.attach(issue.id, file);
+  await deps.store.audit({ actor: deps.actor, action: 'assessment-attached', subject: recordId, updateId }, deps.nowMs());
+  return { ok: true, issueKey: issue.key, name: file.name };
+}
+
+export async function attachDossier(deps: PostDeps, updateId: string, recordId: string): Promise<AttachOutcome> {
+  const made = await dossierFile(deps, updateId, recordId);
+  if (!made.ok) return made;
+  await deps.jira.attach(made.issue.id, made.file);
   await deps.store.audit({ actor: deps.actor, action: 'dossier-attached', subject: recordId, updateId }, deps.nowMs());
-  return { ok: true, issueKey: update.issueKey, name: dossier.fileName };
+  return { ok: true, issueKey: made.issue.key, name: made.file.name };
 }

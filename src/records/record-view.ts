@@ -6,7 +6,7 @@ import { GROUP_LABEL } from '../engine/regulation';
 import { isIntact } from './seal';
 import { AUTHORITY_LABEL, CHECK_LABEL, type RecordView } from './record-labels';
 import { rxswinMustChange } from './register';
-import type { AssessmentRecord, InputVector } from './types';
+import type { AssessmentRecord, InputVector, Signature } from './types';
 import type { UpdateResult } from '../engine/types';
 import { changeText } from '../updates/describe';
 import type { Review } from '../updates/review';
@@ -59,10 +59,15 @@ function attention({ snapshot, answers }: AssessmentRecord): string[] {
 }
 
 /** Newest first. */
-export function toRecordViews(records: AssessmentRecord[], { vector: now, catalog, result }: Pick<Review, 'vector' | 'catalog' | 'result'>): RecordView[] {
+export function toRecordViews(
+  records: AssessmentRecord[],
+  { vector: now, catalog, result }: Pick<Review, 'vector' | 'catalog' | 'result'>,
+  signatures: readonly Signature[] = [],
+): RecordView[] {
   return records
     .map((r, i): RecordView => {
       const { approval, update, cases } = r.snapshot;
+      const signed = signatures.find((s) => s.recordId === r.id);
       const supported = cases.filter((c) => c.state.startsWith('carried-forward')).length;
       return {
         id: r.id,
@@ -72,7 +77,11 @@ export function toRecordViews(records: AssessmentRecord[], { vector: now, catalo
         digest: r.digest,
         digestVerified: isIntact(r),
         resealed: r.resealed ?? null,
-        attention: attention(r),
+        attention: [...attention(r), ...(signed?.decision === 'objected' ? [`A second person objected: ${signed.note}`] : [])],
+        // Erasing a closed account renews the digest; the signature was given for the one before.
+        signature: signed
+          ? { by: signed.reviewer, at: signed.signedAt, decision: signed.decision, note: signed.note, fits: signed.digest === r.digest || signed.digest === r.resealed?.from }
+          : null,
         scope: {
           approval: `${approval.regulation}, ${approval.series} series, Supplement ${approval.supplement} (${approval.sourceRef})`,
           rxswin: approval.rxswin,

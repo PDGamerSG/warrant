@@ -11,7 +11,8 @@ describe('schema migrations', () => {
   });
 
   it('fit into one minute of Forge SQL, which allows 25 schema statements', () => {
-    expect(MIGRATIONS.length).toBeLessThanOrEqual(20);  });
+    expect(MIGRATIONS.length).toBeLessThanOrEqual(23);
+  });
 
   it('are idempotent DDL, one statement each', () => {
     for (const [name, ddl] of MIGRATIONS) {

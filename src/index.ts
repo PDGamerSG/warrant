@@ -1,4 +1,4 @@
-export { dailyCheckTrigger, evidenceGate } from './app/background';
+export { dailyCheckTrigger, evidenceGate, signedGate } from './app/background';
 export { handler } from './resolvers';
 export {
   assessChangeAction,

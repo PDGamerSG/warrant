@@ -6,6 +6,7 @@ import type { ImportOutcome } from '../evidence/import';
 import type { ResolutionKind, ResolveOutcome } from '../evidence/resolve';
 import type { ProjectInfo } from '../jira/port';
 import type { PreflightResult } from '../jira/preflight';
+import type { FileKind, FileToSave } from '../records/download';
 import type { RecordView } from '../records/record-labels';
 import type { AssessmentAnswers } from '../records/types';
 import type { LoadOutcome } from '../sample/loader';
@@ -93,7 +94,8 @@ export interface UpdateReview {
   /** The newest approved software, when this update starts from an older one. */
   movedOn: { rxswin: string; build: string } | null;
   assumptions: AssumptionRow[];
-  records: RecordView[];
+  /** Newest first. `mine` marks the ones the viewer saved, which someone else has to sign. */
+  records: Array<RecordView & { mine: boolean }>;
   /** A failed stationary 40 km/h run on the current build, ready to paste. */
   example?: string;
   tasks: Record<string, TaskCell>;
@@ -157,6 +159,9 @@ export const api = {
   startOver: () => call<ResetOutcome>('startOver'),
   saveAssessment: (updateId: string, revision: number, evidence: number, assumptions: string, answers: AssessmentAnswers) =>
     call<{ ok: true; id: string } | { ok: false; error: string }>('saveAssessment', { updateId, revision, evidence, assumptions, answers }),
+  getFile: (updateId: string, kind: FileKind, recordId = '') => call<FileToSave>('getFile', { updateId, kind, recordId }),
+  signAssessment: (updateId: string, request: { recordId: string; digest: string; decision: 'agreed' | 'objected'; note: string }) =>
+    call<Outcome<object>>('signAssessment', { updateId, ...request }),
   postAssessment: (updateId: string, recordId: string) =>
     call<{ ok: true; issueKey: string } | { ok: false; error: string }>('postAssessment', { updateId, recordId }),
   getIssueSummary: () => call<{ summary: IssueSummary | null } | Failure>('getIssueSummary'),

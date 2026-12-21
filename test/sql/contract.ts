@@ -236,6 +236,18 @@ export function storeContract(name: string, open: () => Store): void {
     });
   });
 
+  describe(`${name}: second signatures`, () => {
+    it('keeps the first signature of an assessment, with every word of it', async () => {
+      const store = open();
+      const u = await withUpdate(store);
+      const signature = { recordId: `${u.update}-A1`, updateId: u.update, digest: 'a'.repeat(64), decision: 'objected' as const, note: 'Not “covered”: see run 7 – ü', reviewer: 'acc:2', signedAt: new Date(NOW).toISOString() };
+      expect(await store.insertSignature(signature)).toBe(true);
+      expect(await store.insertSignature({ ...signature, reviewer: 'acc:3', decision: 'agreed' })).toBe(false);
+      expect(await store.listSignatures(u.update)).toEqual([signature]);
+      expect(await store.listSignatures('U-none')).toEqual([]);
+    });
+  });
+
   describe(`${name}: the accounts it keeps`, () => {
     const everywhere = async (store: Store, who: string) => {
       const u = fresh();
@@ -247,6 +259,7 @@ export function storeContract(name: string, open: () => Store): void {
       await store.insertAssumption(u.approval, { ...assumption(`EQ-${u.seq}`), reviewer: who }, NOW + 5000);
       await store.insertWithdrawal(u.approval, { assumptionId: `EQ-${u.seq}`, reason: 'r', reviewer: who, date: '2027-01-01' });
       await store.insertRecord({ ...record(u.update, { revision: 1, evidence: 2 }), reviewer: who, savedAt: new Date(NOW + 5000).toISOString() }, u.approval, 2);
+      await store.insertSignature({ recordId: `${u.update}-A1`, updateId: u.update, digest: 'a'.repeat(64), decision: 'agreed', note: '', reviewer: who, signedAt: new Date(NOW + 5000).toISOString() });
       await store.audit({ actor: who, action: 'a', subject: u.update, updateId: u.update }, NOW + 1000);
       return u;
     };
@@ -274,6 +287,7 @@ export function storeContract(name: string, open: () => Store): void {
       expect((await store.listResolutions(u.approval))[0]!.reviewer).toBe('closed-account');
       expect((await store.listAssumptions(u.approval))[0]!).toEqual({ ...assumption(`EQ-${u.seq}`), reviewer: 'closed-account' });
       expect((await store.listWithdrawals(u.approval))[0]!.reviewer).toBe('closed-account');
+      expect((await store.listSignatures(u.update))[0]!.reviewer).toBe('closed-account');
       expect((await store.listHistory(u.update, u.approval, NOW, 5))[0]!.actor).toBe('closed-account');
       const [kept] = await store.listRecords(u.update);
       expect(kept!.reviewer).toBe(gone);
@@ -325,6 +339,7 @@ export function storeContract(name: string, open: () => Store): void {
         await store.insertResolution(u.approval, resolution(`run-c-${u.seq}`), 2);
         await store.insertAssumption(u.approval, assumption(`EQ-${u.seq}`), NOW);
         await store.insertRecord(record(u.update, { revision: 1, evidence: 2 }), u.approval, 1);
+        await store.insertSignature({ recordId: `${u.update}-A1`, updateId: u.update, digest: 'a'.repeat(64), decision: 'agreed', note: '', reviewer: 'a', signedAt: new Date(NOW).toISOString() });
         await store.saveWatch({ updateId: u.update, vector: 'v', states: {} }, NOW);
       }
       await store.clear(mine.approval);
@@ -337,9 +352,10 @@ export function storeContract(name: string, open: () => Store): void {
         ...(await store.listAssumptions(u.approval)),
         ...(await store.listBuilds(u.approval)),
         ...(await store.listRecords(u.update)),
+        ...(await store.listSignatures(u.update)),
       ].filter((x) => x !== null).length;
       expect(await left(mine)).toBe(0);
-      expect(await left(other)).toBe(8);
+      expect(await left(other)).toBe(9);
       const again = (u: typeof mine) => store.claimOperation(operationSubject('update', u.approval, u.update), `op-again-${u.seq}`, NOW);
       expect((await again(mine)).fresh).toBe(true);
       expect((await again(other)).fresh).toBe(false);

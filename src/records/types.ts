@@ -129,3 +129,16 @@ export interface AssessmentRecord {
   savedAt: string;
   supersedesId: string | null;
 }
+
+/** What a second person said about one assessment. Never changed; a new assessment needs a new one. */
+export interface Signature {
+  recordId: string;
+  updateId: string;
+  /** The digest of the assessment that was read. */
+  digest: string;
+  decision: 'agreed' | 'objected';
+  /** Empty when the person agreed without a remark. */
+  note: string;
+  reviewer: string;
+  signedAt: string;
+}

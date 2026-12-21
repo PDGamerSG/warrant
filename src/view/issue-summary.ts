@@ -29,6 +29,12 @@ export type IssueSummary =
       newRunsNeeded: number;
       open: Array<{ caseId: string; caseLabel: string; state: CaseState; stateLabel: string }>;
       assessment: string;
+      /** The latest one, or null. */
+      assessmentId: string | null;
+      /** What a second person said about it, or null while nobody has. */
+      signed: 'agreed' | 'objected' | null;
+      /** What the latest assessment leaves open. */
+      openPoints: string[];
       /** Null while none is saved. */
       assessmentStatus: RecordView['status'] | null;
     }
@@ -55,7 +61,8 @@ export async function issueSummary(store: Store, issueId: string): Promise<Issue
     if (!review) return null;
     const view = toUpdateView(review.result, review.input);
     const open = view.rows.filter((r) => !r.state.startsWith('carried-forward'));
-    const [latest] = toRecordViews(await store.listRecords(own.id), review);
+    const [records, signatures] = await Promise.all([store.listRecords(own.id), store.listSignatures(own.id)]);
+    const [latest] = toRecordViews(records, review, signatures);
     return {
       kind: 'update',
       updateId: own.id,
@@ -66,7 +73,12 @@ export async function issueSummary(store: Store, issueId: string): Promise<Issue
       newRunsNeeded: runsNeeded(review.result.cases),
       open: open.map(({ caseId, caseLabel: label, state, stateLabel }) => ({ caseId, caseLabel: label, state, stateLabel })),
       assessmentStatus: latest?.status ?? null,
-      assessment: latest ? `${latest.id}: ${latest.statusText}` : 'No assessment saved yet.',
+      signed: latest?.signature?.fits ? latest.signature.decision : null,
+      openPoints: latest?.attention ?? [],
+      assessmentId: latest?.id ?? null,
+      assessment: latest
+        ? `${latest.id}: ${latest.statusText}${latest.signature?.fits ? (latest.signature.decision === 'agreed' ? ' Signed by a second person.' : ' A second person objected.') : ''}`
+        : 'No assessment saved yet.',
     };
   }
 

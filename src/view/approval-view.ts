@@ -6,7 +6,8 @@ import { influencesGroup } from '../engine/evaluate';
 import { ALL_GROUPS, GROUP_LABEL, groupOfCase } from '../engine/regulation';
 import { changeOf } from '../updates/change-of';
 import { changeText } from '../updates/describe';
-import { withUnit } from './format';
+import type { ComponentDef } from '../engine/types';
+import { listed, withUnit } from './format';
 
 export interface ApprovalView {
   id: string;
@@ -27,10 +28,10 @@ export interface ApprovalView {
   others: Array<{ label: string; approved: string; affects: string }>;
 }
 
-function affects(influences: string[] | null): string {
+function affects({ influences, regulations = [] }: Pick<ComponentDef, 'influences' | 'regulations'>): string {
   const groups = ALL_GROUPS.filter((g) => influencesGroup(influences, g));
-  if (groups.length === ALL_GROUPS.length) return 'every braking test';
-  return groups.length === 0 ? 'no braking test' : `${groups.map((g) => GROUP_LABEL[g]).join(' and ')} tests`;
+  const tests = groups.length === ALL_GROUPS.length ? 'every braking test' : groups.length === 0 ? 'no braking test' : `${groups.map((g) => GROUP_LABEL[g]).join(' and ')} tests`;
+  return regulations.length > 0 ? `${tests}; also serves ${listed(regulations)}` : tests;
 }
 
 export function toApprovalView(catalog: Catalog): ApprovalView {
@@ -50,13 +51,13 @@ export function toApprovalView(catalog: Catalog): ApprovalView {
     values: parameters.flatMap((p) => {
       const approved = baseline.parameters[p.key];
       return p.tryable && typeof approved === 'number'
-        ? [{ key: p.key, label: p.label, unit: p.unit, approved, affects: affects(p.influences), ...p.tryable }]
+        ? [{ key: p.key, label: p.label, unit: p.unit, approved, affects: affects(p), ...p.tryable }]
         : [];
     }),
-    components: components.map((c) => ({ key: c.key, label: c.label, approved: baseline.components[c.key]!, affects: affects(c.influences) })),
+    components: components.map((c) => ({ key: c.key, label: c.label, approved: baseline.components[c.key]!, affects: affects(c) })),
     others: parameters
       .filter((p) => !p.tryable)
-      .map((p) => ({ label: p.label, approved: withUnit(baseline.parameters[p.key], p.unit), affects: affects(p.influences) })),
+      .map((p) => ({ label: p.label, approved: withUnit(baseline.parameters[p.key], p.unit), affects: affects(p) })),
   };
 }
 

@@ -56,6 +56,15 @@ modules:
       projectTypes:
         - company-managed
         - team-managed
+    - key: warrant-signed-gate
+      name: Braking-test evidence is complete and signed by two people (Warrant)
+      description: >-
+        The same as the rule for complete evidence. In addition, a second person has to sign the assessment, and it may leave
+        no open point.
+      function: signed-gate
+      projectTypes:
+        - company-managed
+        - team-managed
   scheduledTrigger:
     - key: warrant-daily-check
       function: daily-check
@@ -411,6 +420,8 @@ modules:
       timeoutSeconds: 900
     - key: evidence-gate
       handler: index.evidenceGate
+    - key: signed-gate
+      handler: index.signedGate
     - key: daily-check
       handler: index.dailyCheckTrigger
       timeoutSeconds: 300

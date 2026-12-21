@@ -3,7 +3,7 @@
 import type { Withdrawal } from '../../src/approvals/catalog';
 import { operationPatterns } from '../../src/approvals/subjects';
 import type { Assumption, Build, Resolution, TestRun } from '../../src/engine/types';
-import type { AssessmentRecord } from '../../src/records/types';
+import type { AssessmentRecord, Signature } from '../../src/records/types';
 import type {
   AuditEntry,
   HistoryEntry,
@@ -35,6 +35,7 @@ export class MemoryStore implements Store {
   assumptions = new Map<string, Owned<Assumption>>();
   withdrawals = new Map<string, Owned<Withdrawal>>();
   records = new Map<string, AssessmentRecord>();
+  signatures = new Map<string, Signature>();
   watches = new Map<string, WatchState>();
   reported = new Map<string, number>();
 
@@ -202,12 +203,22 @@ export class MemoryStore implements Store {
     return true;
   }
 
+  async listSignatures(updateId: string): Promise<Signature[]> {
+    return [...this.signatures.values()].filter((s) => s.updateId === updateId).map((s) => ({ ...s }));
+  }
+
+  async insertSignature(signature: Signature): Promise<boolean> {
+    if (this.signatures.has(signature.recordId)) return false;
+    this.signatures.set(signature.recordId, { ...signature });
+    return true;
+  }
+
   async clear(approvalId: string): Promise<void> {
     const updates = new Set([...this.updates.values()].filter((u) => u.approvalId === approvalId).map((u) => u.id));
     for (const m of [this.runs, this.resolutions, this.assumptions, this.withdrawals] as Array<Map<string, Owned<unknown>>>) {
       for (const [k, v] of m) if (v.approvalId === approvalId) m.delete(k);
     }
-    for (const m of [this.revisions, this.tasks, this.records, this.watches] as Array<Map<string, { updateId: string }>>) {
+    for (const m of [this.revisions, this.tasks, this.records, this.signatures, this.watches] as Array<Map<string, { updateId: string }>>) {
       for (const [k, v] of m) if (updates.has(v.updateId)) m.delete(k);
     }
     const patterns = operationPatterns(approvalId).map((p) => p.replace(/%$/, ''));
@@ -224,6 +235,7 @@ export class MemoryStore implements Store {
       ...[...this.withdrawals.values()].map((w): [string, number] => [w.value.reviewer, Date.parse(w.value.date)]),
       ...[...this.resolutions.values()].map((r): [string, number] => [r.value.reviewer, Date.parse(r.value.resolvedAt)]),
       ...[...this.records.values()].map((r): [string, number] => [r.reviewer, Date.parse(r.savedAt)]),
+      ...[...this.signatures.values()].map((s): [string, number] => [s.reviewer, Date.parse(s.signedAt)]),
       ...this.auditLog.map((e): [string, number] => [e.actor, e.atMs]),
     ];
     return [...new Set(kept.map(([id]) => id))].sort().map((accountId) => ({
@@ -242,6 +254,7 @@ export class MemoryStore implements Store {
     for (const m of [this.assumptions, this.withdrawals, this.resolutions] as Array<Map<string, Owned<{ reviewer: string }>>>) {
       for (const { value } of m.values()) if (value.reviewer === accountId) value.reviewer = by;
     }
+    for (const s of this.signatures.values()) if (s.reviewer === accountId) s.reviewer = by;
     for (const e of this.auditLog) if (e.actor === accountId) e.actor = by;
     this.reported.delete(accountId);
   }

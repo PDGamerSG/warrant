@@ -19,6 +19,8 @@ import { ForgeJira } from '../jira/forge-jira';
 import { runPreflight } from '../jira/preflight';
 import { saveAssessment } from '../records/assessment';
 import { attachAssessment, attachDossier, postAssessment } from '../records/post';
+import { fileToSave, type FileKind } from '../records/download';
+import { signAssessment } from '../records/sign';
 import { toRecordViews } from '../records/record-view';
 import { SAMPLE_CATALOG, SAMPLE_UPDATES, sampleInput } from '../sample/aeb-sample';
 import { loadSample } from '../sample/loader';
@@ -205,9 +207,10 @@ resolver.define(
     }
 
     const { result, input, catalog, stored, vector } = review;
-    const [tasks, records, newest, risks, fleet] = await Promise.all([
+    const [tasks, records, signatures, newest, risks, fleet] = await Promise.all([
       d.store.listTasks(updateId),
       d.store.listRecords(updateId),
+      d.store.listSignatures(updateId),
       loadCatalog(d.store, catalog.approval.id),
       releaseRisks(d, review.update),
       fleetCheck(d, catalog, changeOf(catalog, review.revision)),
@@ -229,7 +232,7 @@ resolver.define(
           ? { rxswin: newest.approval.rxswin, build: newest.baseline.id }
           : null,
       assumptions: toAssumptionRows(catalog, stored, result, input.asOf),
-      records: toRecordViews(records, review),
+      records: toRecordViews(records, review, signatures).map((r) => ({ ...r, mine: r.reviewer === d.actor })),
       ...(catalog.approval.id === SAMPLE_APPROVAL_ID && {
         example: exampleFailedRow({
           buildId: review.revision.buildId,
@@ -604,6 +607,36 @@ resolver.define(
     if (!reviewer.ok) return reviewer;
     const saved = await saveAssessment(d, request);
     return saved.ok ? { ok: true, id: saved.record.id } : saved;
+  }),
+);
+
+resolver.define(
+  'signAssessment',
+  guarded(({ payload, context }) =>
+    asReviewer(payload, context, (d, updateId) =>
+      signAssessment(d, {
+        updateId,
+        recordId: field(payload, 'recordId'),
+        digest: field(payload, 'digest'),
+        decision: field(payload, 'decision') === 'objected' ? 'objected' : 'agreed',
+        note: field(payload, 'note'),
+      }),
+    ),
+  ),
+);
+
+/** Reading is enough here: the file holds what the page shows. */
+resolver.define(
+  'getFile',
+  guarded(async ({ payload, context }) => {
+    const request = parseReviewRequest(payload);
+    if (!request.ok) return request;
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    const access = await openUpdate(d, request.updateId);
+    if (!access.ok) return { ok: false, error: access.error };
+    const kind = (['dossier', 'record', 'sheet'] as FileKind[]).find((k) => k === field(payload, 'kind'));
+    return kind ? fileToSave(d, request.updateId, kind, field(payload, 'recordId')) : { ok: false, error: 'Unknown file.' };
   }),
 );
 

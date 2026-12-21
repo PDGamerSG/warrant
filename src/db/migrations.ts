@@ -211,6 +211,20 @@ export const MIGRATIONS: ReadonlyArray<readonly [name: string, ddl: string]> = [
     )`,
   ],
   ['v027_add_record_resealed', 'ALTER TABLE assessment_record ADD COLUMN IF NOT EXISTS resealed JSON NULL'],
+  [
+    // One second signature for each assessment, so two people cannot both be the second one.
+    'v028_create_record_signature',
+    `CREATE TABLE IF NOT EXISTS record_signature (
+      record_id VARCHAR(64) NOT NULL PRIMARY KEY,
+      update_id VARCHAR(64) NOT NULL,
+      digest CHAR(64) NOT NULL,
+      decision VARCHAR(16) NOT NULL,
+      note TEXT NOT NULL,
+      reviewer VARCHAR(128) NOT NULL,
+      signed_at DATETIME NOT NULL,
+      KEY idx_signature_update (update_id)
+    )`,
+  ],
 ];
 
 const last = MIGRATIONS[MIGRATIONS.length - 1];

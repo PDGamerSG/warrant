@@ -5,7 +5,7 @@ import { sql, type UpdateQueryResponse } from '@forge/sql';
 import type { Catalog, Withdrawal } from '../approvals/catalog';
 import { operationPatterns } from '../approvals/subjects';
 import type { Assumption, Build, CheckResult, MeasuredSetup, ParamValue, Resolution, TestRun } from '../engine/types';
-import type { AssessmentAnswers, AssessmentRecord, EvidenceSnapshot, InputVector } from '../records/types';
+import type { AssessmentAnswers, AssessmentRecord, EvidenceSnapshot, InputVector, Signature } from '../records/types';
 import type {
   AuditEntry,
   HistoryEntry,
@@ -480,6 +480,33 @@ export class SqlStore implements Store {
     return inserted === 1;
   }
 
+  async listSignatures(updateId: string): Promise<Signature[]> {
+    const found = await rows('SELECT * FROM record_signature WHERE update_id = ? ORDER BY signed_at, record_id', updateId);
+    return found.map((r) => ({
+      recordId: str(r.record_id),
+      updateId: str(r.update_id),
+      digest: str(r.digest),
+      decision: str(r.decision) as Signature['decision'],
+      note: str(r.note),
+      reviewer: str(r.reviewer),
+      signedAt: new Date(parseDateTime(r.signed_at)).toISOString(),
+    }));
+  }
+
+  async insertSignature(s: Signature): Promise<boolean> {
+    const inserted = await affected(
+      'INSERT IGNORE INTO record_signature (record_id, update_id, digest, decision, note, reviewer, signed_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      s.recordId,
+      s.updateId,
+      s.digest,
+      s.decision,
+      s.note,
+      s.reviewer,
+      dateTime(Date.parse(s.signedAt)),
+    );
+    return inserted === 1;
+  }
+
   async listAccounts(): Promise<StoredAccount[]> {
     const found = await rows(
       `SELECT x.account_id, MIN(x.at) AS since, MAX(p.reported_at) AS reported FROM (
@@ -489,6 +516,7 @@ export class SqlStore implements Store {
          UNION ALL SELECT reviewer, CAST(withdrawn_on AS DATETIME) FROM assumption_withdrawal
          UNION ALL SELECT reviewer, resolved_at FROM resolution
          UNION ALL SELECT reviewer, saved_at FROM assessment_record
+         UNION ALL SELECT reviewer, signed_at FROM record_signature
          UNION ALL SELECT actor, at FROM audit_log
        ) x LEFT JOIN account_report p ON p.account_id = x.account_id
        GROUP BY x.account_id ORDER BY x.account_id`,
@@ -522,6 +550,7 @@ export class SqlStore implements Store {
       'UPDATE approval_document SET created_by = ? WHERE created_by = ?',
       'UPDATE assumption_withdrawal SET reviewer = ? WHERE reviewer = ?',
       'UPDATE resolution SET reviewer = ? WHERE reviewer = ?',
+      'UPDATE record_signature SET reviewer = ? WHERE reviewer = ?',
       'UPDATE audit_log SET actor = ? WHERE actor = ?',
     ]) {
       await affected(query, by, accountId);
@@ -544,6 +573,7 @@ export class SqlStore implements Store {
     const updates = 'SELECT id FROM software_update WHERE approval_id = ?';
     // Updates and the approval go last: until then the page still shows them, and clearing can be repeated.
     for (const query of [
+      `DELETE FROM record_signature WHERE update_id IN (${updates})`,
       `DELETE FROM assessment_record WHERE update_id IN (${updates})`,
       `DELETE FROM task_operation WHERE update_id IN (${updates})`,
       `DELETE FROM update_revision WHERE update_id IN (${updates})`,

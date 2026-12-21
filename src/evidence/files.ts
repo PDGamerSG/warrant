@@ -43,13 +43,23 @@ export async function readResultFile(deps: FileDeps, updateId: string, attachmen
   return { ok: true, text: (await deps.jira.readAttachment(file.id)).replace(/^\uFEFF/, '') };
 }
 
-/** Attaches the sheet for the lab to the update's work item. */
-export async function attachSheet(deps: FileDeps, updateId: string): Promise<{ ok: true; issueKey: string; name: string } | { ok: false; error: string }> {
-  const review = await loadReview(deps.store, updateId);
+/** The sheet for the lab: one row for each run to drive. */
+export async function sheetFile(
+  { store }: Pick<FileDeps, 'store'>,
+  updateId: string,
+): Promise<{ ok: true; file: { name: string; text: string }; issue: { id: string; key: string } } | { ok: false; error: string }> {
+  const review = await loadReview(store, updateId);
   if (!review) return { ok: false, error: `${updateId} is not loaded.` };
   const { sheet } = toTestPlan(review.result, review.input);
   if (!sheet) return { ok: false, error: `No test of ${updateId} needs a new run.` };
-  const name = `${updateId}-r${review.revision.revision}-lab-sheet.csv`;
-  await deps.jira.attach(review.update.issueId, { name, text: `${sheet}\n` });
-  return { ok: true, issueKey: review.update.issueKey, name };
+  const { issueId: id, issueKey: key } = review.update;
+  return { ok: true, file: { name: `${updateId}-r${review.revision.revision}-lab-sheet.csv`, text: `${sheet}\n` }, issue: { id, key } };
+}
+
+/** Attaches the sheet for the lab to the update's work item. */
+export async function attachSheet(deps: FileDeps, updateId: string): Promise<{ ok: true; issueKey: string; name: string } | { ok: false; error: string }> {
+  const made = await sheetFile(deps, updateId);
+  if (!made.ok) return made;
+  await deps.jira.attach(made.issue.id, made.file);
+  return { ok: true, issueKey: made.issue.key, name: made.file.name };
 }

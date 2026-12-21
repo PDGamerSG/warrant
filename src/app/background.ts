@@ -7,17 +7,21 @@ import { workflowAnswer } from '../updates/gate';
 import { dailyCheck } from '../updates/watch';
 import { appDeps, schemaReady } from './deps';
 
-/** Behind `jira:workflowValidator`. Jira calls it for every transition the rule was added to. */
-export async function evidenceGate(args: { issue?: { id?: string | number } } | undefined) {
+/** Behind both `jira:workflowValidator` modules. Jira calls one for every transition its rule was added to. */
+const gate = (strict: boolean) => async (args: { issue?: { id?: string | number } } | undefined) => {
   try {
     if (!(await schemaReady())) return { result: true };
-    return await workflowAnswer(appDeps(undefined).store, args);
+    return await workflowAnswer(appDeps(undefined).store, args, strict);
   } catch (error) {
     console.error('Warrant workflow rule failed:', error);
     // The rule was added to stop unfinished updates, so without an answer it stops.
     return { result: false, errorMessage: 'Warrant could not check the evidence. Try again in a minute.' };
   }
-}
+};
+
+export const evidenceGate = gate(false);
+/** The same, plus the second signature. */
+export const signedGate = gate(true);
 
 /** Behind `scheduledTrigger`, once a day. One half failing must not stop the other. */
 export async function dailyCheckTrigger(): Promise<void> {

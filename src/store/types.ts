@@ -3,7 +3,7 @@
 
 import type { Catalog, Withdrawal } from '../approvals/catalog';
 import type { Assumption, Build, ParamValue, Resolution, TestRun } from '../engine/types';
-import type { AssessmentRecord } from '../records/types';
+import type { AssessmentRecord, Signature } from '../records/types';
 
 /** Exactly-once record for an issue Warrant creates in Jira. */
 export type OperationState = 'pending' | 'created' | 'pending-resolution' | 'failed';
@@ -176,6 +176,11 @@ export interface Store {
    * assessed, or when the record id is taken.
    */
   insertRecord(record: AssessmentRecord, approvalId: string, assumptionChanges: number): Promise<boolean>;
+
+  /** What second persons said about the assessments of an update. */
+  listSignatures(updateId: string): Promise<Signature[]>;
+  /** Returns false when the assessment has a signature already. */
+  insertSignature(signature: Signature): Promise<boolean>;
 
   /**
    * Removes an approval's updates, revisions, tasks, runs, resolutions, assumptions and

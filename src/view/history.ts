@@ -65,6 +65,8 @@ function sentence(e: HistoryEntry, catalog: Catalog): string {
       return `Withdrew assumption ${e.subject}: ${d.reason}`;
     case 'assessment-saved':
       return `Saved assessment ${e.subject} for revision ${d.revision}.`;
+    case 'assessment-signed':
+      return `${d.decision === 'objected' ? 'Objected to' : 'Signed'} assessment ${e.subject} as the second person.`;
     case 'assessment-posted':
       return `Posted assessment ${e.subject} to Jira.`;
     case 'dossier-attached':

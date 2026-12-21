@@ -11,7 +11,7 @@ import { withUnit } from '../view/format';
 import { notDecided } from '../view/not-decided';
 import { STATE_LABEL } from '../view/update-view';
 import { AUTHORITY_LABEL, CHECK_LABEL } from './record-labels';
-import type { AssessmentRecord, OutsideCheck, SnapshotCase } from './types';
+import type { AssessmentRecord, OutsideCheck, Signature, SnapshotCase } from './types';
 
 export type DossierBlock =
   | { kind: 'title'; text: string }
@@ -34,6 +34,8 @@ export interface DossierInput {
   summary: string;
   /** Every assumption of the approval, for the name behind an account id. */
   assumptions: readonly Assumption[];
+  /** What a second person said, once someone has. */
+  signature?: Signature | undefined;
 }
 
 const runs = (n: number) => `${n} ${n === 1 ? 'run' : 'runs'}`;
@@ -51,7 +53,7 @@ const checksTable = (checks: readonly OutsideCheck[]): DossierBlock => ({
   rows: checks.map((c) => [c.title, CHECK_LABEL[c.status], c.reference || '-']),
 });
 
-export function toDossier({ record, catalog, issueKey, summary, assumptions }: DossierInput): Dossier {
+export function toDossier({ record, catalog, issueKey, summary, assumptions, signature }: DossierInput): Dossier {
   const { snapshot, answers } = record;
   const { approval, update } = snapshot;
   const cases = new Map(catalog.approval.cases.map((c) => [c.id, c]));
@@ -176,6 +178,12 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions }: D
     ...questions.map((q): DossierBlock => ({ kind: 'text', text: `${q.title}: ${q.why}` })),
     ...(answers.checks ? [checksTable(answers.checks)] : []),
     { kind: 'text', text: `Looked at separately, in the manufacturer's words: ${answers.otherSystems}` },
+    {
+      kind: 'text',
+      text: signature
+        ? `A second person signed this assessment in Warrant on ${signature.signedAt.slice(0, 10)} and ${signature.decision === 'agreed' ? 'agrees with it' : 'objects to it'}.${signature.note ? ` Remark: ${signature.note}` : ''}`
+        : 'No second person has signed this assessment in Warrant yet.',
+    },
     { kind: 'signatures', lines: ['Prepared by', 'Reviewed by a second person'] },
   );
 
