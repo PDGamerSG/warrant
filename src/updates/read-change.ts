@@ -113,21 +113,63 @@ const NUMBER = /(?<![\w.-])(\d+(?:\.\d+)?)(?![\w-]*\d|\.\d)(?:\s*(ms|millisecond
 const SECONDS = /^s/i;
 const MILLISECONDS = /^m/i;
 
-/** The numbers of a text that can be this value, in its own unit. */
+/** What stands before a number without a unit when it is meant as the value: nothing, a sign, or a word such as "to". */
+const LEADS_TO_VALUE = /(?:^|[=:|(,]|\b(?:to|from|is|be|becomes?|was|of|than|as|and|or|between|now|currently))\s*$/i;
+/** What follows a number that counts something else. */
+const COUNTS_OTHERS = /^\s*(?:%|[a-z])/i;
+
+/** The numbers of a text that can be this value, in its own unit. A bare number needs words that make it one. */
 function numbersFor(text: string, unit: string): number[] {
-  const fits = [...text.matchAll(NUMBER)].flatMap((m): Array<{ n: number; named: boolean }> => {
+  return [...text.matchAll(NUMBER)].flatMap((m): number[] => {
     const [n, given] = [Number(m[1]), m[2]];
-    if (!given) return [{ n, named: false }];
-    if (unit === 's' && MILLISECONDS.test(given)) return [{ n: Number((n / 1000).toFixed(6)), named: true }];
-    const same = unit === 's' ? SECONDS.test(given) : unit === 'km/h' ? /^k/i.test(given) : given === unit;
-    return same ? [{ n, named: true }] : [];
+    if (!given) {
+      const after = text.slice(m.index + m[0].length);
+      const connected = LEADS_TO_VALUE.test(text.slice(0, m.index)) && (!COUNTS_OTHERS.test(after) || /^\s*(?:to|and|or|instead|was|previously|rather|as|for|in|on|at|from|now|today|is)\b/i.test(after));
+      return connected ? [n] : [];
+    }
+    if (unit === 's' && MILLISECONDS.test(given)) return [Number((n / 1000).toFixed(6))];
+    return (unit === 's' ? SECONDS.test(given) : unit === 'km/h' ? /^k/i.test(given) : given === unit) ? [n] : [];
   });
-  return fits.map((f) => f.n);
 }
 
 const versionsIn = (text: string): string[] => [...text.matchAll(/(?<![\w.-])v?(\d+(?:\.\d+)+)(?![\w.]*\d)/gi)].map((m) => m[1]!);
 
 const SEVERAL = 'The text gives several values.';
+
+const NEGATED = /\b(?:not|never|no|cannot|without|avoid|don't|doesn't|won't|can't|mustn't|shouldn't)\b/i;
+const STAYS = /\b(?:keeps?|stays?|remains?|unchanged|untouched)\b/i;
+const LIMIT = /(?:\b(?:below|above|under|over|least|most|less than|more than|lower than|higher than|greater than|up to|minimum(?: of)?|maximum(?: of)?|within|around|about|approximately|roughly|nearly|almost)|[<>\u2264\u2265~])\s*$/i;
+const NOT_WANTED = /\b(?:reject(?:ed)?|declined|cancell?ed|withdrawn|abandoned|turned down|postponed)\b|\b(?:is|was|would be|seems?)\s+(?:far\s+|much\s+)?(?:too|not)\b/i;
+
+const PARTS = /[,;]|\b(?:so|therefore|because|but)\b/i;
+const firstNumber = (words: string): number => /(?<![\w.-])\d/.exec(words)?.index ?? words.length;
+
+/** The words that say what happens to a value: around its name, and up to the first number, each within its part of the sentence. */
+function saidOf(before: string, after: string): { around: string; lead: string } {
+  const all = `${before} ${after}`;
+  return {
+    around: `${before.split(PARTS).at(-1)} ${after.slice(0, firstNumber(after)).split(PARTS)[0]}`,
+    lead: all.slice(0, firstNumber(all)).split(PARTS).at(-1)!,
+  };
+}
+
+/** Why a value that was found is not the new one after all. Null when nothing speaks against it. */
+function objection(before: string, after: string): string | null {
+  const { around, lead } = saidOf(before, after);
+  if (LIMIT.test(lead)) return 'The text gives a limit or a rough value, not the new value.';
+  if (NOT_WANTED.test(`${before} ${after}`)) return 'The text says that this value is not wanted.';
+  if (NEGATED.test(lead) || NEGATED.test(around)) return 'The sentence says what should not happen, not the new value.';
+  return STAYS.test(lead) || STAYS.test(around) ? 'The sentence says that it stays as it is.' : null;
+}
+
+/** Whether a name without a value is only there to say that nothing happens to it. */
+const isLeftAlone = (before: string, after: string): boolean => {
+  const { around } = saidOf(before, after);
+  return NEGATED.test(around) || STAYS.test(around);
+};
+
+/** Driving a request is limited to. The approval tests know no such limit. */
+const ONLY_WHERE = /\b(?:in|on|at|during|for)\s+(?:the\s+)?(city traffic|cities|urban (?:areas?|traffic)|motorways?|highways?|night|rain|snow|winter|wet roads?|tunnels?|low speeds?|high speeds?)\b/i;
 
 /** The new value among the ones a text names. The approved one only says where the change starts. */
 function newValue<T extends ParamValue>(text: string, approved: ParamValue | null, valuesIn: (text: string) => T[]): Value {
@@ -189,7 +231,11 @@ export function readChange(text: string, catalog: Names): ReadChange {
       const approved = (item.kind === 'parameter' ? catalog.baseline.parameters[def.key] : catalog.baseline.components[def.key]) ?? null;
       const valuesIn = item.kind === 'parameter' ? (t: string) => numbersFor(t, item.def.unit) : versionsIn;
       const after = sentence.slice(m.end, mentions[i + 1]?.start);
-      const value = newValue<ParamValue>(after, approved, valuesIn) ?? (mentions.length === 1 ? newValue<ParamValue>(sentence.slice(0, m.start), approved, valuesIn) : null);
+      const read = newValue<ParamValue>(after, approved, valuesIn) ?? (mentions.length === 1 ? newValue<ParamValue>(sentence.slice(0, m.start), approved, valuesIn) : null);
+      // Without the name itself: "maximum active speed" sets no maximum.
+      const before = sentence.slice(mentions[i - 1]?.end ?? 0, m.start);
+      const against = read && 'value' in read ? objection(before, after) : null;
+      const value: Value = against ? { why: against } : !read && isLeftAlone(before, after) ? { unchanged: true } : read;
       seen.set(item, [...(seen.get(item) ?? []), { value, quote }]);
     });
   }
@@ -228,5 +274,8 @@ export function readChange(text: string, catalog: Names): ReadChange {
   const settled = new Set(changes.map((c) => c.key));
   const open = fitsSeveral.filter((f) => f.valued || !f.items.some((x) => settled.has(x.def.key))).map((f) => f.unclear);
   unclear.unshift(...new Map(open.map((u) => [`${u.label.toLowerCase()} ${u.why}`, u])).values());
+  const title = text.split('\n')[0]!;
+  const where = changes.map((c) => ONLY_WHERE.exec(c.quote)?.[1] ?? ONLY_WHERE.exec(title)?.[1]).find((w) => w !== undefined);
+  if (where) warnings.push(`The text speaks of ${where.toLowerCase()}. The answer is for a change that always applies.`);
   return { changes, unclear, warnings, startElsewhere };
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { HelperMessage, Inline, Label, List, ListItem, Lozenge, SectionMessage, Spinner, Stack, Strong, Text, Textfield } from '@forge/react';
+import { Checkbox, HelperMessage, Inline, Label, List, ListItem, Lozenge, SectionMessage, Spinner, Stack, Strong, Text, Textfield } from '@forge/react';
 import type { ReadChange } from '../updates/read-change';
 import type { TrialView } from '../updates/trial';
 import type { ReleaseRisk } from '../updates/release';
@@ -94,7 +94,8 @@ export function useTrial(change: ChangeEdits | null): TrialState {
 
 /** The answer in one message, with the open cases below it. */
 export function TrialAnswer({ trial, fleet, risks, busy }: Pick<TrialState, 'trial' | 'fleet' | 'risks' | 'busy'>) {
-  if (!trial) {
+  // The answer for the values before is not shown while the new one is worked out.
+  if (!trial || busy) {
     return busy ? (
       <Inline space="space.100" alignBlock="center">
         <Spinner size="small" label="Deciding the tests" />
@@ -150,7 +151,7 @@ export function ReadFrom({ read, issueKey }: { read: ReadChange; issueKey: strin
         </Stack>
       )}
       {read.warnings.map((w) => (
-        <SectionMessage key={w} appearance="warning" title="Check the starting value">
+        <SectionMessage key={w} appearance="warning" title="The text and the answer differ here">
           <Text>{w}</Text>
         </SectionMessage>
       ))}
@@ -171,6 +172,13 @@ export function ReadFrom({ read, issueKey }: { read: ReadChange; issueKey: strin
       )}
     </Stack>
   );
+}
+
+/** Part of the text could not be read, so a person says that the values below are complete. */
+export function UnclearChecked({ read, checked, onChange }: { read: ReadChange; checked: boolean; onChange: (checked: boolean) => void }) {
+  if (read.unclear.length === 0) return null;
+  const names = [...new Set(read.unclear.map((u) => u.label))].join(', ');
+  return <Checkbox name="unclear-checked" label={`The values below are complete. I checked: ${names}`} isChecked={checked} onChange={(e) => onChange(e.target.checked === true)} />;
 }
 
 /** The values of a reading as a form holds them. */

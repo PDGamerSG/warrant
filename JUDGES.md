@@ -33,7 +33,7 @@ The grid has a row for every test and a column for every value. A cell says what
 ## 4. Start from a Jira work item (one minute)
 
 1. Press **All updates**. Under **Change requests nobody has assessed** is the one from the sample, *Warn the driver earlier in city traffic*, with its answer. Warrant found it by the value it names. Any work item you write yourself is found the same way.
-2. Open it. In its **•••** menu choose **Assess braking tests**. Warrant quotes the sentence it read. Alone, **all 10 tests still count**. In one car with U-102, **0 of 10** do.
+2. Open it. In its **•••** menu choose **Assess braking tests**. Warrant quotes the sentence it read, and says that its answer is for all driving, not only for city traffic. Alone, **all 10 tests still count**. In one car with U-102, **0 of 10** do.
 3. Press **Track … in Warrant**, then **Open U-103 in Warrant**. No second work item was created; the change request is now the update.
 4. Press **Check a release with U-102**. Five tests count in each update alone and are lost when both ship together: **20** new runs.
 

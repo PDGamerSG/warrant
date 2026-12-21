@@ -17,7 +17,7 @@ describe('the change request that comes with the sample', () => {
     const issue = f.jira.byKey('KAN-3');
     expect(issue.properties).toEqual({});
     const read = await readWorkItem(f.deps, 'KAN-3');
-    expect(read).toMatchObject({ ok: true, tracked: null, read: { changes: [{ key: 'aeb.warn_lead_s', approved: 2, to: 2.2 }], unclear: [], warnings: [] } });
+    expect(read).toMatchObject({ ok: true, tracked: null, read: { changes: [{ key: 'aeb.warn_lead_s', approved: 2, to: 2.2 }], unclear: [], warnings: ['The text speaks of city traffic. The answer is for a change that always applies.'] } });
     expect(JSON.stringify(issue.fields.description)).toContain('fictional');
   });
 
