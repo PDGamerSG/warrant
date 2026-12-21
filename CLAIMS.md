@@ -13,15 +13,19 @@ One line for each number or promise in the submission. Commands run in this repo
 | A second implementation agrees on 20,000 random scenarios, half for each regulation | `npx vitest run test/reference` |
 | 31 of 31 planted mistakes are caught | `npm run check:mistakes` |
 | The grid of values is exact, not sampled | [`test/engine/evidence-map.test.ts`](test/engine/evidence-map.test.ts) |
-| A value that cannot be read for certain is asked for: a number of something else, a limit, a "do not", a change that was turned down | [`test/updates/read-change.test.ts`](test/updates/read-change.test.ts) |
+| A value is asked for when something else in the request speaks against it: a condition, another number, a "do not", the opposite aim | [`test/updates/read-change.test.ts`](test/updates/read-change.test.ts), [`test/updates/doubts.test.ts`](test/updates/doubts.test.ts) |
+| On requests it had never met, the reader took a wrong value in 12 of 60, then 6 of 80, then 5 of 100 | [`docs/reading.md`](docs/reading.md) |
 | A comment that gives another value, or turns a change down, is noticed | [`test/updates/comments.test.ts`](test/updates/comments.test.ts) |
 | Two updates can lose every test only together; planned Jira releases are decided this way | [`test/updates/release.test.ts`](test/updates/release.test.ts), [`test/updates/jira-releases.test.ts`](test/updates/jira-releases.test.ts) |
+| The panel on a change request answers without a click, and other work items cost one read | [`test/updates/request-panel.test.ts`](test/updates/request-panel.test.ts) |
 | Change requests nobody assessed are found | [`test/updates/inbox.test.ts`](test/updates/inbox.test.ts) |
 | The daily check says once that driving has to start for a release, and once that it is too late | [`test/updates/team.test.ts`](test/updates/team.test.ts), "for a release with a date in Jira" |
 | Days on the track come from the team's own pace, never from a figure of ours | [`test/approvals/pace.test.ts`](test/approvals/pace.test.ts), [`test/engine/track.test.ts`](test/engine/track.test.ts) |
 | A run whose timing fits other software is not stored until a person confirms it | [`test/evidence/software-doubt.test.ts`](test/evidence/software-doubt.test.ts) |
 | The automation step stays silent on other work items and never repeats itself | [`test/updates/rule-step.test.ts`](test/updates/rule-step.test.ts) |
 | The agent writes nothing without the code of its own preview, and the review card says what is written | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts), "tracking" and "leaving the answer"; [`test/rovo/agent-inputs.test.ts`](test/rovo/agent-inputs.test.ts); [a recorded session](docs/agent-session.md) |
+| The agent answered ten of twelve fixed questions right the first time, and all of them after two changes to the app | [`docs/agent-check.md`](docs/agent-check.md) |
+| Asked whether a release can ship, the tool names the missing runs and never says yes | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts) |
 | A change request is matched to the vehicle it is about | [`test/updates/inbox.test.ts`](test/updates/inbox.test.ts), [`test/updates/rule-step.test.ts`](test/updates/rule-step.test.ts) |
 | A hidden update reads the same as one that does not exist | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts), [`test/updates/permissions.test.ts`](test/updates/permissions.test.ts) |
 | The author can never be the second signature | [`test/records/sign.test.ts`](test/records/sign.test.ts) |
@@ -29,8 +33,8 @@ One line for each number or promise in the submission. Commands run in this repo
 | An assessment file can be checked without Warrant | [`scripts/verify-assessment.mjs`](scripts/verify-assessment.mjs), with the SHA-256 from the Jira comment |
 | 16 database queries to open an update among 2,000 | [`docs/scale.md`](docs/scale.md) says how it was measured, and that it did not run on Forge |
 | No outside calls, three permissions | [`manifest.yml`](manifest.yml): no `permissions.external`, no remotes |
-| 11,469 cars, from a fix for a rear camera | [NHTSA 25V-392](https://static.nhtsa.gov/odi/rcl/2025/RCLRPT-25V392-9331.pdf), [NHTSA's release, archived](http://web.archive.org/web/20261208111624/https://www.nhtsa.gov/press-releases/volvo-recall-urgent-brake-failure-warning-select-vehicles) |
+| In November 2026 the Dutch authority decided that an approval still holds after a software change | [RDW, 3 November 2026](https://www.rdw.nl/en/news/2026/rdw-approves-changes-to-tesla-driver-assistance-system). It is about driver assistance (UN R171), not emergency braking |
 | 179 of 891 US vehicle recalls in 2025 were fixed with software, 64 of 782 in 2020 | Our count of [NHTSA's recall data](https://data.transportation.gov/resource/6axg-epim) on 21 December 2026: `recall_type` is Vehicle, `corrective_action` contains "software" |
 | A UN R152 test programme: four working days, €24,000 | An estimate in [Toth and Pekk, 2025](https://www.mdpi.com/2673-7590/6/1/1), Table 7. Fewer runs save track time; preparation and evaluation days stay |
 
-**What we do not claim:** that the rule is right. The approval and every test result are fictional, and no homologation engineer has reviewed the rule yet.
+**What we do not claim:** that the rule is right, or that a change request is always read correctly. The approval and every test result are fictional, and no homologation engineer has reviewed the rule yet.

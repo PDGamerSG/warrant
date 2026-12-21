@@ -50,7 +50,7 @@ export function ChangeFields({
             value={change.components[c.key] ?? c.approved}
             onChange={(e) => onChange({ ...change, components: { ...change.components, [c.key]: String(e.target.value ?? '') } })}
           />
-          <HelperMessage>{`Approved: ${c.approved}. Affects ${c.affects}; no assumption covers a new version.`}</HelperMessage>
+          <HelperMessage>{`Approved: ${c.approved}. Affects ${c.affects}.${c.affects.startsWith('no ') ? '' : ' A new version costs those tests until an engineer states that nothing else changed.'}`}</HelperMessage>
         </Stack>
       ))}
     </Stack>

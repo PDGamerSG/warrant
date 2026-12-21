@@ -83,7 +83,7 @@ describe('the judge path', () => {
     for (const key of [issueKey, u102.issueKey]) jira.byKey(key).fields.fixVersions = [{ id: '1', name: '2027.01' }];
     expect((await jiraWork(deps, null)).releases).toMatchObject([{ name: '2027.01', approvals: [{ updateIds: ['U-102', 'U-103'], kept: 0, runsNeeded: 20, lost: 5 }], notAssessed: [] }]);
 
-    // 5. Act on it
+    // 6. Act on it
     const before = jira.issues.length;
     await confirmTasks(deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: await taskable() });
     expect(jira.issues).toHaveLength(before + 5);
@@ -145,13 +145,13 @@ describe('the judge path', () => {
     expect(await saveRevision(deps, { updateId: 'U-102', baseRevision: 2, edits: { 'aeb.ttc_brake_s': 0.9 } })).toEqual({ ok: true, revision: 3 });
     expect(toRecordViews(await store.listRecords('U-102'), await review())[0]!.status).toBe('out-of-date');
 
-    // 6. Ask Rovo
+    // 7. Ask Rovo
     expect(await previewChange(deps, { update: 'U-102', value: '1.15 s' })).toMatchObject({
       supportedCases: { preview: 5 },
       newRunsNeeded: { preview: 10 },
     });
 
-    // 7. Your own approval
+    // 8. Your own approval
     const van = await createApproval(deps, PLAN, exampleApproval(), '2026-12-19', null);
     if (!van.ok) throw new Error(van.errors.join(' '));
     expect(van.check).toEqual({ cases: 22, runs: 44, complete: 22, warnings: [] });
