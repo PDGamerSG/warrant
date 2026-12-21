@@ -15,7 +15,7 @@ import type {
   TestRun,
   UpdateResult,
 } from '../engine/types';
-import { softwareDoubts } from '../evidence/software-doubt';
+import { comparedWith, softwareDoubts } from '../evidence/software-doubt';
 import { withUnit } from './format';
 import { STATE_LABEL } from './update-view';
 
@@ -153,7 +153,7 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
       date: run?.date ?? report?.date ?? '—',
       checks: run ? runChecks(run, testCase) : [],
       ...(run && { setup: setupText(run) }),
-      doubts: run ? softwareDoubts(run, testCase, input.parameters, [input.revision.fromBuild]) : [],
+      doubts: run ? softwareDoubts(run, testCase, input.parameters, [input.revision.fromBuild], input.evidence.runs) : [],
       run,
       build: report ? builds.get(report.buildId) : undefined,
     };
@@ -176,7 +176,7 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
     const note = [
       same ? 'Driven on the same braking values as the new software.' : `Driven with a different ${differences.map((x) => x.label.toLowerCase()).join(' and ')}.`,
       e.resolved ? 'Failure resolved.' : null,
-      ...d.doubts.map((x) => `${x.what} ${x.measured} before impact. That fits the approved software (${x.approved}) better than this build (${x.named}).`),
+      ...d.doubts.map((x) => `${x.what} ${x.measured} before impact. ${comparedWith(x)}`),
     ]
       .filter(Boolean)
       .join(' ');
