@@ -28,10 +28,17 @@ export interface RuleStepAnswer {
 const COMMENT_PROPERTY = 'warrant-comment';
 const MOST_LISTED = 12;
 
-interface Fit {
+export interface Fit {
   catalog: Catalog;
   read: ReadChange;
 }
+
+/** The answer for one or more approvals, as a comment that everyone on the work item may read. */
+export const answerComment = (answers: ReadonlyArray<Fit & { trial: TrialView }>): string[] => [
+  'Warrant: which UN R152 braking tests still count after this change?',
+  ...answers.flatMap((a) => answerLines(a, a.trial)),
+  'Nothing is saved yet. To track this change, choose Assess braking tests in the ••• menu of this work item. There Warrant also shows other vehicles and the updates it cannot ship with. This is not an approval.',
+];
 
 function answerLines({ catalog, read }: Fit, trial: TrialView): string[] {
   const listed = trial.open.slice(0, MOST_LISTED).map((c) => c.caseLabel);
@@ -59,7 +66,7 @@ function valueNeeded({ catalog, read }: Fit): string[] {
 }
 
 /** Writes the comment unless the last one said the same. */
-async function comment(deps: AccessDeps, issueId: string, lines: string[]): Promise<boolean> {
+export async function commentOnce(deps: AccessDeps, issueId: string, lines: string[]): Promise<boolean> {
   const digest = digestOf(lines).slice(0, 16);
   const last = await deps.jira.readProperty(issueId, COMMENT_PROPERTY);
   if ((last as { digest?: unknown } | null)?.digest === digest) return false;
@@ -80,23 +87,19 @@ export async function ruleStep(deps: AccessDeps, issueIdOrKey: string): Promise<
   if (clear.length > 0) {
     const trials = await Promise.all(clear.map((f) => tryChange(deps, f.catalog, changeIn(f.read))));
     const newRuns = trials.reduce((n, t) => n + t.runsNeeded, 0);
-    const lines = [
-      'Warrant: which UN R152 braking tests still count after this change?',
-      ...clear.flatMap((f, i) => answerLines(f, trials[i]!)),
-      'Nothing is saved yet. To track this change, choose Assess braking tests in the ••• menu of this work item. There Warrant also shows other vehicles and the updates it cannot ship with. This is not an approval.',
-    ];
+    const lines = answerComment(clear.map((f, i) => ({ ...f, trial: trials[i]! })));
     return {
       status: 'answered',
       headline: trials.length === 1 ? trials[0]!.headline : `${newRuns} new ${newRuns === 1 ? 'run' : 'runs'} over ${trials.length} approvals`,
       newRuns,
-      commented: await comment(deps, item.issue.id, lines),
+      commented: await commentOnce(deps, item.issue.id, lines),
     };
   }
 
   const unclear = fits.find((f) => f.read.unclear.length > 0);
   if (unclear) {
     const lines = valueNeeded(unclear);
-    return { status: 'value-needed', headline: 'This work item names a braking value, but not its new value.', newRuns: 0, commented: await comment(deps, item.issue.id, lines) };
+    return { status: 'value-needed', headline: 'This work item names a braking value, but not its new value.', newRuns: 0, commented: await commentOnce(deps, item.issue.id, lines) };
   }
   return { status: 'no-braking-change', headline: 'This work item names no braking value of an approval.', newRuns: 0, commented: false };
 }

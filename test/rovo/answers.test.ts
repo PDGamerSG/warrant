@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MODELED_CASES } from '../../src/engine/regulation';
 import { exampleApproval } from '../../src/approvals/example';
 import { createApproval } from '../../src/approvals/setup';
-import { assessChange, checkReleaseAnswer, compareWays, explainCase, getUpdateEvidence, listUpdates, mapParameter, previewChange, trackChange } from '../../src/rovo/answers';
+import { assessChange, checkReleaseAnswer, commentAnswer, compareWays, explainCase, getUpdateEvidence, listUpdates, mapParameter, previewChange, trackChange } from '../../src/rovo/answers';
 import { matchCases } from '../../src/rovo/inputs';
 import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
@@ -379,5 +379,38 @@ describe('a change request in plain words', () => {
     expect(answer).not.toHaveProperty('confirmationCode');
     f.jira.hidden.add(issue.id);
     expect(await assessChange(f.deps, from(issue.key))).toEqual({ error: `There is no work item ${issue.key} that you can open.` });
+  });
+});
+
+describe('leaving the answer on the work item', () => {
+  const asked = async () => {
+    const f = await loaded();
+    const issue = f.jira.write('Brake later', 'Change the brake threshold from 1.2 s to 1.1 s.');
+    const answer = await assessChange(f.deps, { workItem: issue.key });
+    if ('error' in answer) throw new Error(answer.error);
+    return { f, issue, answer };
+  };
+
+  it('writes the same answer as a comment, once the user agreed to it', async () => {
+    const { f, issue, answer } = await asked();
+    const done = await commentAnswer(f.deps, { workItem: issue.key, whatItSays: answer.finding, confirmationCode: answer.confirmationCode });
+    expect(done).toMatchObject({ workItem: issue.key, commented: true });
+    expect(issue.comments).toHaveLength(1);
+    expect(issue.comments[0]).toContain('5 of 10 tests still count: drive 9 new runs, not 20');
+    expect(issue.comments[0]).not.toMatch(/U-10\d|LAB-/);
+    expect(await f.store.listUpdates()).toHaveLength(2);
+    expect(await commentAnswer(f.deps, { workItem: issue.key, whatItSays: answer.finding, confirmationCode: answer.confirmationCode })).toMatchObject({ commented: false });
+  });
+
+  it('writes nothing without the code, for another answer, or where the user may not edit', async () => {
+    const { f, issue, answer } = await asked();
+    const code = answer.confirmationCode;
+    expect(await commentAnswer(f.deps, { workItem: issue.key, whatItSays: answer.finding })).toMatchObject({ error: expect.stringContaining('assess-change') });
+    expect(await commentAnswer(f.deps, { workItem: issue.key, whatItSays: 'All 10 tests still count', confirmationCode: code })).toMatchObject({ error: expect.stringContaining('exactly') });
+    issue.fields.description = { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Change the brake threshold from 1.2 s to 0.9 s.' }] }] };
+    expect(await commentAnswer(f.deps, { workItem: issue.key, whatItSays: answer.finding, confirmationCode: code })).toMatchObject({ error: expect.stringContaining('again') });
+    f.jira.readOnly.add(issue.id);
+    expect(await commentAnswer(f.deps, { workItem: issue.key, whatItSays: answer.finding, confirmationCode: code })).toHaveProperty('error');
+    expect(issue.comments).toEqual([]);
   });
 });

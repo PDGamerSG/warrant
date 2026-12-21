@@ -96,6 +96,7 @@ modules:
         - check-release
         - assess-change
         - track-change
+        - comment-answer
         - plan-retest-tasks
         - create-retest-tasks
   rovo:skill:
@@ -347,6 +348,39 @@ modules:
           type: string
           required: true
           description: The code assess-change returned for the answer the user agreed to.
+    - key: comment-answer
+      name: Leave the answer as a comment
+      function: fn-comment-answer
+      actionVerb: CREATE
+      description: >-
+        Writes the answer of assess-change as a comment on its Jira work item, for people who are not in this chat. Call it
+        only after assess-change, with that answer's confirmation code, and only once the user agreed.
+      inputs:
+        workItem:
+          title: Work item
+          type: string
+          required: true
+          description: The Jira key of the change request, as in assess-change.
+        whatItSays:
+          title: What it says
+          type: string
+          required: true
+          description: The finding exactly as assess-change returned it. The user sees it on the review card.
+        change:
+          title: Change
+          type: string
+          required: false
+          description: The same words as in assess-change. Leave empty if they were read from the work item.
+        approval:
+          title: Approval
+          type: string
+          required: false
+          description: The same approval id as in assess-change, if one was given.
+        confirmationCode:
+          title: Confirmation code
+          type: string
+          required: true
+          description: The code assess-change returned for the answer the user agreed to.
     - key: plan-retest-tasks
       name: Plan re-test tasks
       function: fn-plan-tasks
@@ -445,6 +479,8 @@ modules:
       handler: index.assessChangeAction
     - key: fn-track-change
       handler: index.trackChangeAction
+    - key: fn-comment-answer
+      handler: index.commentAnswerAction
     - key: fn-plan-tasks
       handler: index.planRetestTasksAction
     - key: fn-create-tasks

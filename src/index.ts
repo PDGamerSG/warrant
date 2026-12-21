@@ -3,6 +3,7 @@ export { handler } from './resolvers';
 export {
   assessChangeAction,
   checkReleaseAction,
+  commentAnswerAction,
   compareWaysAction,
   createRetestTasksAction,
   explainCaseAction,

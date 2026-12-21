@@ -1,6 +1,6 @@
 // The answers behind the Rovo agent, the skill and the MCP tools. All but
-// createRetestTasks and trackChange are read-only, and those two need a code from
-// their own preview.
+// createRetestTasks, trackChange and commentAnswer are read-only, and those three need
+// a code from their own preview.
 // The engine computes every state; the agent only phrases it. Each answer is
 // checked against what the signed-in user can open in Jira, and names the
 // revision it was computed for.
@@ -22,6 +22,7 @@ import { fleetCheck, type FleetRow } from '../updates/fleet';
 import { jiraWork, type PlannedRelease } from '../updates/jira-work';
 import { checkRelease, decideRelease, releaseRisks, riskOfChange, type ReleaseRisk } from '../updates/release';
 import { loadReview, type Review } from '../updates/review';
+import { answerComment, commentOnce } from '../updates/rule-step';
 import { changeIn, openCatalogs, readAgainst, readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
 import { toCaseDetails } from '../view/case-detail';
 import { editableParameters, parseEdits, type EditableParameter } from '../view/edits';
@@ -470,7 +471,7 @@ async function readRequest(deps: AnswerDeps, payload: ActionPayload) {
   // It covers the work item, the approval and the change, so a "yes" to one answer cannot save another.
   const code = issue?.canEdit ? digestOf({ issue: issue.issue.id, approval: catalog.approval.id, change }).slice(0, 8) : null;
   const [trial, fleet, risks] = await Promise.all([tryChange(deps, catalog, change), fleetCheck(deps, catalog, change), riskOfChange(deps, catalog, change)]);
-  return { issue, catalog, change, quotes: changes.map((c) => c.quote), warnings, trial, fleet, risks, code };
+  return { issue, catalog, change, read: reading.read, quotes: changes.map((c) => c.quote), warnings, trial, fleet, risks, code };
 }
 
 /** Answers for a change described in a work item or in words. Saves nothing. */
@@ -499,12 +500,32 @@ export async function assessChange(deps: AnswerDeps, payload: ActionPayload) {
     saved: false,
     ...(code && { confirmationCode: code }),
     ask: code
-      ? `Show the user what was read and the answer. Then ask whether to track ${key} in Warrant as a software update with exactly these changes. Only if they say yes, call track-change with the confirmation code and whatChanges "${trial.changes.join('; ')}".`
+      ? `Show the user what was read and the answer. Then ask whether to track ${key} in Warrant as a software update with exactly these changes. Only if they say yes, call track-change with the confirmation code and whatChanges "${trial.changes.join('; ')}". Or, if they would rather leave the answer for others, call comment-answer with the same code and whatItSays "${trial.headline}".`
       : key
         ? `Show the user what was read and the answer. They cannot edit ${key}, so they cannot have it tracked.`
         : 'Show the user what was read and the answer. To track a change, its work item has to be open or named.',
   };
 }
+
+/** Leaves the answer on its work item as a comment. Needs that answer's code. */
+export async function commentAnswer(deps: AnswerDeps, payload: ActionPayload) {
+  const given = words(payload.confirmationCode);
+  if (!given) return { error: 'Call assess-change first, show the user its answer and ask. Writing the comment needs the confirmation code it returns.' };
+  const r = await readRequest(deps, payload);
+  if (failed(r)) return r;
+  if (!r.issue || given !== r.code) {
+    return { error: 'That confirmation code does not fit the work item and the change as they are now. Call assess-change again, show the user the answer and ask again.' };
+  }
+  if (plainly(words(payload.whatItSays)) !== plainly(r.trial.headline)) {
+    return { error: `What it says must be exactly "${r.trial.headline}", so that the user sees on the review card what is written.` };
+  }
+  const { id, key } = r.issue.issue;
+  const commented = await commentOnce(deps, id, answerComment([{ catalog: r.catalog, read: r.read, trial: r.trial }]));
+  return { workItem: key, commented, finding: r.trial.headline, next: commented ? `The answer is a comment on ${key}. Offer to track it in Warrant with track-change.` : `The last comment of Warrant on ${key} says the same, so nothing was written.` };
+}
+
+/** Compares what a review card shows with what will be done. */
+const plainly = (s: string) => s.toLowerCase().replace(/[\s.]+$/, '').trim();
 
 /** Tracks the work item of an answer as a software update. Needs that answer's code. */
 export async function trackChange(deps: AnswerDeps, payload: ActionPayload) {
@@ -516,7 +537,6 @@ export async function trackChange(deps: AnswerDeps, payload: ActionPayload) {
     return { error: 'That confirmation code does not fit the work item and the change as they are now. Call assess-change again, show the user the answer and ask again.' };
   }
   const what = r.trial.changes.join('; ');
-  const plainly = (s: string) => s.toLowerCase().replace(/[\s.]+$/, '').trim();
   if (plainly(words(payload.whatChanges)) !== plainly(what)) {
     return { error: `What changes must be exactly "${what}", so that the user sees on the review card what is saved.` };
   }
