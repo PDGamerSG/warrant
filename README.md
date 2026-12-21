@@ -26,6 +26,8 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 
 ![Change requests nobody has assessed, and the releases planned in Jira, each with its answer](docs/images/jira-work.png)
 
+![A comment that answers a new change request by itself, and the agent asked whether a release can ship](docs/images/by-itself.png)
+
 **Finds what a single answer hides**
 
 - **Several updates in one release.** Two updates can each leave the tests alone and still cost all of them together, because no test has seen both changes in one car. Warrant warns beside each update, works out any release you pick, and decides every fix version planned in Jira as one car would get it.
@@ -61,7 +63,7 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 
 | Check | Result | Run it |
 |---|---|---|
-| Automated tests | 602 pass | `npm test` |
+| Automated tests | 608 pass | `npm test` |
 | Database code and all migrations on an empty TiDB, the database behind Forge SQL | pass, with the same tests as the in-memory store | `npm run test:sql` (needs Docker) |
 | Second implementation of the rule, compared on 10,000 random scenarios (220,000 decisions) | 0 disagreements | `npx vitest run test/reference` |
 | Mistakes planted in the engine, one at a time | 23 of 23 caught by that comparison | `npm run check:mistakes` |
@@ -138,7 +140,8 @@ Decisions worth knowing:
 - Every approval is assessed against R152 02 series, Supplement 3. Supplements 4 and 5, in force since September 2025 and January 2026, change no speed or limit. Supplement 4 allows validated simulation for some tests, and for an extension the share of driven tests is agreed with the authority (6.11.3.1), so it may accept fewer driven runs than Warrant counts.
 - The assessment covers what UN R156 asks about evidence, notification and approval. Target vehicles, safe execution of the update and informing the driver are not part of it.
 - A change is read from a work item by fixed rules, in English, for the values and components of your approval.
-- Newest and tested automatically, but not yet seen working in a live Jira: a run of the automation step, a second person's signature, saving a file to the own computer, and the agent's answers about a named release and unassessed requests.
+- A second person's signature was tested automatically only, because our test sites have one user. That the author is refused was seen in Jira.
+- The browser may ask once whether Warrant may download several files.
 - The dashboard widget needs Jira's new dashboards, which Atlassian is still rolling out. Our test sites do not have them yet, so the widget has been deployed but not seen running.
 - MCP access from outside Atlassian needs a site admin to turn it on. The MCP tools only read.
 
