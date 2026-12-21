@@ -12,7 +12,7 @@ One line for each number or promise in the submission. Commands run in this repo
 | A second implementation agrees on 20,000 random scenarios, half for each regulation | `npx vitest run test/reference` |
 | 28 of 28 planted mistakes are caught | `npm run check:mistakes` |
 | The grid of values is exact, not sampled | [`test/engine/evidence-map.test.ts`](test/engine/evidence-map.test.ts) |
-| A value that cannot be read for certain is asked for, never guessed | [`test/updates/read-change.test.ts`](test/updates/read-change.test.ts) |
+| A value that cannot be read for certain is asked for: a number of something else, a limit, a "do not", a change that was turned down | [`test/updates/read-change.test.ts`](test/updates/read-change.test.ts) |
 | Two updates can lose every test only together; planned Jira releases are decided this way | [`test/updates/release.test.ts`](test/updates/release.test.ts), [`test/updates/jira-releases.test.ts`](test/updates/jira-releases.test.ts) |
 | Change requests nobody assessed are found | [`test/updates/inbox.test.ts`](test/updates/inbox.test.ts) |
 | The daily check says once that driving has to start for a release, and once that it is too late | [`test/updates/team.test.ts`](test/updates/team.test.ts), "for a release with a date in Jira" |
