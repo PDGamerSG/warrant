@@ -412,6 +412,11 @@ modules:
           type: string
           required: true
           description: The update id, such as U-102.
+        whatHappens:
+          title: What happens
+          type: string
+          required: true
+          description: The line whatHappens exactly as plan-retest-tasks returned it. The user sees it on the review card.
         cases:
           title: Tests
           type: string

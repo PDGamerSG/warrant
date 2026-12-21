@@ -93,7 +93,9 @@ describe('creating re-test tasks from chat', () => {
       update: 'U-102',
       revision: 2,
       tasksToCreate: 5,
-      ask: 'Ask the user to confirm: create 5 re-test tasks in Jira space KAN for U-102 revision 2? Only if they say yes, call create-retest-tasks with the confirmation code.',
+      whatHappens:
+        'Create 5 re-test tasks in space KAN: Stationary car, 60 km/h, driver only; Moving car, 30 km/h, fully loaded; Moving car, 60 km/h, fully loaded; Moving car, 30 km/h, driver only; Moving car, 60 km/h, driver only',
+      ask: expect.stringContaining('call create-retest-tasks with the confirmation code and whatHappens exactly as above') as string,
     });
     expect(plan.cases).toHaveLength(5);
     expect(f.jira.issues).toHaveLength(2);
@@ -101,10 +103,19 @@ describe('creating re-test tasks from chat', () => {
 
   it('creates the tasks with the code from that answer', async () => {
     const f = await loaded();
-    const { confirmationCode } = ok(await planRetestTasks(f.deps, { update: 'U-102' }));
-    const done = ok(await createRetestTasks(f.deps, { update: 'U-102', confirmationCode }));
+    const { confirmationCode, whatHappens } = ok(await planRetestTasks(f.deps, { update: 'U-102' }));
+    const done = ok(await createRetestTasks(f.deps, { update: 'U-102', confirmationCode, whatHappens }));
     expect(done).toMatchObject({ revision: 2, results: expect.arrayContaining(['Stationary car, 60 km/h, driver only: created as KAN-3']) });
     expect(f.jira.issues).toHaveLength(7);
+  });
+
+  it('creates nothing when the review card says something else than what happens', async () => {
+    const f = await loaded();
+    const { confirmationCode, whatHappens } = ok(await planRetestTasks(f.deps, { update: 'U-102' }));
+    for (const shown of [undefined, 'Create one task', whatHappens.replace('5 re-test tasks', '1 re-test task')]) {
+      expect(await createRetestTasks(f.deps, { update: 'U-102', confirmationCode, whatHappens: shown })).toEqual({ error: `What happens must be exactly "${whatHappens}", so that the user sees on the review card what is written to Jira.` });
+    }
+    expect(f.jira.issues).toHaveLength(2);
   });
 
   it('refuses to create without a plan', async () => {
@@ -115,8 +126,8 @@ describe('creating re-test tasks from chat', () => {
 
   it('creates only the tests of a limited plan', async () => {
     const f = await loaded();
-    const { confirmationCode } = ok(await planRetestTasks(f.deps, { update: 'U-102', cases: 'moving car 30' }));
-    ok(await createRetestTasks(f.deps, { update: 'U-102', cases: 'moving car 30', confirmationCode }));
+    const { confirmationCode, whatHappens } = ok(await planRetestTasks(f.deps, { update: 'U-102', cases: 'moving car 30' }));
+    ok(await createRetestTasks(f.deps, { update: 'U-102', cases: 'moving car 30', confirmationCode, whatHappens }));
     expect(f.jira.issues).toHaveLength(4);
     expect(await createRetestTasks(f.deps, { update: 'U-102', confirmationCode })).toMatchObject({ error: expect.any(String) });
   });

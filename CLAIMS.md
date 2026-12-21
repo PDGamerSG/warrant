@@ -18,7 +18,8 @@ One line for each number or promise in the submission. Commands run in this repo
 | Days on the track come from the team's own pace, never from a figure of ours | [`test/approvals/pace.test.ts`](test/approvals/pace.test.ts), [`test/engine/track.test.ts`](test/engine/track.test.ts) |
 | A run whose timing fits other software is not stored until a person confirms it | [`test/evidence/software-doubt.test.ts`](test/evidence/software-doubt.test.ts) |
 | The automation step stays silent on other work items and never repeats itself | [`test/updates/rule-step.test.ts`](test/updates/rule-step.test.ts) |
-| The agent writes nothing without the code of its own preview | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts), "tracking" and "leaving the answer" |
+| The agent writes nothing without the code of its own preview, and the review card says what is written | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts), "tracking" and "leaving the answer"; [`test/rovo/agent-inputs.test.ts`](test/rovo/agent-inputs.test.ts); [a recorded session](docs/agent-session.md) |
+| A change request is matched to the vehicle it is about | [`test/updates/inbox.test.ts`](test/updates/inbox.test.ts), [`test/updates/rule-step.test.ts`](test/updates/rule-step.test.ts) |
 | A hidden update reads the same as one that does not exist | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts), [`test/updates/permissions.test.ts`](test/updates/permissions.test.ts) |
 | The author can never be the second signature | [`test/records/sign.test.ts`](test/records/sign.test.ts) |
 | An impact speed from a lab's table is never rounded down | [`test/evidence/lab-table.test.ts`](test/evidence/lab-table.test.ts) |

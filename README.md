@@ -50,13 +50,18 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 - **Moves on with the approval.** Once an extension is recorded as granted, new updates start from that software. Runs are still compared with the software they were driven on, so a chain of small steps never adds up unseen.
 - **Keeps the braking part of the RXSWIN register** (UN R156 7.1.2.3): the software behind every identification number, before and after each update.
 
+![Braking began when the approved software would brake, so Warrant asks which software was on the car](docs/images/wrong-software.png)
+
 ![A lab's own table: columns matched by name, units converted](docs/images/lab-table.png)
 
 **Fits the team**
 
 - **Works on your own approval.** Paste two tables, the approved software values and the approval runs. Warrant checks every row before it stores anything. A bundled sample shows the whole flow without any data.
 - **Keeps assumptions honest.** Each has an author, a basis, named tests and, if you want, a last valid day. It can be withdrawn but not edited.
-- **Answers and acts in Rovo.** "Which braking tests does the change in this work item affect?" The rules compute the answer; the agent phrases it. It can also track the change, leave its answer on the work item and create the re-test tasks. For each it needs a code that only its own preview gives out, and Rovo shows its review card before anything is written.
+- **Answers and acts in Rovo.** "Which braking tests does the change in this work item affect?" The rules compute the answer; the agent phrases it. It can also track the change, leave its answer on the work item and create the re-test tasks. For each it needs a code that only its own preview gives out, and Rovo shows its review card, with everything that will be written on it. [A recorded session](docs/agent-session.md) shows both.
+
+![The agent names the last day to start driving, and what an unassessed change does to it](docs/images/agent-release.png)
+
 - **Watches the work:** an overview, also as a dashboard widget; a history; workflow rules that stop Jira from closing an update with open tests or without a second signature; and a daily check that comments when an assumption is about to end.
 
 Warrant supports the reviewer's decision. It does not certify or approve anything, and the approval authority may ask for more tests (R152 7.1.2).
@@ -65,7 +70,7 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 
 | Check | Result | Run it |
 |---|---|---|
-| Automated tests | 608 pass | `npm test` |
+| Automated tests | 661 pass | `npm test` |
 | Database code and all migrations on an empty TiDB, the database behind Forge SQL | pass, with the same tests as the in-memory store | `npm run test:sql` (needs Docker) |
 | Second implementation of the rule, compared on 20,000 random scenarios, half for each regulation (339,000 decisions) | 0 disagreements | `npx vitest run test/reference` |
 | Mistakes planted in the engine, one at a time | 28 of 28 caught by that comparison | `npm run check:mistakes` |
@@ -122,7 +127,7 @@ flowchart LR
 | `src/view/`, `src/frontend/` | View models and UI Kit pages |
 | `skills/assess-update-evidence/` | The Rovo skill |
 | `test/reference/` | The second implementation and the scenario generator |
-| `docs/` | The written rule, and how large it can get |
+| `docs/` | The written rule, how large it can get, and a recorded session with the agent |
 | `test/sql/` | One set of storage tests, run on the in-memory store and on TiDB |
 
 Decisions worth knowing:
