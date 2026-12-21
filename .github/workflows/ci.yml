@@ -14,11 +14,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      # The checks need no install scripts, so a new dependency cannot run code here.
       # @colors/colors is a direct dev dependency only because npm otherwise leaves this
       # optional dependency of the Forge CLI out of the lock file, and npm ci then fails.
-      - run: npm ci --ignore-scripts
-      - run: npm run check
-      - run: npm run check:mistakes
-      # SQL storage and migrations on a real TiDB, the database behind Forge SQL.
-      - run: npm run test:sql
+      - run: scripts/verify.sh
