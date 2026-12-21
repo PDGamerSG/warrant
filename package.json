@@ -11,7 +11,8 @@
     "lint": "forge lint",
     "check": "npm run typecheck && npm test",
     "check:mistakes": "node scripts/seeded-mistakes.mjs",
-    "test:sql": "node scripts/test-sql.mjs"
+    "test:sql": "node scripts/test-sql.mjs",
+    "build:preview": "node scripts/build-preview.mjs"
   },
   "dependencies": {
     "@forge/api": "^8.5.1",
@@ -28,6 +29,7 @@
     "@forge/cli": "^16.2.0",
     "@types/node": "^24.19.5",
     "@types/react": "^18.3.12",
+    "esbuild": "0.28.2",
     "mysql2": "^3.27.0",
     "typescript": "~5.9.3",
     "vitest": "^3.2.7"
