@@ -9,10 +9,12 @@
 - [Pallab Das](https://devpost.com/PDGamerSG)
 - [Sriram X Gen-Z IITian](https://devpost.com/pay-sriram)
 
-Live link: [press three buttons in your browser](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html), nothing to install. For judges: the [judge guide](JUDGES.md), four minutes for the main idea, and [every claim with its check](CLAIMS.md). The installation link is in the Devpost submission.
+Live link: [warrant.pallabdas.me](https://warrant.pallabdas.me)
+
+Press three buttons in your browser, nothing to install. For judges: the [judge guide](JUDGES.md), four minutes for the main idea, and [every claim with its check](CLAIMS.md). The installation link is in the Devpost submission.
 
 <p align="center">
-  <a href="https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html"><img src="docs/images/three-buttons.gif" width="860"
+  <a href="https://warrant.pallabdas.me"><img src="docs/images/three-buttons.gif" width="860"
        alt="The browser preview: braking 0.1 s later leaves 5 of 10 tests, warning 0.2 s earlier leaves all 10, both in one car leave none, and Jira refuses to close the update"></a>
   <br><em>The browser preview, on the app's own rule. Sample data.</em>
 </p>
@@ -83,12 +85,12 @@ From the running app in Jira, with the bundled sample. The approval and its runs
 <table>
   <tr>
     <td width="50%"><img src="docs/images/panel.png"
-         alt="The panel on a change request: all 10 tests still count, but in one car with another update none does"></td>
+         alt="A change request in Jira: the Warrant panel says that all 10 tests still count but none in one car with U-102, and the agent answers beside it"></td>
     <td width="50%"><img src="docs/images/assigned.png"
          alt="A change request assigned to the Rovo agent: its session beside the Warrant panel"></td>
   </tr>
   <tr>
-    <td><em>The panel answers on the change request itself. Nobody has to open anything.</em></td>
+    <td><em>The panel answers on the change request itself. One click asks the agent, which adds what Warrant does not decide.</em></td>
     <td><em>A change request assigned to the agent, with its session on the same work item.</em></td>
   </tr>
   <tr>

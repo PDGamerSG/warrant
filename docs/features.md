@@ -5,7 +5,7 @@ The short version is in the [README](../README.md).
 **Starts where the change is**
 
 - **Reads a change request you already have.** On any Jira work item, *Assess braking tests* finds "change the warning lead time from 2.0 s to 2.2 s" in its text, quotes the sentence and shows the answer. It takes a value only when nothing else in the title, the text or the comments speaks against it; otherwise it asks. [Tested on requests it had never met](reading.md), it still took a wrong value in about one of twenty, so the sentence always stands beside the answer and a person confirms. One more press makes that work item the tracked update.
-- **Answers on the work item itself.** The Warrant panel on a change request shows how many tests still count, the sentence it was read from and the updates it cannot ship with, before anybody has opened Warrant. Where something is unclear, it shows the question. Once the change is tracked, the panel shows its open tests and the same warning. **Ask the Warrant agent** opens Rovo with the question already written.
+- **Answers on the work item itself.** The Warrant panel on a change request shows how many tests still count, the sentence it was read from and the updates it cannot ship with, before anybody has opened Warrant. Where something is unclear, it shows the question. Once the change is tracked, the panel shows its open tests and the same warning. **Ask the Warrant agent** opens Rovo beside it and asks the question for you.
 - **Finds the ones nobody assessed.** Warrant looks through the open work items for texts that name a value of your approval, and lists each with its answer.
 - **Answers by itself.** As a step in a Jira automation rule, it comments on a new change request: which tests still count, what it read, or which value is missing. Where a text only comes close to emergency braking, such as new camera software, it asks a person to look. Work items that have nothing to do with braking get no comment.
 - **Works out every performance test:** still counts, still counts by a named assumption, needs new runs, or on hold. Each row names the lab reports and the reason. All 44 tests of UN R152 are modeled, for passenger cars and vans, and the performance tests of UN R131, for trucks and buses. One rule decides both.
@@ -15,7 +15,7 @@ The short version is in the [README](../README.md).
 
 ![Change requests nobody has assessed, and the releases planned in Jira, each with its answer](images/jira-work.png)
 
-![The panel on a change request: all 10 tests still count, but in one car with another update none does](images/panel.png)
+![A change request in Jira: the Warrant panel says that all 10 tests still count but none in one car with U-102, and the agent answers beside it](images/panel.png)
 
 **Finds what a single answer hides**
 

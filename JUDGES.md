@@ -1,6 +1,6 @@
 # Judge guide
 
-**One minute, nothing to install:** [open the preview in your browser](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html). Press its three buttons. One change costs half the tests, another costs none, in one car they cost all of them, and Jira refuses to close the update.
+**One minute, nothing to install:** [open the preview in your browser](https://warrant.pallabdas.me). Press its three buttons. One change costs half the tests, another costs none, in one car they cost all of them, and Jira refuses to close the update.
 
 **Four minutes:** parts 1 to 4, in your own Jira Cloud site. **The rest,** parts 5 to 8, follows what a team does next. The installation link is in the Devpost submission. All test results in the app are fictional and labelled SAMPLE. [`test/judge-path.test.ts`](test/judge-path.test.ts) follows the numbers below.
 
@@ -10,7 +10,7 @@
 | Design | Part 4, step 2: the answer is on the work item before anybody opens the app | [Pictures of the main screens](docs/features.md) |
 | Potential impact | Part 2: 9 new runs instead of 20 | [Real recalls](docs/recalls.md): three software updates that broke emergency braking. [CLAIMS.md](CLAIMS.md): what a test programme costs |
 | Innovation | Part 4: two updates that are fine alone lose every test in one car | [The evidence rule](docs/evidence-rule.md) |
-| Presentation | The [browser preview](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html), then parts 1 to 4 | [What is not shown](docs/limits.md), [how often it misreads](docs/reading.md), [the agent's wrong answers](docs/agent-check.md) |
+| Presentation | The [browser preview](https://warrant.pallabdas.me), then parts 1 to 4 | [What is not shown](docs/limits.md), [how often it misreads](docs/reading.md), [the agent's wrong answers](docs/agent-check.md) |
 
 ## 1. Set up (one minute)
 
