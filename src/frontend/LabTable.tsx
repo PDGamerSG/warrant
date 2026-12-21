@@ -69,6 +69,9 @@ export function LabTable({
     return origin && 'column' in origin && !(changed.key === headerKey && c in changed.match);
   });
   const missing = new Set<RunColumn>(result.missing);
+  const nameOf = (c: RunColumn) => header[(match[c] as { column: number }).column] ?? '';
+  // The one worth showing is a name that is not simply ours.
+  const example = found.find((c) => !nameOf(c).toLowerCase().startsWith(COLUMN_LABEL[c].split(',')[0]!.toLowerCase()) && c !== 'build');
   const toCheck = RUN_COLUMNS.filter((c) => all || missing.has(c) || (match[c] && !found.includes(c)));
   const options = [
     ...header.map((h, i) => ({ label: h || `Column ${i + 1}`, value: String(i) })),
@@ -84,7 +87,8 @@ export function LabTable({
       </Text>
       {!all && found.length > 0 && (
         <Text>
-          Matched by name: {found.map((c) => `${COLUMN_LABEL[c]} from "${header[(match[c] as { column: number }).column]}"`).join('; ')}.
+          {found.length} of {found.length + toCheck.length} matched by name{example ? `, such as ${COLUMN_LABEL[example]} from "${nameOf(example)}"` : ''}.
+          {toCheck.length > 0 ? ' Check the rest:' : ''}
         </Text>
       )}
       <Inline space="space.200" rowSpace="space.100" shouldWrap>
@@ -124,7 +128,7 @@ export function LabTable({
         </Button>
         {!all && (
           <Button appearance="subtle" onClick={() => setAll(true)}>
-            Change a match
+            See or change every match
           </Button>
         )}
       </Inline>
