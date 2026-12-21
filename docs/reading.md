@@ -35,6 +35,17 @@ Set 4 is different on purpose: mostly short, ordinary sentences, many with two c
 
 Since then the rules have been fixed for the fourth set too. All 340 requests now run with the other tests, with no wrong value and one passed over, but that says little: these texts are known now. **For new texts, expect a wrong value in about one of twenty requests of this kind.** Many of them were written to be ambiguous, corrected or withdrawn.
 
+## Real texts
+
+Nobody publishes change requests for brakes. [Recalls](recalls.md) are public, and they talk about the same parts. They ask for no change, so the reader should stay silent. We ran it over all 10,623 vehicle recalls that the US road safety agency received from 2015 to 16 December 2026.
+
+| | Texts | A value taken, always wrong | A question asked |
+|---|---|---|---|
+| First run | 10,623 | 2 | 23 |
+| After the fix | 10,623 | 0 | 22 |
+
+Both mistakes had one form: “equipped with a 6.8L engine and an optional trailer brake controller” was read as version 6.8 of the braking controller. An engine size is no longer a version, and the brake of a trailer is another part. This test shows how rarely the reader speaks up for nothing. It says nothing about the changes it misses.
+
 ## What follows from it
 
 - Warrant always shows the sentence a value came from, beside the answer.
