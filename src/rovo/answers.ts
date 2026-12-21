@@ -24,8 +24,10 @@ import { fleetCheck, type FleetRow } from '../updates/fleet';
 import { jiraWork, type PlannedRelease } from '../updates/jira-work';
 import { checkRelease, decideRelease, releaseRisks, riskOfChange, type ReleaseRisk } from '../updates/release';
 import { loadReview, loadReviews, type Review } from '../updates/review';
+import type { FoundChange } from '../updates/read-change';
 import { answerComment, commentOnce } from '../updates/rule-step';
-import { changeIn, openCatalogs, readAgainst, readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
+import { restsOnAssumptions } from '../updates/trial';
+import { catalogsToRead, changeIn, openCatalogs, readAgainst, readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
 import { toCaseDetails } from '../view/case-detail';
 import { editableParameters, parseEdits, type EditableParameter } from '../view/edits';
 import { listed, rangeText, withUnit } from '../view/format';
@@ -40,7 +42,9 @@ export type AnswerDeps = CreateOnceDeps & { actor: string };
 type Failure = { error: string };
 
 // The same words for a hidden update and an unknown one, so the answer reveals nothing.
-const NOT_OPEN: Failure = { error: 'There is no update with that name that you can open in Jira.' };
+const NOT_OPEN: Failure = {
+  error: 'There is no update with that name that you can open in Jira. Call list-updates for the names, or assess-change for a change that is not tracked yet.',
+};
 
 const supported = (c: CaseResult) => c.state === 'carried-forward' || c.state === 'carried-forward-under-assumption';
 
@@ -65,7 +69,12 @@ async function findReview(deps: AnswerDeps, payload: ActionPayload): Promise<Fou
   };
 
   const named = words(payload.update);
-  let found = await find(named || contextIssueKey(payload));
+  const inView = contextIssueKey(payload);
+  let found = await find(named || inView);
+  // A question asked beside a work item is about that one, not about the only update there happens to be.
+  if (!found && !named && inView && open.length > 0) {
+    return { error: `${inView} is not tracked as an update. Call assess-change to answer for the change in it, or name an update. You can open ${someOf(open)}.` };
+  }
   if (!found && !named) {
     const [only, ...more] = open;
     if (only && more.length > 0) return { error: `Which update? You can open ${someOf(open)}.` };
@@ -87,6 +96,8 @@ const failed = <T extends object>(r: T | Failure): r is Failure => 'error' in r;
 
 function header(review: Review) {
   const view = toUpdateView(review.result, review.input);
+  const kept = review.result.cases.filter(supported).length;
+  const rests = restsOnAssumptions(kept, review.result.counts['carried-forward-under-assumption']);
   return {
     update: review.update.id,
     issue: review.update.issueKey,
@@ -96,7 +107,8 @@ function header(review: Review) {
     build: review.revision.buildId,
     changes: [...view.changes, ...view.componentChanges].map((c) => `${c.label} (${c.key}): ${c.from} to ${c.to}`),
     finding: view.headline,
-    supportedCases: review.result.cases.filter(supported).length,
+    supportedCases: kept,
+    ...(rests && { restsOnAssumptions: rests }),
     openCases: review.result.cases.filter((c) => !supported(c)).length,
     newRunsNeeded: runsNeeded(review.result.cases),
   };
@@ -120,7 +132,7 @@ export async function listUpdates(deps: AnswerDeps) {
   return {
     updates,
     ...(waiting.length > 0 && { changeRequestsNobodyHasAssessed: waiting }),
-    ...(updates.length === 0 && { note: 'No update is loaded, or you cannot open any of them.' }),
+    ...(updates.length === 0 && { note: 'No update is loaded, or you cannot open any of them. The sample is loaded on the Warrant page. A change can be answered already with assess-change.' }),
     ...(open.length > MOST_LISTED && {
       note: `These are the newest ${MOST_LISTED} of ${open.length} updates. Tell the user so. Any other one can be asked for by its id or its Jira key.`,
     }),
@@ -173,7 +185,7 @@ export async function explainCase(deps: AnswerDeps, payload: ActionPayload) {
     };
   }
   if (matches.length > 1) {
-    return { error: `More than one test fits: ${matches.map((c) => `${c.id} (${caseLabel(c)})`).join('; ')}.` };
+    return { error: `More than one test fits: ${matches.map((c) => `${c.id} (${caseLabel(c)})`).join('; ')}. Ask the user which one, or explain each of them.` };
   }
 
   const row = toUpdateView(review.result, review.input).rows.find((r) => r.caseId === match.id)!;
@@ -368,10 +380,15 @@ const releaseSummary = (r: PlannedRelease) => ({
   release: r.name,
   planned: r.date ?? 'no date in Jira',
   updates: r.approvals.flatMap((a) => a.updateIds),
-  ...(r.approvals.length === 1 && { supportedCases: r.approvals[0]!.kept, cases: r.approvals[0]!.total, newRunsNeeded: r.approvals[0]!.runsNeeded }),
+  ...(r.approvals.some((a) => a.kept === null) && { contradictions: r.approvals.flatMap((a) => a.conflicts) }),
+  ...(r.approvals.length === 1 && r.approvals[0]!.kept !== null && { supportedCases: r.approvals[0]!.kept, cases: r.approvals[0]!.total, newRunsNeeded: r.approvals[0]!.runsNeeded }),
   ...(r.approvals.length > 1 && { byApproval: r.approvals.map((a) => ({ approval: a.approvalName, supportedCases: a.kept, cases: a.total, newRunsNeeded: a.runsNeeded })) }),
   notAssessed: r.notAssessed.length,
 });
+
+/** Whether a text names updates and nothing else, so that no release has to be looked for. */
+const onlyUpdates = (text: string): boolean =>
+  text !== '' && text.split(/[\s,;&+]+/).every((w) => /^(?:and|with|updates?|u-?\d+|\d{3,5}|[a-z][a-z0-9_]*-\d+|)$/i.test(w));
 
 /** What several updates come to when one car gets them all, named one by one or by their Jira version. */
 export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayload) {
@@ -379,13 +396,22 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
   const text = words(payload.updates);
   let ids = updateNames(text).map((name) => open.find((u) => u.issueKey.toLowerCase() === name.toLowerCase())?.id ?? name);
   let release: PlannedRelease | undefined;
-  if (new Set(ids).size < 2) {
+  // A version can be called 2027.100 or R-2027-101, so its name is looked for before any number is read as an update.
+  if (!onlyUpdates(text) || !ids.every((id) => open.some((u) => u.id === id))) {
     const { releases } = await jiraWork(deps, null, today(deps.nowMs()));
-    const named = releasesNamed(text, releases);
-    if (named.length > 1) return { error: `More than one release has that name. Name its updates instead: ${named.map((r) => listed(r.approvals.flatMap((a) => a.updateIds))).join('; or ')}.` };
-    [release] = named;
+    const whole = releasesNamed(text, releases);
+    const parts = whole.length > 0 ? whole : text.split(/\s+and\s+|[,;&+]/i).flatMap((part) => releasesNamed(part, releases));
+    const names = [...new Set(parts.map((r) => r.name))];
+    if (names.length > 1) return { error: `Ask about one release at a time: ${names.join(' or ')}.` };
+    if (parts.length > 1) return { error: `More than one release has that name. Name its updates instead: ${parts.map((r) => listed(r.approvals.flatMap((a) => a.updateIds))).join('; or ')}.` };
+    [release] = parts;
     if (!release && !text && releases.length > 0) {
       return { plannedReleases: releases.map(releaseSummary), saved: false, note: 'These are the releases planned in Jira. For the tests of one, call check-release with its name.' };
+    }
+    if (!release && !onlyUpdates(text) && new Set(ids).size < 2 && text && releases.length > 0) {
+      return {
+        error: `No release planned in Jira has that name. Planned are ${listed(releases.map((r) => r.name))}. To check updates instead, name at least two of them. You can open ${someOf(open)}.`,
+      };
     }
     if (release && release.approvals.length !== 1) return { ...releaseSummary(release), ...notAssessedIn(release), saved: false };
     if (release) ids = release.approvals[0]!.updateIds;
@@ -402,7 +428,7 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
   return {
     ...(release && { release: release.name, planned: release.date ?? 'no date in Jira' }),
     approval: approvalName,
-    alone: parts.map((p) => ({ update: p.updateId, issue: p.issueKey, summary: p.summary, supportedCases: p.kept, cases: p.total, newRunsNeeded: p.runsNeeded })),
+    alone: parts.map((p) => ({ update: p.updateId, revision: p.revision, issue: p.issueKey, summary: p.summary, supportedCases: p.kept, cases: p.total, newRunsNeeded: p.runsNeeded })),
     ...(conflicts.length > 0 && { contradictions: conflicts }),
     ...(together && {
       inOneRelease: {
@@ -431,7 +457,7 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
               supportedCases: joined.kept,
               cases: joined.total,
               newRunsNeeded: joined.runsNeeded,
-              ...(joined.track && { daysOnTheTrack: joined.track.days, ...(joined.track.startBy && { startBy: joined.track.startBy }) }),
+              ...(joined.track && { daysOnTheTrack: joined.track.days, ...(joined.track.startBy && { startBy: joined.track.startBy }), ...(joined.track.late && { tooLate: true }) }),
             },
     }),
     saved: false,
@@ -490,8 +516,8 @@ async function readRequest(deps: AnswerDeps, payload: ActionPayload) {
   const said = words(payload.change);
   if (!key && !said) return { error: SAY_WHAT };
 
-  const catalogs = await openCatalogs(deps);
   const named = words(payload.approval).toLowerCase();
+  const catalogs = await (named ? openCatalogs(deps) : catalogsToRead(deps));
   const wanted = named ? catalogs.find(({ approval }) => approval.id.toLowerCase() === named || approval.name.toLowerCase() === named) : undefined;
   if (named && !wanted) return { error: `There is no approval ${words(payload.approval)} that you can open. You can open ${listed(catalogs.map((c) => c.approval.id))}.` };
 
@@ -527,7 +553,21 @@ async function readRequest(deps: AnswerDeps, payload: ActionPayload) {
   // It covers the work item, the approval and the change, so a "yes" to one answer cannot save another.
   const code = issue?.canEdit ? digestOf({ issue: issue.issue.id, approval: catalog.approval.id, change }).slice(0, 8) : null;
   const [trial, fleet, risks] = await Promise.all([tryChange(deps, catalog, change), fleetCheck(deps, catalog, change), riskOfChange(deps, catalog, change)]);
-  return { issue, catalog, change, read: reading.read, quotes: changes.map((c) => c.quote), warnings, trial, fleet, risks, code };
+  return { issue, catalog, change, read: reading.read, quotes: changes.map(upToValue), warnings, trial, fleet, risks, code };
+}
+
+/** The sentence behind a value, up to that value. What follows it was written by someone else and is not the agent's to read. */
+function upToValue({ quote, to, approved }: FoundChange): string {
+  const numbers = [...quote.matchAll(/v?(\d+(?:[.,]\d+)*)(?:\s*(ms|milliseconds?|seconds?|secs?|s|km\/h|kph|kmh)\b)?/gi)];
+  const means = (m: RegExpMatchArray) => {
+    const plain = m[1]!.replace(',', '.');
+    const values = [plain, String(Number(plain)), ...(/^m/i.test(m[2] ?? '') ? [String(Number(plain) / 1000)] : [])];
+    return values.includes(String(to)) || values.includes(String(approved));
+  };
+  const last = numbers.filter(means).at(-1);
+  if (!last) return quote;
+  const end = last.index! + last[0].length;
+  return /[A-Za-z]/.test(quote.slice(end)) ? `${quote.slice(0, end)} \u2026` : quote;
 }
 
 /** Answers for a change described in a work item or in words. Saves nothing. */
@@ -535,6 +575,7 @@ export async function assessChange(deps: AnswerDeps, payload: ActionPayload) {
   const r = await readRequest(deps, payload);
   if (failed(r)) return r;
   const { issue, catalog, trial, code } = r;
+  const rests = restsOnAssumptions(trial.kept, trial.assumed);
   const key = issue?.issue.key ?? null;
   return {
     workItem: key,
@@ -545,6 +586,7 @@ export async function assessChange(deps: AnswerDeps, payload: ActionPayload) {
     ...(r.warnings.length > 0 && { warnings: r.warnings }),
     finding: trial.headline,
     supportedCases: trial.kept,
+    ...(rests && { restsOnAssumptions: rests }),
     cases: trial.total,
     newRunsNeeded: trial.runsNeeded,
     openCases: trial.open.map((c) => ({ case: c.caseLabel, state: c.stateLabel, why: c.why })),
@@ -556,7 +598,7 @@ export async function assessChange(deps: AnswerDeps, payload: ActionPayload) {
     saved: false,
     ...(code && { confirmationCode: code }),
     ask: code
-      ? `Show the user what was read and the answer. Then ask whether to track ${key} in Warrant as a software update with exactly these changes. Only if they say yes, call track-change with the confirmation code and whatChanges "${trial.changes.join('; ')}". Or, if they would rather leave the answer for others, call comment-answer with the same code and whatItSays "${trial.headline}".`
+      ? `Show the user what was read and the answer. Then ask whether to track ${key} in Warrant as a software update with exactly these changes. Only if they say yes, and if you have the tool, call track-change with the confirmation code and whatChanges "${trial.changes.join('; ')}". Or, if they would rather leave the answer for others, call comment-answer with the same code and whatItSays "${trial.headline}". Without these tools, say that Assess braking tests in the ••• menu of the work item tracks it.`
       : key
         ? `Show the user what was read and the answer. They cannot edit ${key}, so they cannot have it tracked.`
         : 'Show the user what was read and the answer. To track a change, its work item has to be open or named.',

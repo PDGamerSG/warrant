@@ -15,7 +15,7 @@ import { issueSummary } from '../view/issue-summary';
 import { notDecided } from '../view/not-decided';
 import type { AccessDeps } from './access';
 import { readForBraking, type ReadChange } from './read-change';
-import type { TrialView } from './trial';
+import { restsOnAssumptions, type TrialView } from './trial';
 import { catalogsInUse, changeIn, readWorkItem, tryChange } from './work-item';
 
 export interface RuleStepAnswer {
@@ -46,9 +46,10 @@ export const answerComment = (answers: ReadonlyArray<Fit & { trial: TrialView }>
 function answerLines({ catalog, read }: Fit, trial: TrialView): string[] {
   const listed = trial.open.slice(0, MOST_LISTED).map((c) => c.caseLabel);
   const more = trial.open.length - listed.length;
+  const rests = restsOnAssumptions(trial.kept, trial.assumed);
   const questions = notDecided(catalog, catalog.baseline, applyChange(catalog.baseline, changeIn(read), 'not-saved', 0));
   return [
-    `${catalog.approval.name}: ${trial.headline}.`,
+    `${catalog.approval.name}: ${trial.headline}.${rests ? ` ${rests}` : ''}`,
     `Read from “${[...new Set(read.changes.map((c) => c.quote))].join('” and “')}”: ${trial.changes.join('; ')}.`,
     ...(listed.length > 0 ? [`Tests that no longer count: ${listed.join('; ')}${more > 0 ? `; and ${more} more` : ''}.`] : []),
     ...read.warnings,

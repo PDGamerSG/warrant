@@ -23,7 +23,7 @@ export interface ReleaseView {
   approvalId: string;
   approvalName: string;
   /** Each update alone, as its own page shows it. */
-  parts: Array<{ updateId: string; issueKey: string; summary: string; kept: number; total: number; runsNeeded: number }>;
+  parts: Array<{ updateId: string; revision: number; issueKey: string; summary: string; kept: number; total: number; runsNeeded: number }>;
   /** Values the updates set differently, in words. While there is one, nothing can be decided. */
   conflicts: string[];
   together: {
@@ -159,6 +159,7 @@ function releaseView(reviews: Review[]): ReleaseView {
     approvalName: catalog.approval.name,
     parts: reviews.map((r) => ({
       updateId: r.update.id,
+      revision: r.revision.revision,
       issueKey: r.update.issueKey,
       summary: r.update.summary,
       kept: keptIn(r.result.cases),

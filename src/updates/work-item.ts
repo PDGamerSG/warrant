@@ -55,6 +55,12 @@ export async function catalogsInUse(deps: AccessDeps): Promise<Catalog[]> {
   return updates.some((u) => u.approvalId === sample!.approval.id) ? [...own, sample!] : own;
 }
 
+/** The approvals a change can be about. The bundled sample stands in only where there is nothing else, so that a new site can try it. */
+export async function catalogsToRead(deps: AccessDeps): Promise<Catalog[]> {
+  const inUse = await catalogsInUse(deps);
+  return inUse.length > 0 ? inUse : [SAMPLE_CATALOG];
+}
+
 /** What was read, as a change of the approved software. */
 export function changeIn({ changes }: Pick<ReadChange, 'changes'>): BuildChange {
   const pick = (kind: 'parameter' | 'component') => changes.filter((c) => c.kind === kind).map((c) => [c.key, c.to] as const);
@@ -90,7 +96,7 @@ export async function readWorkItem(
 ): Promise<({ ok: true } & WorkItemReading) | { ok: false; error: string }> {
   const issue = await deps.jira.readText(issueIdOrKey);
   if (!issue) return { ok: false, error: `There is no work item ${issueIdOrKey} that you can open.` };
-  const [canEdit, tracked, catalogs] = await Promise.all([deps.jira.canEdit(issue.id), trackedAs(deps.store, issue.id), openCatalogs(deps)]);
+  const [canEdit, tracked, catalogs] = await Promise.all([deps.jira.canEdit(issue.id), trackedAs(deps.store, issue.id), approvalId ? openCatalogs(deps) : catalogsToRead(deps)]);
   return {
     ok: true,
     issue: { id: issue.id, key: issue.key, summary: issue.summary },
