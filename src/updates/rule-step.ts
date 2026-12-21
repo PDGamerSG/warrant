@@ -8,6 +8,8 @@
 import type { Catalog } from '../approvals/catalog';
 import { applyChange } from '../engine/revision';
 import { digestOf } from '../records/digest';
+import { writtenByWarrant } from '../jira/issues';
+import { OPERATION_PROPERTY } from '../jira/port';
 import { withUnit } from '../view/format';
 import { issueSummary } from '../view/issue-summary';
 import { notDecided } from '../view/not-decided';
@@ -90,6 +92,11 @@ export async function ruleStep(deps: AccessDeps, issueIdOrKey: string): Promise<
   const item = await readWorkItem(deps, issueIdOrKey);
   if (!item.ok) throw new Error(`${item.error} The step runs as the user of its connection.`);
   if (item.tracked) return trackedAnswer(deps, item.issue.id);
+  // The rule also runs on the work items Warrant creates, and may be quicker than the saving of what is behind them.
+  const mark = await deps.jira.readProperty(item.issue.id, OPERATION_PROPERTY);
+  if (writtenByWarrant(item.issue.summary, { [OPERATION_PROPERTY]: mark ?? undefined })) {
+    return { status: 'tracked', headline: 'Warrant created this work item.', newRuns: 0, commented: false };
+  }
 
   const text = await deps.jira.readText(item.issue.id);
   const words = `${text?.summary ?? ''}\n${text?.text ?? ''}`;

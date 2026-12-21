@@ -66,6 +66,13 @@ describe('the step in a Jira automation rule', () => {
     expect(f.jira.byKey(issueKey).comments).toEqual([]);
   });
 
+  it('stays silent on a work item Warrant has just written, before the update behind it is saved', async () => {
+    const issue = f.jira.write('U-109 · Brake later', 'Change: Brake threshold (aeb.ttc_brake_s) 1.2 s to 1.1 s.');
+    issue.properties['warrant-op'] = { operationId: 'op-1' };
+    expect(await ruleStep(f.deps, issue.key)).toEqual({ status: 'tracked', headline: 'Warrant created this work item.', newRuns: 0, commented: false });
+    expect(issue.comments).toEqual([]);
+  });
+
   it('answers for every approval that has the value, the own ones first', async () => {
     const made = await createApproval(f.deps, PLAN, exampleApproval(), '2026-12-19', null);
     if (!made.ok) throw new Error('errors' in made ? made.errors.join() : 'no approval');
