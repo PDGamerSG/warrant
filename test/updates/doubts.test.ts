@@ -36,6 +36,13 @@ describe('plain words for a value', () => {
     ['AEB off above 70 km/h instead of 60 km/h', { 'aeb.max_speed_kph': 70 }],
     ['The car should start braking 1.3 s before the crash.', { 'aeb.ttc_brake_s': 1.3 }],
     ['The driver should be warned 2.4 s before impact.', { 'aeb.warn_lead_s': 2.4 }],
+    ['Drivers should get the collision warning 2.5 seconds before impact, not 2.0 as today.', { 'aeb.warn_lead_s': 2.5 }],
+    ['The driver should be warned three seconds before impact instead of two seconds.', { 'aeb.warn_lead_s': 3 }],
+    ['The highest speed at which AEB is active has to be 25 m/s, up from 16.7 m/s.', { 'aeb.max_speed_kph': 90 }],
+    ['Emergency braking must be active up to and including 110 km/h.', { 'aeb.max_speed_kph': 110 }],
+    ['Please use braking ctrl 4.2.0', { 'aeb-ctrl': '4.2.0' }],
+    ['aeb-ctrl bump\n4.1.0 -> 4.1.3 pls', { 'aeb-ctrl': '4.1.3' }],
+    ['Change request form\nAffected item: highest active speed\nCurrent value: 60 km/h\nRequested value: 120 km/h', { 'aeb.max_speed_kph': 120 }],
     // The name in the title, the value below it, told apart by the approved one.
     ['Brake threshold too high\nPlease reduce it from 1.2 s to 1.1 s.', { 'aeb.ttc_brake_s': 1.1 }],
     ['1) Brake threshold to 1.1 s\n2) Warning lead time to 2.2 s', { 'aeb.ttc_brake_s': 1.1, 'aeb.warn_lead_s': 2.2 }],
@@ -53,6 +60,12 @@ describe('plain words for a value', () => {
 
   it('do not take a reported time for the new value', () => {
     expect(found('AEB brakes at 1.4 s before impact although the brake threshold is 1.2 s.')).toEqual({});
+  });
+
+  it('are not passed over where the text only comes close', () => {
+    expect(asked('AEB drops out on the ring road. Please go to 80 km/h.')).toEqual(['Highest active speed: The text does not name it, but speaks of 80 km/h.']);
+    expect(asked('Please change the AEB time to 1.7 s.')).toEqual(['Brake threshold: The text does not name it, but speaks of 1.7 s.', 'Warning lead time: The text does not name it, but speaks of 1.7 s.']);
+    expect(asked('AEB test on 3 March: stopped from 50 km/h, 0.4 m left.')).toEqual([]);
   });
 
   it('ask which one is meant where an approval has two', () => {
@@ -96,6 +109,19 @@ describe('a value is asked about', () => {
     ['when there are two for two situations', 'Brake threshold: 1.1 s on wet roads, 1.2 s on dry ones.', 'Brake threshold: The text gives several values.'],
     ['when it is a range', 'Brake threshold 1.0 \u2013 1.2 s', 'Brake threshold: The text gives several values.'],
     ['when it is a difference with a sign', 'Warning lead time: +1 s', 'Warning lead time: The text gives a difference, not the new value. From the approved 2 s it would be 3 s.'],
+    ['when the next sentence refuses it', 'Brake threshold: somebody asked for 1.5 s. Rejected.', 'Brake threshold: The text says that this value is not wanted.'],
+    ['when the approved one is kept', 'We go to 100 km/h highest active speed, they say. Please leave it at 60.', 'Highest active speed: The text also speaks of 60 km/h.'],
+    ['when nobody was for it', 'Kai suggested warning lead time 2.0 -> 1.9 s, nobody else was for it, skip', 'Warning lead time: The text says that this value is not wanted.'],
+    ['when nothing is to change', 'Warning lead time 2.4 s.\nJust for your info, nothing to do on our side.', 'Warning lead time: The text says that nothing changes.'],
+    ['when it is a list to try', 'Simulate the highest active speed with 60 / 80 / 100 km/h.', 'Highest active speed: The text gives several values.'],
+    ['when it is for a van', 'For the van the brake threshold goes to 1.5 s.', 'Brake threshold: The sentence is about another vehicle.'],
+    ['when it comes along unwanted', 'The new version has a default of 1.5 s for the brake threshold. We do not want that.', 'Brake threshold: The text says that it should not be used.'],
+    ['when it is what a file or a log says', 'The audit found that the brake threshold in the parameter file is 1.25 s but the approved value is 1.2 s.', 'Brake threshold: The text may only describe what the car does today.'],
+    ['when it is to be tested', 'Please test the brake threshold with 1.0 s on the track next week.', 'Brake threshold: The text asks for a test, not for a change.'],
+    ['when it is a line of a test order', 'Test order 118\nVariants to drive:\n- brake threshold: 1.0 s', 'Brake threshold: The text asks for a test, not for a change.'],
+    ['when the next sentence makes a condition', 'Highest active speed to 80 km/h. But only if the radar team agrees.', 'Highest active speed: The text makes it depend on something.'],
+    ['when it is not to be done yet', `${VALUE} Please do not implement it yet.`, 'Brake threshold: The text says that it should not be used.'],
+    ['when its status is open', '| warning lead time | 2.4 s | pending |', 'Warning lead time: The text says that the value is still open.'],
     ['when it goes against the aim', 'Car should brake earlier\nLower the brake threshold from 1.2 s to 1.0 s.', 'Brake threshold: The text wants it earlier, but 1 s is later than the approved 1.2 s.'],
     ['when it goes against a complaint', 'The car brakes too early in traffic.\nRaise the brake threshold to 1.3 s.', 'Brake threshold: The text wants it later, but 1.3 s is earlier than the approved 1.2 s.'],
   ])('%s', (_name, text, why) => {
@@ -109,6 +135,8 @@ describe('a value is asked about', () => {
       `${VALUE} Do not touch the warning.`,
       `${VALUE} In earlier tests the car stopped 0.4 m before the target.`,
       `${VALUE} We drove at 40, 50 and 60 km/h, 1.9 s after the start.`,
+      `After the winter tests we change the brake threshold to 1.1 s.`,
+      `As agreed in the review on 12 November, the brake threshold will be 1.1 s from build 4711 on.`,
       `Could you please set the brake threshold to 1.1 s?`,
     ];
     for (const text of same) expect([found(text), asked(text)]).toEqual([{ 'aeb.ttc_brake_s': 1.1 }, []]);
@@ -137,6 +165,17 @@ describe('a comment puts a value in doubt', () => {
 
   it('until a later one confirms it', () => {
     expect(found(SPEED, 'Max. 90 please.', 'Solved with new discs: highest active speed to 100 km/h as written.')).toEqual({ 'aeb.max_speed_kph': 100 });
+  });
+
+  it('or says that it is right after all', () => {
+    expect(found('Brake threshold to 1.35 s.', 'Why not 1.4?', 'Because at 1.4 we had false brakings.', 'OK, convinced. 1.35 it is.')).toEqual({ 'aeb.ttc_brake_s': 1.35 });
+    expect(found('Media app: 9.3.1', 'Is it 9.3.0 or 9.3.1?', '9.3.1, as written above. 9.3.0 has the wrong icons.')).toEqual({ 'ivi-app': '9.3.1' });
+    expect(found('Brake threshold to 1.35 s.', 'Not 1.35 please, 1.3 it is.')).toEqual({});
+  });
+
+  it('for the item it is about, not for another one with a number of its own', () => {
+    const versions = 'Versions\nmedia app -> 9.2.1\nbraking controller -> 4.1.4';
+    expect(found(versions, '9.2.1 was pulled back. Please take 9.2.2 instead.')).toEqual({ 'aeb-ctrl': '4.1.4' });
   });
 
   it('and other talk does not', () => {

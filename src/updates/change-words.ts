@@ -4,7 +4,7 @@
 import type { Catalog, CatalogParameter } from '../approvals/catalog';
 import type { ComponentDef } from '../engine/types';
 
-export type Names = Pick<Catalog, 'parameters' | 'components' | 'baseline'>;
+export type Names = Pick<Catalog, 'parameters' | 'components' | 'baseline'> & Partial<Pick<Catalog, 'approval'>>;
 export type Item = { kind: 'parameter'; def: CatalogParameter } | { kind: 'component'; def: ComponentDef };
 
 /** What a value does in the car. It decides which plain words can mean it. */
@@ -30,7 +30,9 @@ const NAMES: Record<Role, string[]> = {
   speed: [
     '(?:highest|max(?:imum|\\.)?|top)\\s+(?:active|activation|AEBS?|(?:emergency\\s+)?braking)\\s+speed',
     'AEBS?\\s+(?:(?:highest|max(?:imum|\\.)?|top)\\s+)?(?:speed(?:\\s+(?:range|limit))?|limit)',
-    '(?:speed\\s+limit|(?:highest|max(?:imum|\\.)?|top)\\s+speed)\\s+(?:for|of)\\s+(?:the\\s+)?(?:(?:emergency|automatic|autonomous)\\s+braking|AEBS?)',
+    '(?:(?:upper\\s+)?speed\\s+limit|(?:highest|max(?:imum|\\.)?|top|upper)\\s+speed)\\s+(?:for|of)\\s+(?:the\\s+)?(?:(?:emergency|automatic|autonomous)\\s+braking|AEBS?)',
+    '(?:highest|max(?:imum)?|top)\\s+speed\\s+(?:at|for|up\\s+to)\\s+which\\s+(?:the\\s+)?(?:(?:emergency|automatic|autonomous)\\s+braking|AEBS?)(?:\\s+(?:is|stays)\\s+active|\\s+works)?',
+    'AEBS?\\s+upper\\s+speed(?:\\s+limit)?',
   ],
 };
 
@@ -40,6 +42,8 @@ const STARTS = '(?:starts?|begins?|sets?\\s+in|kicks?\\s+in|triggers?|engages?|i
 const SOMEWHAT = '(?:(?:a\\s+)?(?:bit|little|much|slightly)\\s+)?';
 const A_SPEED = '(?=\\s*\\d{2,3}(?![\\d.]*\\s*(?:s|ms|%|m(?!\\/s))\\b)(?!\\.\\d))';
 
+/** "2.5 s before impact" right behind the word. */
+const SO_LONG_BEFORE = '(?=\\s+(?:at\\s+)?\\d+(?:\\.\\d+)?\\s*(?:ms|milliseconds?|s|secs?|seconds?)\\s+(?:before|ahead|prior))';
 /** "0.1 s earlier" somewhere behind the word. */
 const MOVED = '(?=[^.;]{0,40}\\s\\d+(?:\\.\\d+)?\\s*(?:ms|milliseconds?|s|secs?|seconds?)\\s+(?:earlier|sooner|later))';
 
@@ -48,6 +52,7 @@ const PHRASES: Record<Role, string[]> = {
   brake: [
     '(?:starts?|begins?)\\s+(?:to\\s+brake|braking)',
     `braking${MOVED}`,
+    `(?:brakes?|braking)${SO_LONG_BEFORE}`,
     `(?:${SYSTEM}|braking)\\s+${WILL}${STARTS}`,
     `(?:brakes?|braking)\\s+${SOMEWHAT}(?:earlier|sooner|later)`,
   ],
@@ -58,11 +63,12 @@ const PHRASES: Record<Role, string[]> = {
     `warn(?:s|ed)?\\s+${SOMEWHAT}(?:earlier|sooner|later)`,
     'warn(?=\\s+\\d)',
     `(?:driver\\s+)?warning${MOVED}`,
+    `(?:(?:driver|collision)\\s+)?(?:warning|alert)${SO_LONG_BEFORE}`,
   ],
   speed: [
-    `${SYSTEM}(?:\\s+[a-z]+){0,8}?\\s+up\\s+to${A_SPEED}`,
+    `${SYSTEM}(?:\\s+[a-z]+){0,8}?\\s+up\\s+to(?:\\s+and\\s+including)?${A_SPEED}`,
     `${SYSTEM}(?:\\s+[a-z]+){0,4}?\\s+(?:switch(?:es|ed)?\\s+)?off\\s+(?:above|over|at)${A_SPEED}`,
-    `(?:active|works?)\\s+up\\s+to${A_SPEED}`,
+    `(?:active|works?)\\s+up\\s+to(?:\\s+and\\s+including)?${A_SPEED}`,
   ],
 };
 
@@ -94,8 +100,8 @@ function spellings(def: { key: string; label: string }): string[] {
   const both = tail
     ? [`${escaped(head!)}[,\\s(]+(?:(?:for|on|at|with)\\s+)?(?:the\\s+)?${part}(?:s|\\b)(?:\\s+targets?)?`, `${part}s?[-\\s]+(?:target[-\\s]+)?${escaped(head!)}`]
     : [];
-  // The braking controller is also the brake controller.
-  return [escaped(def.key), ...[escaped(def.label), ...both].map((p) => p.replace(/\bbrak(?:e|ing)\b/gi, 'brak(?:e|ing)'))];
+  // The braking controller is also the brake ctrl.
+  return [escaped(def.key), ...[escaped(def.label), ...both].map((p) => p.replace(/\bbrak(?:e|ing)\b/gi, 'brak(?:e|ing)').replace(/\bcontroller\b/gi, '(?:controller|ctrl)'))];
 }
 
 export interface Mention {
@@ -220,10 +226,13 @@ export function afterDifference(sentence: string, approved: number, unit: string
   return Number((approved + (UP.test(words) ? amount : -amount)).toFixed(6));
 }
 
+const NUMBER_WORDS: Record<string, string> = { 'half a': '0.5', 'one and a half': '1.5', 'two and a half': '2.5', one: '1', two: '2', three: '3' };
+
 /** Arrows as "to" and decimal commas as points, for matching. Quotes keep the original text. */
 export const plain = (text: string) =>
   text
     .replace(/[\u2018\u2019]/g, "'")
+    .replace(/\b(half a|(?:one|two) and a half|one|two|three)(?=\s+seconds?\b)/gi, (w) => NUMBER_WORDS[w.toLowerCase()] ?? w)
     // The number of a list entry.
     .replace(/^\s*\d{1,2}[).]\s+/, '')
     .replace(/(?<![\d.,])(\d),(\d{3})(?=\s*(?:ms|milli))/gi, '$1$2')

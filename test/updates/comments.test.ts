@@ -40,7 +40,7 @@ describe('a change request with comments', () => {
   });
 
   it('does not take a change that only a comment speaks of', () => {
-    expect(read(LATER, 'The van team also moved the warning lead time from 2.0 s to 2.2 s.')).toMatchObject({
+    expect(read(LATER, 'The display team also moved the warning lead time from 2.0 s to 2.2 s.')).toMatchObject({
       changes: [{ to: 1.1 }],
       unclear: [{ label: 'Warning lead time', why: 'Only a comment speaks of it: 2.2 s.' }],
     });
