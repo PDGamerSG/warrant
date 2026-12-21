@@ -51,9 +51,15 @@ The rule compares a proposed value only with fixed numbers: the values runs were
 
 The changes of all chosen updates are put on the approved software together, and the rule decides that software like any other. If two updates set one value differently, there is nothing to decide. A test that counts in every update alone but not in the release is named: usually because two values now differ from the tested ones, and assumptions never combine.
 
+A fix version in Jira is read the same way: every update whose work item carries it belongs to that release. Change requests in the release that nobody has assessed are named beside the answer and are not part of it.
+
 ## After an extension
 
 Once the newest assessment of an update says that an extension was granted, its software is the approved one and new updates start from it. That changes what an update is compared with on paper. It does not change step 3: every run is still compared with the new software by the values it was driven with.
+
+## Results in the lab's own columns
+
+A table with other column names is matched by those names, and a person checks the match. Units are converted (m/s, mph, cm, mm, ms, klx), and common words for pass, fail and the two loads are understood. An impact speed is kept to one decimal and always rounded up, because a run rounded down could pass a limit it missed. What cannot be read stays as it was, and the check of the rows refuses it.
 
 ## Test conditions
 
@@ -63,8 +69,8 @@ Not recorded, so the lab has to confirm them: visibility (6.1.3), wind (6.1.4), 
 
 ## What it leaves out
 
-- Every other regulation.
-- False reactions (5.1.6 and Annex 3), failure detection, deactivation, and the electronic-systems assessment in Annex 3. A changed brake threshold can affect false reactions. A reviewer must look at them separately.
+- Every other regulation. If an item of the approval is marked as also serving one, a change to it names that regulation as a check of its own.
+- False reactions (5.1.6 and Annex 3), failure detection, deactivation, and the electronic-systems assessment in Annex 3. A changed brake threshold can affect false reactions. A reviewer must look at them separately, and the assessment asks for the answer and the document behind it.
 - Extra speeds the Technical Service may choose to test (6.4 to 6.7, 6.10.2).
 - Tests under deviating conditions that a Technical Service has agreed to (6.1.6). Warrant sets those runs aside.
 - Whether braking was held until standstill or contact. A run that stays under its impact limit passes here, also if the car eased off early.

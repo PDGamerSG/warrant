@@ -7,13 +7,13 @@ import { api, message } from './api';
 type Option = { label: string; value: string };
 type Row = Pick<OverviewRow, 'updateId' | 'summary' | 'approvalId'>;
 
-/** The updates to start with: the asked ones, or all of the approval that has the most. */
+/** The updates to start with: the asked ones, or all of the approval that has the most, while they are few. */
 function startWith(rows: Row[], asked: string[] | null): string[] {
   if (asked) return asked;
   const byApproval = new Map<string, string[]>();
   for (const r of rows) byApproval.set(r.approvalId, [...(byApproval.get(r.approvalId) ?? []), r.updateId]);
   const [most] = [...byApproval.values()].sort((a, b) => b.length - a.length);
-  return most && most.length > 1 ? most.slice(0, 5) : [];
+  return most && most.length > 1 && most.length < 4 ? most : [];
 }
 
 const runs = (n: number) => `${n} new ${n === 1 ? 'run' : 'runs'}`;
@@ -90,7 +90,7 @@ export function Release({
         <Heading size="medium">Several updates in one release</Heading>
         <Text>
           Every update is decided alone. A car that gets several at once carries all of their changes, and nobody has tested that
-          car. Choose the updates of a release to see what is left of the evidence.
+          car. Try any combination to see what is left of the evidence.
         </Text>
       </Stack>
       <Stack space="space.050">

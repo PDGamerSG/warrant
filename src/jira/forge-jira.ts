@@ -5,7 +5,7 @@
 
 import api, { NeedsAuthenticationError, route } from '@forge/api';
 import { adfText } from './adf-text';
-import { adf } from './issues';
+import { adf, writtenByWarrant } from './issues';
 import {
   JiraError,
   OPERATION_PROPERTY,
@@ -257,7 +257,7 @@ export class ForgeJira implements JiraPort {
           projectId: issue.fields?.project?.id ?? '',
           summary: issue.fields?.summary ?? '',
           text: adfText(issue.fields?.description),
-          marked: issue.properties?.[OPERATION_PROPERTY] !== undefined,
+          written: writtenByWarrant(issue.fields?.summary ?? '', issue.properties),
           releases: openVersions(issue.fields?.fixVersions),
         });
       }

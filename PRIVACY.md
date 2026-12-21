@@ -1,6 +1,6 @@
 # Privacy
 
-What Warrant stores, where, and for how long. Last changed 20 December 2026.
+What Warrant stores, where, and for how long. Last changed 21 December 2026.
 
 ## Where data is kept
 
@@ -15,13 +15,14 @@ Warrant also creates Jira work items when you ask it to. Those belong to your Ji
 - **Software updates and revisions:** the changed values, the build, the Jira work item, and the Atlassian account ID of the person who saved each revision.
 - **Test results and resolutions:** the rows and notes people enter, and the account ID of the person who recorded a resolution.
 - **Assessments:** the answers, the evidence behind them, and the account ID of the person who saved them.
+- **Second signatures:** the decision, the remark, the time and the account ID of the person who signed.
 - **A log of actions:** what was done, when, and by which account ID.
 
 Apart from names you type yourself, such as in `declared_by`, Warrant does not store names, email addresses or profile pictures. Where a page shows a name, Jira supplies it at that moment. Please do not type personal details into notes; Warrant keeps notes as entered.
 
 ## What it may read and write in Jira
 
-Warrant asks for three permissions. With `report:personal-data` it tells Atlassian which account IDs it keeps; see below. With `read:jira-work` and `write:jira-work` it works in Jira. It reads and changes work items as the person using it, within that person's permissions. When someone asks for it, Warrant lists the text files attached to an update and its re-test tasks and reads the one they pick. When someone opens *Assess braking tests* on a work item, names one on the Warrant page or asks the agent about it, Warrant reads its title and description to find the change. It keeps neither, until someone has it tracked: then it keeps the title and the values. It attaches a lab sheet, a saved assessment or its dossier only when someone presses the button. The assessment file contains the account IDs of the people who saved it and who approved the assumptions behind it. The dossier contains none. Two things run as the app: a check that tells a deleted work item from one the person may not see, and a daily check that comments on an update's work item when an assumption behind it ends or is about to.
+Warrant asks for three permissions. With `report:personal-data` it tells Atlassian which account IDs it keeps; see below. With `read:jira-work` and `write:jira-work` it works in Jira. It reads and changes work items as the person using it, within that person's permissions. When someone asks for it, Warrant lists the text files attached to an update and its re-test tasks and reads the one they pick. When someone opens *Assess braking tests* on a work item, names one on the Warrant page or asks the agent about it, Warrant reads its title and description to find the change. It keeps neither, until someone has it tracked: then it keeps the title and the values. When someone opens *All updates*, or asks the agent for the list of updates or about a release, Warrant searches the spaces of their updates for open work items that name a value or component of an approval, and for work items with a fix version that is not released yet. It reads their titles, descriptions and fix versions, shows what it found, and keeps nothing. It attaches a lab sheet, a saved assessment or its dossier only when someone presses the button. It comments on a change request only when someone agrees to it in Rovo, or when a Jira admin has added Warrant's step to an automation rule; the rule runs as the user of its connection. For such a comment it keeps a short fingerprint in a property of the work item, so that it does not write the same one twice. The assessment file contains the account IDs of the people who saved it and who approved the assumptions behind it. The dossier contains none. Two things run as the app: a check that tells a deleted work item from one the person may not see, and a daily check that comments on an update's work item when an assumption behind it ends or is about to.
 
 ## Closed accounts
 

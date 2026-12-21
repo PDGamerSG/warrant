@@ -3,12 +3,16 @@
 
 import type { Catalog } from '../approvals/catalog';
 import type { ApprovalCheck } from '../approvals/setup';
-import type { CreateIssueBody } from './port';
+import { OPERATION_PROPERTY, type CreateIssueBody } from './port';
 import type { IssuePlan } from './preflight';
 
 export const UPDATE_PROPERTY = 'warrant-update';
 export const TASK_PROPERTY = 'warrant-task';
 export const APPROVAL_PROPERTY = 'warrant-approval';
+
+/** Whether Warrant wrote a work item. One that people wrote and had tracked carries the same mark, but not such a title. */
+export const writtenByWarrant = (summary: string, properties: Record<string, unknown> | undefined): boolean =>
+  properties?.[OPERATION_PROPERTY] !== undefined && /^(?:U-\d+ (?:·|re-test:)|A-\d+ ·)/.test(summary);
 
 export function adf(lines: string[]) {
   return {

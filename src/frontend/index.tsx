@@ -107,6 +107,8 @@ function App() {
         )}
         {view === 'all' && (
           <Overview
+            // Read before the database is ready, the list would stay empty.
+            key={ready ? 'ready' : 'setting up'}
             onOpen={(id) => {
               setChosen(id);
               setView('update');

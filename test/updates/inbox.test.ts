@@ -4,6 +4,7 @@ import { createApproval } from '../../src/approvals/setup';
 import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
 import { jiraWork } from '../../src/updates/jira-work';
+import { startOver } from '../../src/updates/reset';
 import { trackWorkItem } from '../../src/updates/work-item';
 import { PLAN, fakeDeps } from '../fakes/deps';
 
@@ -46,6 +47,14 @@ describe('change requests nobody has assessed', () => {
     two.fields.done = true;
     f.jira.hidden.add(three.id);
     expect(await found()).toEqual([]);
+  });
+
+  it('come back when Warrant forgot them by starting over, but not the work items Warrant wrote itself', async () => {
+    const one = f.jira.write('Brake later', 'Change the brake threshold from 1.2 s to 1.1 s.');
+    await trackWorkItem(f.deps, SAMPLE_CATALOG, { issue: { id: one.id, key: one.key }, change: { parameters: { 'aeb.ttc_brake_s': 1.1 }, components: {} } });
+    await startOver(f.deps);
+    await loadSample(f.deps, PLAN);
+    expect(await found()).toMatchObject([{ issueKey: one.key }]);
   });
 
   it('stay while they are in a release that is still to come, even when the work on them is done', async () => {

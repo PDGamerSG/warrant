@@ -91,7 +91,8 @@ async function readRequest(deps: AccessDeps, catalogs: Catalog[], issue: Planned
 
 /** The planned releases and the change requests in the spaces of the user's updates, and in the given one. */
 export async function jiraWork(deps: AccessDeps, projectId: string | null): Promise<JiraWork> {
-  const updates = await visibleUpdates(deps, await deps.store.listUpdates());
+  const stored = await deps.store.listUpdates();
+  const updates = await visibleUpdates(deps, stored);
   const issues = updates.length > 0 ? await deps.jira.readIssues(updates.map((u) => u.issueId)) : new Map();
   const projects = [...new Set([...(projectId ? [projectId] : []), ...[...issues.values()].map((i) => i.projectId)])];
   if (projects.length === 0) return { releases: [], requests: [], more: false };
@@ -100,7 +101,8 @@ export async function jiraWork(deps: AccessDeps, projectId: string | null): Prom
   const [planned, naming] = await Promise.all([deps.jira.planned(projects), deps.jira.naming(projects, namesToSearch(catalogs))]);
   const all = [...new Map([...planned.issues, ...naming.issues].map((i) => [i.id, i])).values()];
 
-  const unknown = catalogs.length > 0 ? all.filter((i) => !i.marked) : [];
+  const known = new Set(stored.map((u) => u.issueId));
+  const unknown = catalogs.length > 0 ? all.filter((i) => !i.written && !known.has(i.id)) : [];
   const read = await Promise.all(unknown.map(async (issue) => ({ issue, request: await readRequest(deps, catalogs, issue) })));
   const requests = read.flatMap(({ issue, request }) => (request ? [{ issue, request }] : []));
 

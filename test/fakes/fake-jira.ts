@@ -14,6 +14,7 @@ import {
   type PlannedIssue,
   type ProjectInfo,
 } from '../../src/jira/port';
+import { writtenByWarrant } from '../../src/jira/issues';
 import { openVersions, type FixVersion } from '../../src/jira/versions';
 
 export interface FakeIssue extends IssueRef {
@@ -165,7 +166,7 @@ export class FakeJira implements JiraPort {
         projectId: this.project.id,
         summary: String(i.fields.summary),
         text: adfText(i.fields.description),
-        marked: i.properties[OPERATION_PROPERTY] !== undefined,
+        written: writtenByWarrant(String(i.fields.summary), i.properties),
         releases: openVersions(i.fields.fixVersions as FixVersion[] | undefined),
         done: i.fields.done === true,
       }));

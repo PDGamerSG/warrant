@@ -80,8 +80,8 @@ export interface JiraRelease {
 
 /** A work item with its text, and the releases it is planned for. */
 export interface PlannedIssue extends IssueText {
-  /** Whether Warrant created or tracks it. */
-  marked: boolean;
+  /** Whether Warrant wrote it, as the work item of an update, a re-test task or an approval. */
+  written: boolean;
   releases: JiraRelease[];
 }
 
