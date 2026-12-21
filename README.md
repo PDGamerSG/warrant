@@ -10,7 +10,9 @@ The question comes up often and is not cheap. By our count of [NHTSA data](https
 
 Warrant gives the answer in Jira, test by test, with the runs behind it. Then it creates the re-tests the answer calls for.
 
-Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Judges: start with [JUDGES.md](JUDGES.md).
+![The answer for one changed number: 5 of 10 tests still count, and a grid shows what every other value would cost](docs/images/answer.png)
+
+Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Judges: start with [JUDGES.md](JUDGES.md). Every number has its check in [CLAIMS.md](CLAIMS.md).
 
 ## What it does
 
@@ -22,11 +24,15 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 - **Works out every UN R152 performance test:** still counts, still counts by a named assumption, needs new runs, or on hold. Each row names the lab reports and the reason. All 44 are modeled: cars, pedestrians and bicycles as targets, passenger cars and vans as vehicles.
 - **Shows every test at every value.** A grid with the tests down and the values across, and the runs each cell would cost. Drag the value or press a column. The grid covers the whole range exactly, not by sampling.
 
+![Change requests nobody has assessed, and the releases planned in Jira, each with its answer](docs/images/jira-work.png)
+
 **Finds what a single answer hides**
 
 - **Several updates in one release.** Two updates can each leave the tests alone and still cost all of them together, because no test has seen both changes in one car. Warrant warns beside each update, works out any release you pick, and decides every fix version planned in Jira as one car would get it.
 - **The same change on every vehicle.** A value that is fine on the car can cost 44 runs on the van. Every other approval gets its own answer, or a line that says it has no such value.
 - **What it does not decide.** False reactions, failure warning, switching off, and every other regulation the changed software also serves. They stand under each answer, and the assessment asks for a person's answer and the document behind it, so that "all tests still count" never reads as "nothing left to do".
+
+![Two updates that are fine alone lose every test in one release](docs/images/one-release.png)
 
 **Does the work that follows**
 
@@ -39,6 +45,8 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 - **Makes the dossier for the Technical Service:** a PDF, on the work item or to save, with the change, the reports behind every test, the assumptions, every failed run and its cause, and what was not decided.
 - **Moves on with the approval.** Once an extension is recorded as granted, new updates start from that software. Runs are still compared with the software they were driven on, so a chain of small steps never adds up unseen.
 - **Keeps the braking part of the RXSWIN register** (UN R156 7.1.2.3): the software behind every identification number, before and after each update.
+
+![A lab's own table: columns matched by name, units converted](docs/images/lab-table.png)
 
 **Fits the team**
 
@@ -53,7 +61,7 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 
 | Check | Result | Run it |
 |---|---|---|
-| Automated tests | 600 pass | `npm test` |
+| Automated tests | 602 pass | `npm test` |
 | Database code and all migrations on an empty TiDB, the database behind Forge SQL | pass, with the same tests as the in-memory store | `npm run test:sql` (needs Docker) |
 | Second implementation of the rule, compared on 10,000 random scenarios (220,000 decisions) | 0 disagreements | `npx vitest run test/reference` |
 | Mistakes planted in the engine, one at a time | 23 of 23 caught by that comparison | `npm run check:mistakes` |

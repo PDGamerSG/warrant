@@ -1,0 +1,29 @@
+# Claims, and where to check them
+
+One line for each number or promise in the submission. Commands run in this repository after `npm install`.
+
+| Claim | Check it |
+|---|---|
+| U-102: 5 of 10 tests still count, 9 new runs instead of 20 | [`test/judge-path.test.ts`](test/judge-path.test.ts), which walks through the whole guide |
+| All 44 UN R152 performance tests, with their speeds and limits | [`src/engine/regulation.ts`](src/engine/regulation.ts), against paragraphs 6.4 to 6.7 and 5.2.1.4, 5.2.2.4, 5.2.3.4 of [OJ L 2024/2497](https://eur-lex.europa.eu/eli/reg/2024/2497/oj) |
+| Two runs for each test, one repeat | paragraph 6.10.1; [`docs/evidence-rule.md`](docs/evidence-rule.md) |
+| A failed run is never outvoted | [`test/engine/failures.test.ts`](test/engine/failures.test.ts) |
+| A second implementation agrees on 10,000 random scenarios | `npx vitest run test/reference` |
+| 23 of 23 planted mistakes are caught | `npm run check:mistakes` |
+| The grid of values is exact, not sampled | [`test/engine/evidence-map.test.ts`](test/engine/evidence-map.test.ts) |
+| A value that cannot be read for certain is asked for, never guessed | [`test/updates/read-change.test.ts`](test/updates/read-change.test.ts) |
+| Two updates can lose every test only together; planned Jira releases are decided this way | [`test/updates/release.test.ts`](test/updates/release.test.ts), [`test/updates/jira-releases.test.ts`](test/updates/jira-releases.test.ts) |
+| Change requests nobody assessed are found | [`test/updates/inbox.test.ts`](test/updates/inbox.test.ts) |
+| The automation step stays silent on other work items and never repeats itself | [`test/updates/rule-step.test.ts`](test/updates/rule-step.test.ts) |
+| The agent writes nothing without the code of its own preview | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts), "tracking" and "leaving the answer" |
+| A hidden update reads the same as one that does not exist | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts), [`test/updates/permissions.test.ts`](test/updates/permissions.test.ts) |
+| The author can never be the second signature | [`test/records/sign.test.ts`](test/records/sign.test.ts) |
+| An impact speed from a lab's table is never rounded down | [`test/evidence/lab-table.test.ts`](test/evidence/lab-table.test.ts) |
+| An assessment file can be checked without Warrant | [`scripts/verify-assessment.mjs`](scripts/verify-assessment.mjs), with the SHA-256 from the Jira comment |
+| 16 database queries to open an update among 2,000 | [`docs/scale.md`](docs/scale.md) says how it was measured, and that it did not run on Forge |
+| No outside calls, three permissions | [`manifest.yml`](manifest.yml): no `permissions.external`, no remotes |
+| 11,469 cars, from a fix for a rear camera | [NHTSA 25V-392](https://static.nhtsa.gov/odi/rcl/2025/RCLRPT-25V392-9331.pdf), [NHTSA's release, archived](http://web.archive.org/web/20261208111624/https://www.nhtsa.gov/press-releases/volvo-recall-urgent-brake-failure-warning-select-vehicles) |
+| 179 of 891 US vehicle recalls in 2025 were fixed with software, 64 of 782 in 2020 | Our count of [NHTSA's recall data](https://data.transportation.gov/resource/6axg-epim) on 21 December 2026: `recall_type` is Vehicle, `corrective_action` contains "software" |
+| A UN R152 test programme: four working days, €24,000 | An estimate in [Toth and Pekk, 2025](https://www.mdpi.com/2673-7590/6/1/1), Table 7. Fewer runs save track time; preparation and evaluation days stay |
+
+**What we do not claim:** that the rule is right. The approval and every test result are fictional, and no homologation engineer has reviewed the rule yet.
