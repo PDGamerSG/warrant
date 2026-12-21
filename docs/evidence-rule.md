@@ -86,7 +86,9 @@ A table with other column names is matched by those names, and a person checks t
 
 A run counts for the software its row names, so a car that was not updated before the test would give wrong evidence. Two optional columns help: `brake_ttc_s` and `warning_ttc_s`, the time to collision when braking began and when the warning came. An approval says which of its values they measure.
 
-When the measured time lies closer to the value of an approved software than to the value of the software the row names, nothing is stored and Warrant asks. No tolerance is assumed: only the two distances are compared, and equal ones raise no question. If the two values are the same, the time cannot tell them apart. A person can confirm the software; the history keeps who did, and the details of the test keep the remark. The rule itself does not change: a confirmed run counts like any other.
+When the measured time fits an approved software better than the software the row names, nothing is stored and Warrant asks. What it is compared with matters. If Warrant already holds runs of the same test on approved software with that time, the new time is put beside theirs: a car brakes at another time in another test, and a measured start of braking comes later than the value set in the software. Without such runs only the set values can be compared, and the question says so. Tested on 1,212 published runs of nine real cars, the first way is wrong in about one run of seven, the second in almost every other one: see [real-runs.md](real-runs.md).
+
+No tolerance is assumed: only the two distances are compared, and equal ones raise no question. If the two values are the same, the time cannot tell them apart. A person can confirm the software; the history keeps who did, and the details of the test keep the remark. The rule itself does not change: a confirmed run counts like any other.
 
 ## Test conditions
 

@@ -45,7 +45,9 @@ export async function importRuns(deps: EvidenceDeps, catalog: Catalog, text: str
   const alreadyThere: string[] = [];
   const fresh = parsed.runs.filter((r) => !bundled.has(r.source.ref) || void alreadyThere.push(r.source.ref));
   const approved = (await approvedSoftware(store, catalog)).map((s) => s.build);
-  const doubts = fresh.flatMap((r) => softwareDoubts(r, cases.find((c) => c.id === r.caseId)!, catalog.parameters, approved));
+  const timed = fresh.some((r) => r.setup.brakeStartTtcS !== undefined || r.setup.warningTtcS !== undefined);
+  const held = timed ? [...catalog.runs, ...(await store.listRuns(approvalId))] : [];
+  const doubts = fresh.flatMap((r) => softwareDoubts(r, cases.find((c) => c.id === r.caseId)!, catalog.parameters, approved, held));
   if (doubts.length > 0 && !softwareConfirmed) return { ok: false, errors: [], doubts };
   const doubted = new Set(doubts.map((d) => d.ref));
   // Numbers are taken in one block, so the rows keep their order however they are written.

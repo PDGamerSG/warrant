@@ -4,6 +4,7 @@ import type { ImportOutcome } from '../evidence/import';
 import type { TestCase } from '../engine/types';
 import { labHeader } from '../evidence/lab-table';
 import { RUN_COLUMNS, type RunColumn } from '../evidence/run-row';
+import { comparedWith } from '../evidence/software-doubt';
 import { api, message, type Examples } from './api';
 import { LabTable } from './LabTable';
 import { ResultFiles } from './ResultFiles';
@@ -130,8 +131,8 @@ export function PasteResult({
         <SectionMessage appearance="warning" title="Was this software on the car? Nothing was added yet">
           {doubts.slice(0, SHOWN).map((d) => (
             <Text key={`${d.ref} ${d.label}`}>
-              {d.ref}, {caseLabel(d.caseId)}: {d.what.toLowerCase()} {d.measured} before impact. {d.buildId} sets {d.label.toLowerCase()} to {d.named}. The approved
-              software, {d.approvedBuildId}, has {d.approved}, which fits better.
+              {d.ref}, {caseLabel(d.caseId)}: {d.what.toLowerCase()} {d.measured} before impact. The row names {d.buildId}, with {d.label.toLowerCase()} {d.named}.{' '}
+              {comparedWith(d)}
             </Text>
           ))}
           {doubts.length > SHOWN && <Text>And {doubts.length - SHOWN} more.</Text>}
