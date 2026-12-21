@@ -28,22 +28,22 @@ const NAMES: Record<Role, string[]> = {
   ],
   warn: ['(?:warn(?:ing)?|alert|FCW)\\s+(?:lead\\s+time|lead|time|timing|threshold)', 'lead time(?: of the warning)?'],
   speed: [
-    '(?:highest|max(?:imum|\\.)?|top)\\s+(?:active|activation|AEBS?|(?:emergency\\s+)?braking)\\s+speed',
-    'AEBS?\\s+(?:(?:highest|max(?:imum|\\.)?|top)\\s+)?(?:speed(?:\\s+(?:range|limit))?|limit)',
-    '(?:(?:upper\\s+)?speed\\s+limit|(?:highest|max(?:imum|\\.)?|top|upper)\\s+speed)\\s+(?:for|of)\\s+(?:the\\s+)?(?:(?:emergency|automatic|autonomous)\\s+braking|AEBS?)',
-    '(?:highest|max(?:imum)?|top)\\s+speed\\s+(?:at|for|up\\s+to)\\s+which\\s+(?:the\\s+)?(?:(?:emergency|automatic|autonomous)\\s+braking|AEBS?)(?:\\s+(?:is|stays)\\s+active|\\s+works)?',
+    '(?:highest|max(?:imum|imal|\\.)?|top)\\s+(?:active|activation|AEBS?|(?:emergency\\s+)?braking)\\s+speed',
+    'AEBS?\\s+(?:(?:highest|max(?:imum|imal|\\.)?|top)\\s+)?(?:speed(?:\\s+(?:range|limit))?|limit)',
+    '(?:(?:upper\\s+)?speed\\s+limit|(?:highest|max(?:imum|imal|\\.)?|top|upper)\\s+speed)\\s+(?:for|of)\\s+(?:the\\s+)?(?:(?:emergency|automatic|autonomous)\\s+brak(?:e|ing)|AEBS?)',
+    '(?:highest|max(?:imum|imal)?|top)\\s+speed\\s+(?:at|for|up\\s+to)\\s+which\\s+(?:the\\s+)?(?:(?:emergency|automatic|autonomous)\\s+brak(?:e|ing)|AEBS?)(?:\\s+(?:is|stays)\\s+active|\\s+works)?',
     'AEBS?\\s+upper\\s+speed(?:\\s+limit)?',
   ],
 };
 
-const SYSTEM = '(?:(?:emergency|automatic|autonomous)\\s+braking|AEBS?)';
+const SYSTEM = '(?:(?:emergency|automatic|autonomous)\\s+brak(?:e|ing)|AEBS?)';
 const WILL = '(?:(?:should|shall|must|has|have|needs?|to|will|now|also|therefore|always|then|only)\\s+)*';
-const STARTS = '(?:starts?|begins?|sets?\\s+in|kicks?\\s+in|triggers?|engages?|intervenes?|(?:be|is)\\s+(?:triggered|initiated|started))';
+const STARTS = '(?:starts?|begins?|comes?|sets?\\s+in|kicks?\\s+in|triggers?|engages?|intervenes?|(?:be|is)\\s+(?:triggered|initiated|started))';
 const SOMEWHAT = '(?:(?:a\\s+)?(?:bit|little|much|slightly)\\s+)?';
 const A_SPEED = '(?=\\s*\\d{2,3}(?![\\d.]*\\s*(?:s|ms|%|m(?!\\/s))\\b)(?!\\.\\d))';
 
 /** "2.5 s before impact" right behind the word. */
-const SO_LONG_BEFORE = '(?=\\s+(?:at\\s+)?\\d+(?:\\.\\d+)?\\s*(?:ms|milliseconds?|s|secs?|seconds?)\\s+(?:before|ahead|prior))';
+const SO_LONG_BEFORE = '(?=[:\\s]+(?:at\\s+)?\\d+(?:\\.\\d+)?\\s*(?:ms|milliseconds?|s|secs?|seconds?)\\s+(?:before|ahead|prior))';
 /** "0.1 s earlier" somewhere behind the word. */
 const MOVED = '(?=[^.;]{0,40}\\s\\d+(?:\\.\\d+)?\\s*(?:ms|milliseconds?|s|secs?|seconds?)\\s+(?:earlier|sooner|later))';
 
@@ -130,6 +130,10 @@ export function mentionsIn(sentence: string, items: Item[], text: string): Menti
     if (head !== item.def.label) heads.set(head, [...(heads.get(head) ?? []), item]);
   }
   for (const [head, matching] of heads) add(escaped(head), matching);
+  // "Controller to 4.2.0": the last word of a component is enough when a version follows.
+  for (const last of new Set(items.flatMap((x) => (x.kind === 'component' ? [x.def.label.split(/\s+/).at(-1)!] : [])))) {
+    if (last.length > 3) add(`${escaped(last)}(?=\\s+(?:(?:to|version)\\s+)?v?\\d+\\.\\d)`, items.filter((x) => x.kind === 'component' && x.def.label.endsWith(last)));
+  }
   const aboutBraking = ABOUT_BRAKING.test(text);
   for (const role of ['brake', 'warn', 'speed'] as const) {
     const meant = items.filter((x) => roleOf(x) === role);
@@ -201,7 +205,7 @@ export function looseNumbersFor(text: string, unit: string, { lo, hi }: { lo: nu
   });
 }
 
-export const versionsIn = (text: string): string[] => [...text.matchAll(/(?<![\w.-])v?(\d+(?:\.\d+)+)(?![\w.]*\d)/gi)].map((m) => m[1]!);
+export const versionsIn = (text: string): string[] => [...text.matchAll(/(?<![\w.-])v?(\d+(?:\.\d+)+)(?![\w.]*\d)(?!\s*(?:%|(?:ms|s|secs?|seconds?|m|km|km\/h|kph|mph|m\/s)(?![A-Za-z])))/gi)].map((m) => m[1]!);
 
 const AMOUNT = '(\\d+(?:\\.\\d+)?)\\s*(ms|milliseconds?|seconds?|secs?|s|km\\/h|kph|kmh|%|percent)';
 /** "+0.1 s" is a difference. A dash before a number is mostly a separator. */
@@ -228,13 +232,33 @@ export function afterDifference(sentence: string, approved: number, unit: string
 
 const NUMBER_WORDS: Record<string, string> = { 'half a': '0.5', 'one and a half': '1.5', 'two and a half': '2.5', one: '1', two: '2', three: '3' };
 
+/** Words worth reading in spite of a typing mistake, and look-alikes that mean something else. */
+const VOCABULARY = ['warning', 'braking', 'threshold', 'highest', 'controller', 'emergency', 'collision'];
+const LOOK_ALIKE = new Set(['warming', 'baking', 'warring', 'controlled', 'collusion']);
+
+/** Whether two words differ in one letter: left out, added, changed, or swapped with the next. */
+function oneSlip(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return x.slice(1) === y || x === y.slice(1) || x.slice(1) === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+
+const spelled = (word: string): string => {
+  const w = word.toLowerCase();
+  if (w.length < 6 || LOOK_ALIKE.has(w) || VOCABULARY.includes(w)) return word;
+  return VOCABULARY.find((v) => oneSlip(w, v)) ?? word;
+};
+
 /** Arrows as "to" and decimal commas as points, for matching. Quotes keep the original text. */
 export const plain = (text: string) =>
   text
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/\b(half a|(?:one|two) and a half|one|two|three)(?=\s+seconds?\b)/gi, (w) => NUMBER_WORDS[w.toLowerCase()] ?? w)
-    // The number of a list entry.
-    .replace(/^\s*\d{1,2}[).]\s+/, '')
+    // The number or letter of a list entry.
+    .replace(/^\s*\(?(?:\d{1,2}|[a-z])[).]\s+/i, '')
+    .replace(/[A-Za-z]{6,}/g, spelled)
     .replace(/(?<![\d.,])(\d),(\d{3})(?=\s*(?:ms|milli))/gi, '$1$2')
     .replace(/\s*(?:→|➔|⇒|-+>|=+>)\s*/g, ' to ')
     .replace(/(?<![\d,])(\d+),(\d{1,2})(?![\d,])/g, '$1.$2');

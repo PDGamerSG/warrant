@@ -55,4 +55,10 @@ describe('change requests as people write them', () => {
     expect(result).toMatchObject({ requests: 80, wrong: [], silent: [] });
     expect(result.right).toBeGreaterThanOrEqual(51);
   });
+
+  it('set 3: the same', () => {
+    const result = score(set(3));
+    expect(result).toMatchObject({ requests: 100, wrong: [], silent: [] });
+    expect(result.right).toBeGreaterThanOrEqual(60);
+  });
 });

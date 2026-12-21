@@ -41,8 +41,12 @@ describe('plain words for a value', () => {
     ['The highest speed at which AEB is active has to be 25 m/s, up from 16.7 m/s.', { 'aeb.max_speed_kph': 90 }],
     ['Emergency braking must be active up to and including 110 km/h.', { 'aeb.max_speed_kph': 110 }],
     ['Please use braking ctrl 4.2.0', { 'aeb-ctrl': '4.2.0' }],
+    ['Both in one step: controller to 4.2.0 and brake threshold down to 1,1 s', { 'aeb-ctrl': '4.2.0', 'aeb.ttc_brake_s': 1.1 }],
     ['aeb-ctrl bump\n4.1.0 -> 4.1.3 pls', { 'aeb-ctrl': '4.1.3' }],
     ['Change request form\nAffected item: highest active speed\nCurrent value: 60 km/h\nRequested value: 120 km/h', { 'aeb.max_speed_kph': 120 }],
+    ['pls change warnig lead tiem to 1.9 s, was 2.0', { 'aeb.warn_lead_s': 1.9 }],
+    ['Change the maximal speed of the emergency brake from 60 on 65 km/h.', { 'aeb.max_speed_kph': 65 }],
+    ['(a) warning: 2.4 s before impact instead of 2.0', { 'aeb.warn_lead_s': 2.4 }],
     // The name in the title, the value below it, told apart by the approved one.
     ['Brake threshold too high\nPlease reduce it from 1.2 s to 1.1 s.', { 'aeb.ttc_brake_s': 1.1 }],
     ['1) Brake threshold to 1.1 s\n2) Warning lead time to 2.2 s', { 'aeb.ttc_brake_s': 1.1, 'aeb.warn_lead_s': 2.2 }],
@@ -84,6 +88,7 @@ describe('a wish without the new value', () => {
     expect(asked('Please let emergency braking start 0.1 s later than today.')).toEqual(why('1.1'));
     expect(asked('Emergency braking has to start 80 ms earlier than now.')).toEqual(why('1.28'));
     expect(asked('Lower the brake threshold by 0.1 s.')).toEqual(why('1.1'));
+    expect(asked('Increase the warning lead time by 10 % compared to the approved 2.0 s.')).toEqual(['Warning lead time: The text gives a difference, not the new value. From the approved 2 s it would be 2.2 s.']);
     expect(asked('Shorten the warning lead time by 10 %.')).toEqual(['Warning lead time: The text gives a difference, not the new value. From the approved 2 s it would be 1.8 s.']);
   });
 
@@ -115,13 +120,14 @@ describe('a value is asked about', () => {
     ['when nothing is to change', 'Warning lead time 2.4 s.\nJust for your info, nothing to do on our side.', 'Warning lead time: The text says that nothing changes.'],
     ['when it is a list to try', 'Simulate the highest active speed with 60 / 80 / 100 km/h.', 'Highest active speed: The text gives several values.'],
     ['when it is for a van', 'For the van the brake threshold goes to 1.5 s.', 'Brake threshold: The sentence is about another vehicle.'],
-    ['when it comes along unwanted', 'The new version has a default of 1.5 s for the brake threshold. We do not want that.', 'Brake threshold: The text says that it should not be used.'],
+    ['when it comes along unwanted', 'The new version sets the brake threshold to 1.5 s. We do not want that.', 'Brake threshold: The text says that it should not be used.'],
     ['when it is what a file or a log says', 'The audit found that the brake threshold in the parameter file is 1.25 s but the approved value is 1.2 s.', 'Brake threshold: The text may only describe what the car does today.'],
     ['when it is to be tested', 'Please test the brake threshold with 1.0 s on the track next week.', 'Brake threshold: The text asks for a test, not for a change.'],
     ['when it is a line of a test order', 'Test order 118\nVariants to drive:\n- brake threshold: 1.0 s', 'Brake threshold: The text asks for a test, not for a change.'],
     ['when the next sentence makes a condition', 'Highest active speed to 80 km/h. But only if the radar team agrees.', 'Highest active speed: The text makes it depend on something.'],
     ['when it is not to be done yet', `${VALUE} Please do not implement it yet.`, 'Brake threshold: The text says that it should not be used.'],
     ['when its status is open', '| warning lead time | 2.4 s | pending |', 'Warning lead time: The text says that the value is still open.'],
+    ['when it is a default of the supplier', 'Release notes 4.2.0\n- default brake threshold now 1.0 s (was 1.2 s)', 'Brake threshold: The text speaks of a default, not of the value for this vehicle.'],
     ['when it goes against the aim', 'Car should brake earlier\nLower the brake threshold from 1.2 s to 1.0 s.', 'Brake threshold: The text wants it earlier, but 1 s is later than the approved 1.2 s.'],
     ['when it goes against a complaint', 'The car brakes too early in traffic.\nRaise the brake threshold to 1.3 s.', 'Brake threshold: The text wants it later, but 1.3 s is earlier than the approved 1.2 s.'],
   ])('%s', (_name, text, why) => {
@@ -149,6 +155,10 @@ describe('a comment puts a value in doubt', () => {
     ['another number', ['Discs get too hot. Max. 90 please.'], 'A later comment speaks of 90 km/h.'],
     ['a correction', ['Sorry, typo. It should be 95 km/h, not 100 km/h.'], 'A later comment speaks of 95 km/h.'],
     ['it is not needed any more', ["We don't need this any more, I'll close the ticket."], 'A later comment puts it in doubt.'],
+    ['it is said to be wrong', ['100 is not ok for us.'], 'A later comment puts it in doubt.'],
+    ['its unit is in question', ['100 mph or 100 km/h?'], 'A later comment puts it in doubt.'],
+    ['it is still to be decided', ["Let's decide this in the meeting."], 'A later comment puts it in doubt.'],
+    ['two were mixed up', ['Oops, yes. It is 70, and 100 for the other one.'], 'A later comment speaks of 70 km/h.'],
     ['somebody objects', ["We can't agree to 100 at the moment."], 'A later comment puts it in doubt.'],
     ['it moved elsewhere', ['The speed is now in ADAS-5127 and will be handled there.'], 'A later comment puts it in doubt.'],
   ])('%s', (_name, comments, why) => {

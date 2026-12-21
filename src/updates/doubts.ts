@@ -33,7 +33,7 @@ const ONLY_FOR = /\b(?:was|were|is|are)\s+(?:meant\s+)?only\s+for\b/i;
 const THE_REST = /\b(?:else|others?|rest|remaining)\b/i;
 const DECIDES = /\b(?:agreed?|enough|final|instead|rather|decided|better|prefer|let's|we take|go (?:for|with)|should be|correct(?:ion|ed)?)\b/i;
 const WITHDRAWN =
-  /\b(?:ignore|obsolete|skip(?:ped)?|never mind|postpon\w*|abandon\w*|on hold|hold off|wait|typo|mistake|wrong|revert\w*|undo|disagree|no longer|any ?more|before anybody|(?:cancel|withdr[ae]w|reject|declin)\w*)\b|\b(?:not|no|cannot|[a-z]+n't)\s+(?:need\w*|want\w*|agree\w*|do|change|take|implement|use)\b|\b(?:take|taken|leave|move|moved)\b.*\bout\b|\b(?:out of|not part of) this (?:ticket|issue|request|work item)\b|\b(?:moved?|now) (?:to|in) (?:[A-Z][A-Z0-9]+-\d+|another|a separate|its own)|\bhandled (?:there|separately|elsewhere)\b/i;
+  /\b(?:ignore|obsolete|skip(?:ped)?|never mind|postpon\w*|abandon\w*|on hold|hold off|wait|typo|mistake|wrong|revert\w*|undo|disagree|no longer|any ?more|before anybody|mixed up|swapped|not (?:yet )?decided|(?:let's|we (?:will|have to|need to|must|should)) (?:decide|discuss|talk)|(?:cancel|withdr[ae]w|reject|declin)\w*)\b|\b(?:not|no|cannot|[a-z]+n't)\s+(?:need\w*|want\w*|agree\w*|do|change|take|implement|use)\b|\b(?:take|taken|leave|move|moved)\b.*\bout\b|\b(?:out of|not part of) this (?:ticket|issue|request|work item)\b|\b(?:moved?|now) (?:to|in) (?:[A-Z][A-Z0-9]+-\d+|another|a separate|its own)|\bhandled (?:there|separately|elsewhere)\b/i;
 
 const numeric = (x: ParamValue | null): x is number => typeof x === 'number';
 
@@ -124,7 +124,7 @@ export function confirms(read: Read, comment: string): boolean {
     !wantsAnother &&
     named.some(
       ({ sentence, values }, i) =>
-        (values as ParamValue[]).includes(to) && !NEGATED.test(sentence) && !WITHDRAWN.test(sentence) && CONFIRMS.test(`${named[i - 1]?.sentence ?? ''} ${sentence}`),
+        (values as ParamValue[]).includes(to) && values.every((v) => v === to) && !NEGATED.test(sentence) && !WITHDRAWN.test(sentence) && CONFIRMS.test(`${named[i - 1]?.sentence ?? ''} ${sentence}`),
     )
   );
 }
@@ -146,6 +146,6 @@ export function doubtInComment(read: Read, comment: string, items: readonly Item
     const [other] = otherValues(read, sentence);
     if (other !== undefined) return { why: `A later comment speaks of ${withUnit(other, read.item.kind === 'parameter' ? read.item.def.unit : undefined)}.`, quote };
   }
-  const against = about.find(({ sentence }) => WITHDRAWN.test(sentence) || (isAbout(read.item, sentence) && (NEGATED.test(sentence) || STAYS.test(sentence))));
+  const against = about.find(({ sentence }) => WITHDRAWN.test(sentence) || ((isAbout(item, sentence) || names(sentence, to)) && (NEGATED.test(sentence) || STAYS.test(sentence))) || (names(sentence, to) && /\bor\b/i.test(sentence)));
   return against ? { why: 'A later comment puts it in doubt.', quote: against.quote } : null;
 }

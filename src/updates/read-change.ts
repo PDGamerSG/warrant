@@ -110,6 +110,7 @@ function objection(sentence: string, before: string, name: string, after: string
   const { around, lead } = saidOf(before, after);
   if (LIMIT.test(lead)) return 'The text gives a limit or a rough value, not the new value.';
   if (NOT_WANTED.test(`${before} ${after}`)) return TURNED_DOWN;
+  if (/\bdefaults?\b/i.test(sentence)) return 'The text speaks of a default, not of the value for this vehicle.';
   if (PAST.test(after)) return 'The sentence says what it was, not the new value.';
   if (others.test(sentence)) return 'The sentence is about another vehicle.';
   if (REPORTED.test(`${around} ${name}`)) return 'The sentence reports a test, not a change.';
@@ -146,7 +147,8 @@ function newValue<T extends ParamValue>(text: string, approved: ParamValue | nul
     if (from.length === 1 && to.length === 1) return to[0] === approved ? { unchanged: true } : { value: to[0]!, from: from[0]! };
   }
   const others = [...new Set(values)].filter((v) => v !== approved);
-  if (others.length === 0) return { unchanged: true };
+  // "by 10 % compared to the approved 2.0 s"
+  if (others.length === 0) return absolute !== text ? { why: DIFFERENCE } : { unchanged: true };
   // "1.1 s on wet roads, 1.2 s on dry ones": the approved value at the end, without a word that it is the old one.
   if (values.at(-1) === approved && values.length > 1 && !OLD.test(absolute)) return { why: SEVERAL };
   return others.length === 1 ? { value: others[0]! } : { why: SEVERAL };
@@ -265,7 +267,7 @@ export function readChange(text: string, catalog: Names): ReadChange {
       if (item.kind !== 'parameter' || !item.def.tryable) continue;
       const { unit, label, tryable } = item.def;
       for (const raw of sentences) {
-        if (!ASKS.test(raw)) continue;
+        if (!ASKS.test(raw) && !(ASKS.test(text) && /\b(?:AEBS?|emergency brak(?:e|ing))\b/i.test(raw))) continue;
         const n = looseNumbersFor(plain(raw).replace(/(?<![\w.])\d+(?:\.\d+)?(?!\s*(?:ms|s|sec|km\/h|kph|kmh|m\/s)|[\d.])/gi, ' '), unit, tryable).find((v) => v !== catalog.baseline.parameters[item.def.key]);
         if (n === undefined) continue;
         unclear.push({ label, why: `The text does not name it, but speaks of ${withUnit(n, unit)}.`, quote: raw.trim().slice(0, 240) });
