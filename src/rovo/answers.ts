@@ -106,7 +106,7 @@ function header(review: Review) {
     approval: review.input.approval.name,
     revision: review.revision.revision,
     build: review.revision.buildId,
-    changes: [...view.changes, ...view.componentChanges].map((c) => `${c.label} (${c.key}): ${c.from} to ${c.to}`),
+    changes: [...view.changes, ...view.componentChanges].map((c) => `${c.label}: ${c.from} to ${c.to}`),
     finding: view.headline,
     supportedCases: kept,
     ...(rests && { restsOnAssumptions: rests }),
@@ -226,7 +226,7 @@ export async function explainCase(deps: AnswerDeps, payload: ActionPayload) {
       passed: e.passed,
       role: e.role,
       note: e.note,
-      differences: e.differences.map((d) => `${d.key}: ${d.evidence} in the run, ${d.target} in the new build`),
+      differences: e.differences.map((d) => `${d.label}: ${d.evidence} in the run, ${d.target} in the new build`),
       failedChecks: e.checks.filter((c) => !c.passed).map((c) => (c.detail ? `${c.label}: ${c.detail}` : c.label)),
     })),
     ...(detail.assumption && {
@@ -253,8 +253,6 @@ function editable(review: Review, payload: ActionPayload): EditableParameter | F
   return match ?? { error: `${named} cannot be previewed. Use ${options.map((p) => p.label.toLowerCase()).join(', ')}.` };
 }
 
-const parameterName = (p: EditableParameter) => `${p.label} (${p.key})`;
-
 export async function previewChange(deps: AnswerDeps, payload: ActionPayload) {
   const found = await findReview(deps, payload);
   if (failed(found)) return found;
@@ -279,7 +277,7 @@ export async function previewChange(deps: AnswerDeps, payload: ActionPayload) {
     update: review.update.id,
     issue: review.update.issueKey,
     comparedWithRevision: review.revision.revision,
-    parameter: parameterName(parameter),
+    parameter: parameter.label,
     savedValue: withUnit(review.revision.parameters[parameter.key], parameter.unit),
     previewValue: withUnit(request.edits[parameter.key], parameter.unit),
     supportedCases: {
@@ -305,7 +303,7 @@ export async function mapParameter(deps: AnswerDeps, payload: ActionPayload) {
     update: review.update.id,
     issue: review.update.issueKey,
     revision: review.revision.revision,
-    parameter: parameterName(parameter),
+    parameter: parameter.label,
     valueBeforeTheUpdate: withUnit(map.current, map.unit),
     proposedValue: withUnit(map.proposed, map.unit),
     ranges: map.segments.map((s) => ({
