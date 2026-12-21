@@ -14,7 +14,7 @@ import {
   type PlannedIssue,
   type ProjectInfo,
 } from '../../src/jira/port';
-import { writtenByWarrant } from '../../src/jira/issues';
+import { commentOfWarrant, writtenByWarrant } from '../../src/jira/issues';
 import { openVersions, type FixVersion } from '../../src/jira/versions';
 
 export interface FakeIssue extends IssueRef {
@@ -128,6 +128,11 @@ export class FakeJira implements JiraPort {
     this.fileNo += 1;
     const file = { name, text: typeof text === 'string' ? text : Buffer.from(text).toString('latin1') };
     issue.files.push({ id: `f${this.fileNo}`, ...file, created: `2026-12-01T10:00:${String(this.fileNo).padStart(2, '0')}.000Z` });
+  }
+
+  async commentsOf(ids: string[]): Promise<Map<string, string[]>> {
+    const open = this.issues.filter((i) => ids.includes(i.id) && !this.hidden.has(i.id) && !this.deleted.has(i.id));
+    return new Map(open.map((i) => [i.id, i.comments.filter((c) => !commentOfWarrant(c))]));
   }
 
   async releasesOf(ids: string[]) {

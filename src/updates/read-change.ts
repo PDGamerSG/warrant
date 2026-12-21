@@ -20,6 +20,8 @@ export interface FoundChange {
   to: ParamValue;
   /** The sentence the value was taken from. */
   quote: string;
+  /** Set when that sentence is in a comment, not in the title or the description. */
+  inComment?: true;
 }
 
 export interface UnclearChange {
@@ -139,6 +141,7 @@ const SEVERAL = 'The text gives several values.';
 const NEGATED = /\b(?:not|never|no|cannot|without|avoid|don't|doesn't|won't|can't|mustn't|shouldn't)\b/i;
 const STAYS = /\b(?:keeps?|stays?|remains?|unchanged|untouched)\b/i;
 const LIMIT = /(?:\b(?:below|above|under|over|least|most|less than|more than|lower than|higher than|greater than|up to|minimum(?: of)?|maximum(?: of)?|within|around|about|approximately|roughly|nearly|almost)|[<>\u2264\u2265~])\s*$/i;
+const TURNED_DOWN = 'The text says that this value is not wanted.';
 const NOT_WANTED = /\b(?:reject(?:ed)?|declined|cancell?ed|withdrawn|abandoned|turned down|postponed)\b|\b(?:is|was|would be|seems?)\s+(?:far\s+|much\s+)?(?:too|not)\b/i;
 
 const PARTS = /[,;]|\b(?:so|therefore|because|but)\b/i;
@@ -157,7 +160,7 @@ function saidOf(before: string, after: string): { around: string; lead: string }
 function objection(before: string, after: string): string | null {
   const { around, lead } = saidOf(before, after);
   if (LIMIT.test(lead)) return 'The text gives a limit or a rough value, not the new value.';
-  if (NOT_WANTED.test(`${before} ${after}`)) return 'The text says that this value is not wanted.';
+  if (NOT_WANTED.test(`${before} ${after}`)) return TURNED_DOWN;
   if (NEGATED.test(lead) || NEGATED.test(around)) return 'The sentence says what should not happen, not the new value.';
   return STAYS.test(lead) || STAYS.test(around) ? 'The sentence says that it stays as it is.' : null;
 }
@@ -278,4 +281,47 @@ export function readChange(text: string, catalog: Names): ReadChange {
   const where = changes.map((c) => ONLY_WHERE.exec(c.quote)?.[1] ?? ONLY_WHERE.exec(title)?.[1]).find((w) => w !== undefined);
   if (where) warnings.push(`The text speaks of ${where.toLowerCase()}. The answer is for a change that always applies.`);
   return { changes, unclear, warnings, startElsewhere };
+}
+
+/** What people wrote on a work item. */
+export interface IssueWords {
+  summary: string;
+  /** The description. */
+  text: string;
+  /** Oldest first. */
+  comments: readonly string[];
+}
+
+/**
+ * Reads a work item with the discussion below it. The description says what is asked for. A
+ * comment can settle a value it left open; where a later one says something else, nobody can
+ * tell which is meant, so it is asked.
+ */
+export function readWithComments({ summary, text, comments }: IssueWords, catalog: Names, reader: typeof readChange = readChange): ReadChange {
+  const read = reader(`${summary}\n${text}`, catalog);
+  /** The last word on each value in the comments: a new value, or that it is not wanted. */
+  const last = new Map<string, { change?: FoundChange; quote: string }>();
+  for (const comment of comments) {
+    const said = reader(comment, catalog);
+    for (const change of said.changes) last.set(change.label, { change, quote: change.quote });
+    for (const u of said.unclear) if (u.why === TURNED_DOWN) last.set(u.label, { quote: u.quote });
+  }
+
+  let { changes, unclear } = read;
+  for (const [label, { change, quote }] of last) {
+    const asked = read.changes.find((c) => c.label === label);
+    const open = read.unclear.some((u) => u.label === label);
+    if (change && asked?.to === change.to) continue;
+    if (change && open) {
+      unclear = unclear.filter((u) => u.label !== label);
+      changes = [...changes, { ...change, inComment: true }];
+      continue;
+    }
+    if (!asked && !change) continue;
+    changes = changes.filter((c) => c.label !== label);
+    const value = (c: FoundChange) => withUnit(c.to, c.unit || undefined);
+    const why = !change ? 'A later comment says that this value is not wanted.' : asked ? `The description says ${value(asked)}, a later comment says ${value(change)}.` : `Only a comment speaks of it: ${value(change)}.`;
+    unclear = [...unclear, { label, why, quote }];
+  }
+  return { ...read, changes, unclear };
 }

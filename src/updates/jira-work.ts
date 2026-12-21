@@ -62,6 +62,8 @@ export interface JiraWork {
 
 /** Change requests answered on one page. */
 const MOST_REQUESTS = 40;
+/** Work items whose comments are read as well, the newest first. */
+const MOST_DISCUSSED = 100;
 
 const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
 
@@ -96,11 +98,12 @@ async function readRequest(
   catalogs: Catalog[],
   evidenceOf: (approvalId: string) => Promise<StoredEvidence>,
   issue: PlannedIssue,
+  comments: readonly string[],
   /** Approvals of the updates it ships with. They decide where the text fits several. */
   beside: ReadonlySet<string>,
 ): Promise<ReadRequest | null> {
   const nearest = [...catalogs].sort((a, b) => Number(beside.has(b.approval.id)) - Number(beside.has(a.approval.id)));
-  const { approvalId, read } = readAgainst(nearest, `${issue.summary}\n${issue.text}`, undefined, readForBraking);
+  const { approvalId, read } = readAgainst(nearest, { summary: issue.summary, text: issue.text, comments }, undefined, readForBraking);
   if (read.changes.length + read.unclear.length === 0) return null;
   const catalog = catalogs.find((c) => c.approval.id === approvalId)!;
   const change = read.unclear.length === 0 ? changeIn(read) : null;
@@ -143,7 +146,9 @@ export async function jiraWork(deps: AccessDeps, projectId: string | null, on: s
     const releases = new Set(issue.releases.map((r) => r.id));
     return new Set(planned.issues.filter((i) => i.releases.some((r) => releases.has(r.id))).flatMap((i) => tracked.get(i.id)?.approvalId ?? []));
   };
-  const read = await Promise.all(unknown.map((issue) => readRequest(catalogs, evidenceOf, issue, beside(issue))));
+  // The description alone is still worth an answer when the comments cannot be read.
+  const comments = unknown.length > 0 ? await deps.jira.commentsOf(unknown.slice(0, MOST_DISCUSSED).map((i) => i.id)).catch(() => new Map<string, string[]>()) : new Map<string, string[]>();
+  const read = await Promise.all(unknown.map((issue) => readRequest(catalogs, evidenceOf, issue, comments.get(issue.id) ?? [], beside(issue))));
   const requests = read.filter((r): r is ReadRequest => r !== null);
 
   const versions = new Map(planned.issues.flatMap((i) => i.releases.map((r) => [r.id, r] as const)));
