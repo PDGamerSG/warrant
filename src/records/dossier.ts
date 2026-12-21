@@ -5,8 +5,10 @@
 
 import type { Catalog } from '../approvals/catalog';
 import { SAMPLE_APPROVAL_ID } from '../approvals/subjects';
-import { ALL_GROUPS, GROUP_LABEL, caseLabel, groupOfCase } from '../engine/regulation';
-import type { Assumption, Build } from '../engine/types';
+import { influencesGroup } from '../engine/evaluate';
+import { ALL_GROUPS, GROUP_LABEL, REGULATIONS, caseLabel, groupOfCase } from '../engine/regulation';
+import type { Assumption, Build, ComponentDef } from '../engine/types';
+import { affectsWhat } from '../view/approval-view';
 import { withUnit } from '../view/format';
 import { notDecided } from '../view/not-decided';
 import { STATE_LABEL } from '../view/update-view';
@@ -81,6 +83,18 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
     (s) => `${item(s.component)?.label ?? s.component} ${s.from} to ${s.to}: ${s.byAccount ? 'a reviewer named in Warrant' : s.reviewer} stated on ${s.approvedAt} that nothing else in braking changed (${s.id}). ${s.basis}`,
   );
 
+  // Every value and component, not only the changed ones: the tests were driven with all of them.
+  const { groups } = REGULATIONS[catalog.approval.regulation];
+  const matters = (d: Pick<ComponentDef, 'influences'>) => groups.some((g) => influencesGroup(d.influences, g));
+  const software = [
+    ...catalog.parameters.map((def) => ({ def, was: withUnit(update.before.parameters[def.key], def.unit), is: withUnit(update.after.parameters[def.key], def.unit) })),
+    ...catalog.components.map((def) => ({ def, was: update.before.components[def.key] ?? '-', is: update.after.components[def.key] ?? '-' })),
+  ];
+  const aside = software.filter(({ def }) => !matters(def)).map(({ def }) => `${def.label}${def.declaration ? ` (${def.declaration.by}, ${def.declaration.date})` : ''}`);
+
+  let section = 0;
+  const heading = (text: string): DossierBlock => ({ kind: 'heading', text: `${(section += 1)}. ${text}` });
+
   const blocks: DossierBlock[] = [
     { kind: 'title', text: `Evidence dossier for software update ${record.updateId}` },
     { kind: 'text', text: summary, strong: true },
@@ -90,7 +104,7 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
     },
     ...(catalog.approval.id === SAMPLE_APPROVAL_ID ? [{ kind: 'text', strong: true, text: 'Sample data: the approval and every test result in this dossier are fictional.' } as const] : []),
 
-    { kind: 'heading', text: '1. The approval' },
+    heading('The approval'),
     {
       kind: 'table',
       head: ['', ''],
@@ -107,7 +121,7 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
       ],
     },
 
-    { kind: 'heading', text: '2. What changes' },
+    heading('What changes'),
     {
       kind: 'table',
       head: ['Value or component', 'Approved', 'New'],
@@ -117,7 +131,17 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
     ...[...declared, ...stated].map((text): DossierBlock => ({ kind: 'text', text })),
     { kind: 'text', text: `Reason given: ${answers.rationale}` },
 
-    { kind: 'heading', text: '3. The answer' },
+    heading('Hardware and software that influence braking'),
+    { kind: 'text', text: `Every value and version, also those that stay the same. The UN's Consolidated Resolution R.E.3 (Annex 7, paragraph 3) describes such a list for test reports.` },
+    {
+      kind: 'table',
+      head: ['Value or component', 'Approved', 'New', 'Matters to'],
+      widths: [0.36, 0.16, 0.2, 0.28],
+      rows: software.filter(({ def }) => matters(def)).map(({ def, was, is }) => [def.label, was, is === was ? 'the same' : is, affectsWhat(groups, def)]),
+    },
+    ...(aside.length > 0 ? [{ kind: 'text', text: `Declared to influence no braking test: ${aside.join('; ')}.` } as const] : []),
+
+    heading('The answer'),
     {
       kind: 'text',
       strong: true,
@@ -128,7 +152,7 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
       text: `The manufacturer says that the change ${answers.affectsType === 'yes' ? 'affects' : 'does not affect'} the approved type and that approval is ${answers.approvalSought === 'yes' ? 'sought' : 'not sought'}. Authority: ${AUTHORITY_LABEL[answers.authorityStatus]}${answers.authorityReference ? ` (${answers.authorityReference})` : ''}. Whether more tests are needed is for the authority to decide (${approval.regulation} 7.1.2).`,
     },
 
-    { kind: 'heading', text: '4. Every test and what it rests on' },
+    heading('Every test and what it rests on'),
     ...ALL_GROUPS.flatMap((group): DossierBlock[] => {
       const of = snapshot.cases.filter((c) => cases.has(c.caseId) && groupOfCase(cases.get(c.caseId)!) === group);
       return of.length === 0
@@ -147,7 +171,7 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
 
   if (used.size > 0) {
     blocks.push(
-      { kind: 'heading', text: '5. Assumptions it rests on' },
+      heading('Assumptions it rests on'),
       {
         kind: 'table',
         head: ['Assumption', 'Says that results do not change', 'Basis'],
@@ -160,7 +184,7 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
       },
     );
   }
-  blocks.push({ kind: 'heading', text: `${used.size > 0 ? 6 : 5}. Failed runs` });
+  blocks.push(heading('Failed runs'));
   blocks.push(
     failed.length === 0
       ? { kind: 'text', text: 'None among the runs that count for this software.' }
@@ -178,7 +202,7 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
         },
   );
   blocks.push(
-    { kind: 'heading', text: `${used.size > 0 ? 7 : 6}. Not decided by this assessment` },
+    heading('Not decided by this assessment'),
     ...questions.map((q): DossierBlock => ({ kind: 'text', text: `${q.title}: ${q.why}` })),
     ...(answers.checks ? [checksTable(answers.checks)] : []),
     { kind: 'text', text: `Looked at separately, in the manufacturer's words: ${answers.otherSystems}` },

@@ -35,7 +35,7 @@ The short version is in the [README](../README.md).
 - **Shows what would save runs:** one study over the changed value, the tests it would have to cover and the runs it saves.
 - **Saves the assessment** UN R156 asks for: scope, evidence, notification and authority status, with the full configuration before and after. It shows as out of date as soon as the update, the evidence or an assumption changes.
 - **Asks a second person.** Someone other than the author signs the assessment or objects to it. A stricter workflow rule waits for that signature.
-- **Makes the dossier for the Technical Service:** a PDF, on the work item or to save, with the change, the reports behind every test, the assumptions, every failed run and its cause, and what was not decided.
+- **Makes the dossier for the Technical Service:** a PDF, on the work item or to save, with the change, all software that influences braking, the reports behind every test, the assumptions, every failed run and its cause, and what was not decided.
 - **Moves on with the approval.** Once an extension is recorded as granted, new updates start from that software. Runs are still compared with the software they were driven on, so a chain of small steps never adds up unseen.
 - **Keeps the braking part of the RXSWIN register** (UN R156 7.1.2.3): the software behind every identification number, before and after each update.
 
