@@ -63,12 +63,13 @@ export function splitTable(text: string): string[][] | null {
 
 /**
  * Reads a pasted table. The header row is recognised by its first column name and may
- * be left out, if every column is there in the documented order.
+ * be left out, if every column is there in the documented order. `tail` is how many of the
+ * last columns may be missing then, all of them together.
  */
 export function parseTable<C extends string>(
   text: string,
   columns: readonly C[],
-  options: { max: number; empty: string; optional?: readonly C[] },
+  options: { max: number; empty: string; optional?: readonly C[]; tail?: number },
 ): Table<C> {
   const lines = linesOf(text);
   if (lines.length === 0) return { ok: false, errors: [options.empty] };
@@ -76,7 +77,8 @@ export function parseTable<C extends string>(
   const separator = separatorOf(lines[0]!);
   const first = splitLine(lines[0]!, separator).map((v) => v.toLowerCase());
   const hasHeader = first[0] === columns[0];
-  const header = hasHeader ? first : [...columns];
+  const short = columns.length - (options.tail ?? 0);
+  const header = hasHeader ? first : columns.slice(0, first.length === short ? short : columns.length);
   if (hasHeader) {
     const optional = options.optional ?? [];
     const errors = [

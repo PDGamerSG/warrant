@@ -27,9 +27,13 @@ export const RUN_COLUMNS = [
   'activation',
   'date',
   'source',
+  'brake_ttc_s',
+  'warning_ttc_s',
 ] as const;
 
 export type RunColumn = (typeof RUN_COLUMNS)[number];
+/** Measured times that a lab may leave out. They are the last columns. */
+export const OPTIONAL_RUN_COLUMNS: readonly RunColumn[] = ['brake_ttc_s', 'warning_ttc_s'];
 type Column = RunColumn;
 
 const BOOLEAN_CHECKS: Array<[Column, CheckId]> = [
@@ -50,6 +54,8 @@ const NUMBERS: Partial<Record<Column, [number, number]>> = {
   light_lux: [0, 200000],
   fuel_pct: [0, 100],
   impact_kph: [0, 200],
+  brake_ttc_s: [0, 20],
+  warning_ttc_s: [0, 20],
 };
 
 const SOURCE_REF = /^[A-Za-z0-9][A-Za-z0-9._-]{2,59}$/;
@@ -77,7 +83,7 @@ export const MAX_ROWS = 100;
  * but the list of what to correct, each with its row when there are several.
  */
 export function parseRunRows(text: string, ctx: ParseContext): ParsedRuns {
-  const table = parseTable(text, RUN_COLUMNS, { max: MAX_ROWS, empty: 'Paste at least one result row.' });
+  const table = parseTable(text, RUN_COLUMNS, { max: MAX_ROWS, empty: 'Paste at least one result row.', optional: OPTIONAL_RUN_COLUMNS, tail: OPTIONAL_RUN_COLUMNS.length });
   if (!table.ok) return table;
 
   const many = table.rows.length > 1;
@@ -150,6 +156,8 @@ function toRun(value: (c: Column) => string, ctx: ParseContext): ParsedRun {
   const lightLux = num('light_lux');
   const fuelPercent = num('fuel_pct');
   const impactSpeed = num('impact_kph');
+  const brakeStartTtcS = num('brake_ttc_s', true);
+  const warningTtcS = num('warning_ttc_s', true);
   // Stored as DECIMAL(5,1); a finer value would be rounded and could flip the impact check.
   if (impactSpeed !== null && !/^\d+(\.\d)?$/.test(value('impact_kph'))) {
     errors.push(`impact_kph: use at most one decimal place, got "${value('impact_kph')}".`);
@@ -184,6 +192,8 @@ function toRun(value: (c: Column) => string, ctx: ParseContext): ParsedRun {
     ambientC: ambientC!,
     lightLux: lightLux!,
     fuelPercent: fuelPercent!,
+    ...(brakeStartTtcS !== null && { brakeStartTtcS }),
+    ...(warningTtcS !== null && { warningTtcS }),
   };
   return {
     ok: true,
@@ -204,16 +214,15 @@ function toRun(value: (c: Column) => string, ctx: ParseContext): ParsedRun {
   };
 }
 
-/**
- * A header and one row for the demo: stationary 40 km/h at maximum mass on the given
- * build, every boolean check passed, but a 12 km/h impact where the limit is 0.
- */
-export function exampleFailedRow(opts: {
+interface ExampleOptions {
   buildId: string;
   date: string;
   vehicleVariant: string;
   testPlanRevision: string;
-}): string {
+}
+
+/** A header and one row on the given build: stationary car, 40 km/h, fully loaded, every check passed. */
+function exampleRow(opts: ExampleOptions, over: Partial<Record<Column, string>>): string {
   const row: Record<Column, string> = {
     case: 'stat-mm-40',
     build: opts.buildId,
@@ -230,14 +239,26 @@ export function exampleFailedRow(opts: {
     ambient_c: '16',
     light_lux: '23000',
     fuel_pct: '80',
-    impact_kph: '12',
+    impact_kph: '0',
     warning_timing: 'pass',
     warning_modes: 'pass',
     braking_demand: 'pass',
     activation: 'pass',
     date: opts.date,
-    // Numbered after the build, so each new revision can take its own sample run.
-    source: `SAMPLE-LAB-${/\d+$/.exec(opts.buildId)?.[0] ?? '0101'}`,
+    source: '',
+    brake_ttc_s: '',
+    warning_ttc_s: '',
+    ...over,
   };
   return `${RUN_COLUMNS.join(',')}\n${csvLine(RUN_COLUMNS.map((c) => row[c]))}`;
 }
+
+/** Numbered after the build, so each new revision can take its own sample run. */
+const numbered = (name: string, buildId: string) => `${name}-${/\d+$/.exec(buildId)?.[0] ?? '0101'}`;
+
+/** A failed run for the demo: a 12 km/h impact where the limit is 0. */
+export const exampleFailedRow = (opts: ExampleOptions): string => exampleRow(opts, { impact_kph: '12', source: numbered('SAMPLE-LAB', opts.buildId) });
+
+/** A passed run for the demo that names the new software, but braked when the approved one does. */
+export const exampleOldSoftwareRow = (opts: ExampleOptions): string =>
+  exampleRow(opts, { case: 'mov-mm-30', subject_kph: '30.6', target_kph: '19.4', brake_ttc_s: '1.21', warning_ttc_s: '2.02', source: numbered('SAMPLE-TRACK-OLD', opts.buildId) });

@@ -66,6 +66,9 @@ export interface Declaration {
   basis: string;
 }
 
+/** What a lab measures of a value on the track: how long before impact braking begins, or the warning comes. */
+export type MeasuredAs = 'brake-start' | 'warning';
+
 export interface ParameterDef {
   key: string;
   /** Plain name, such as "Brake threshold". */
@@ -78,6 +81,8 @@ export interface ParameterDef {
   regulations?: string[];
   /** True when the parameter bounds where the function activates (for example maximum activation speed). */
   boundsActivation?: boolean;
+  /** Set for a time before impact that a lab can measure (src/evidence/software-doubt.ts). */
+  measuredAs?: MeasuredAs;
 }
 
 export interface ComponentDef {
@@ -123,6 +128,10 @@ export interface MeasuredSetup {
   ambientC: number;
   lightLux: number;
   fuelPercent: number;
+  /** Time to collision when braking began, seconds, if the lab recorded it. */
+  brakeStartTtcS?: number;
+  /** Time to collision when the driver was warned, seconds, if the lab recorded it. */
+  warningTtcS?: number;
 }
 
 export interface CheckResult {

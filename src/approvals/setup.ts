@@ -4,7 +4,7 @@
 
 import { evaluateUpdate } from '../engine/evaluate';
 import { ALL_GROUPS, caseLabel, casesFor } from '../engine/regulation';
-import { AEB, type Build, type ComponentDef, type ParamValue, type TestGroup, type VehicleCategory } from '../engine/types';
+import { AEB, type Build, type ComponentDef, type MeasuredAs, type ParamValue, type TestGroup, type VehicleCategory } from '../engine/types';
 import { parseRunRows } from '../evidence/run-row';
 import { isRealDate, parseTable, type TableRow } from '../evidence/table';
 import { createIssueOnce, type CreateOnceDeps } from '../jira/create-once';
@@ -28,10 +28,11 @@ export const SOFTWARE_COLUMNS = [
   'declared_on',
   'basis',
   'also_serves',
+  'measured_as',
 ] as const;
 type Column = (typeof SOFTWARE_COLUMNS)[number];
 
-const OPTIONAL: Column[] = ['unit', 'lowest', 'highest', 'step', 'limits_speed', 'meaning', 'declared_by', 'declared_on', 'basis', 'also_serves'];
+const OPTIONAL: Column[] = ['unit', 'lowest', 'highest', 'step', 'limits_speed', 'meaning', 'declared_by', 'declared_on', 'basis', 'also_serves', 'measured_as'];
 
 export interface ApprovalDraft {
   name: string;
@@ -58,6 +59,8 @@ export interface ApprovalCheck {
 }
 
 export type CheckedApproval = { ok: true; catalog: Catalog; check: ApprovalCheck } | { ok: false; errors: string[] };
+
+const MEASURED: Record<string, MeasuredAs | undefined> = { brake_start: 'brake-start', warning: 'warning' };
 
 const KEY = /^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/;
 const BUILD = /^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$/;
@@ -136,8 +139,13 @@ function parseItem(row: TableRow<Column>, today: string): { ok: true; item: Item
     ...(regulations && regulations.length > 0 && { regulations }),
   };
 
+  const asked = v('measured_as').toLowerCase().replace('-', '_');
+  const measuredAs = MEASURED[asked];
+  if (asked && !measuredAs) errors.push(`measured_as: expected brake_start or warning, got "${v('measured_as')}".`);
+
   const raw = v('value');
   if (kind === 'component') {
+    if (measuredAs) errors.push('measured_as: only a value can be measured, not a component.');
     if (!VERSION.test(raw)) errors.push('value: a component needs a version such as 4.1.0, without spaces.');
     return errors.length > 0 ? { ok: false, errors } : { ok: true, item: { kind: 'component', def: common, value: raw } };
   }
@@ -147,6 +155,8 @@ function parseItem(row: TableRow<Column>, today: string): { ok: true; item: Item
   const numeric = Number.isFinite(n);
   const limits = v('limits_speed').toLowerCase();
   if (limits && limits !== 'yes' && limits !== 'no') errors.push(`limits_speed: expected yes or no, got "${v('limits_speed')}".`);
+
+  if (measuredAs && (!numeric || unit !== 's')) errors.push('measured_as: only a time before impact, in s, can be measured this way.');
 
   let tryable: CatalogParameter['tryable'];
   if (numeric && influences && influences.length > 0) {
@@ -167,7 +177,7 @@ function parseItem(row: TableRow<Column>, today: string): { ok: true; item: Item
     ok: true,
     item: {
       kind: 'value',
-      def: { ...common, unit, ...(limits === 'yes' && { boundsActivation: true }), ...(tryable && { tryable }) },
+      def: { ...common, unit, ...(limits === 'yes' && { boundsActivation: true }), ...(tryable && { tryable }), ...(measuredAs && { measuredAs }) },
       value: numeric ? n : raw,
     },
   };

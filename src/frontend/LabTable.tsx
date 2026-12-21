@@ -29,6 +29,8 @@ const COLUMN_LABEL: Record<RunColumn, string> = {
   activation: 'Active in its speed range',
   date: 'Date',
   source: 'Lab report number',
+  brake_ttc_s: 'Time to collision when braking began, s (optional)',
+  warning_ttc_s: 'Time to collision at the warning, s (optional)',
 };
 
 const SAME = 'same';

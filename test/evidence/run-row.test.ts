@@ -105,6 +105,17 @@ describe('pasted result row', () => {
     expect(errorsOf(text)).toEqual(expect.arrayContaining(['Missing column: impact_kph.', 'Unknown column: impact.']));
   });
 
+  it('takes the measured times, and does without them, with a header or not', () => {
+    const times = parseRunRow(csv({ brake_ttc_s: '1.08', warning_ttc_s: '1.9' }), ctx);
+    expect(times.ok && times.run.setup).toMatchObject({ brakeStartTtcS: 1.08, warningTtcS: 1.9 });
+    const none = parseRunRow(csv(), ctx);
+    expect(none.ok && 'brakeStartTtcS' in none.run.setup).toBe(false);
+    expect(parseRunRow(csv({}, false).replace(/,,$/, ''), ctx).ok).toBe(true);
+    const without = csv().replace(',brake_ttc_s,warning_ttc_s', '').replace(/,,$/, '');
+    expect(parseRunRow(without, ctx).ok).toBe(true);
+    expect(errorsOf(csv({ brake_ttc_s: 'early' }))).toEqual(['brake_ttc_s: expected a number from 0 to 20, got "early".']);
+  });
+
   it('counts values in a row without a header', () => {
     expect(errorsOf(csv({}, false).replace(',SAMPLE-LAB-0101', ''))).toEqual([
       `Expected ${RUN_COLUMNS.length} values in the documented order, found ${RUN_COLUMNS.length - 1}.`,

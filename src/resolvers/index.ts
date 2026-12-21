@@ -16,7 +16,7 @@ import { importRuns, updateOfBuild } from '../evidence/import';
 import { attachSheet, readResultFile, resultFiles } from '../evidence/files';
 import { recordResolution } from '../evidence/resolve';
 import { exampleLabTable } from '../evidence/lab-table';
-import { exampleFailedRow, parseRunRows } from '../evidence/run-row';
+import { exampleFailedRow, exampleOldSoftwareRow, parseRunRows } from '../evidence/run-row';
 import { ForgeJira } from '../jira/forge-jira';
 import { runPreflight } from '../jira/preflight';
 import { saveAssessment } from '../records/assessment';
@@ -188,6 +188,13 @@ function pageOf(result: UpdateResult, input: EvaluateInput, catalog: Catalog) {
   };
 }
 
+/** Rows a judge or a new user can try on the sample. */
+function examplesFor(buildId: string) {
+  const { vehicleVariant, testPlanRevision } = SAMPLE_CATALOG.approval;
+  const row = { buildId, date: today(), vehicleVariant, testPlanRevision };
+  return { examples: { failed: exampleFailedRow(row), labTable: exampleLabTable(row), oldSoftware: exampleOldSoftwareRow(row) } };
+}
+
 resolver.define(
   'getUpdateReview',
   guarded(async ({ payload, context }) => {
@@ -243,15 +250,7 @@ resolver.define(
           : null,
       assumptions: toAssumptionRows(catalog, stored, result, input.asOf),
       records: toRecordViews(records, review, signatures).map((r) => ({ ...r, mine: r.reviewer === d.actor })),
-      ...(catalog.approval.id === SAMPLE_APPROVAL_ID && {
-        example: exampleFailedRow({
-          buildId: review.revision.buildId,
-          date: today(),
-          vehicleVariant: catalog.approval.vehicleVariant,
-          testPlanRevision: catalog.approval.testPlanRevision,
-        }),
-        exampleTable: exampleLabTable({ buildId: review.revision.buildId, date: today() }),
-      }),
+      ...(catalog.approval.id === SAMPLE_APPROVAL_ID && examplesFor(review.revision.buildId)),
       tasks: Object.fromEntries(
         tasks
           .filter((t) => issues.has(t.issueId))
@@ -473,7 +472,7 @@ resolver.define(
     const rows = parseRunRows(request.text, { cases: catalog.approval.cases, builds, today: today() });
     const reviewer = await reviewerOfEvidence(d, request.updateId, rows.ok ? rows.runs.map((r) => r.buildId) : []);
     if (!reviewer.ok) return { ok: false, errors: [reviewer.error] };
-    return importRuns(d, catalog, request.text);
+    return importRuns(d, catalog, request.text, request);
   }),
 );
 

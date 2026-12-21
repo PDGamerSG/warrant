@@ -12,6 +12,7 @@ Warrant also creates Jira work items when you ask it to. Those belong to your Ji
 
 - **Approvals you set up:** the vehicle variant, the test plan, the software values, the test runs and the names you give in `declared_by`, and the account ID of the person who set it up.
 - **Assumptions:** the range, the cases, the basis, and the account IDs of the people who added or withdrew them.
+- **The pace of a team:** how many runs it drives in a day and how many working days follow, for each approval.
 - **Software updates and revisions:** the changed values, the build, the Jira work item, and the Atlassian account ID of the person who saved each revision.
 - **Test results and resolutions:** the rows and notes people enter, and the account ID of the person who recorded a resolution.
 - **Assessments:** the answers, the evidence behind them, and the account ID of the person who saved them.

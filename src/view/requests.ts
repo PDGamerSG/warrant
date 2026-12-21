@@ -55,15 +55,15 @@ export function parseConfirmRequest(payload: unknown): ConfirmRequestResult {
 
 const knownUpdate = (v: unknown) => (isUpdateId(v) ? v : undefined);
 
-export type ImportRequestResult = { ok: true; updateId: string; text: string } | { ok: false; error: string };
+export type ImportRequestResult = { ok: true; updateId: string; text: string; softwareConfirmed: boolean } | { ok: false; error: string };
 
 export function parseImportRequest(payload: unknown): ImportRequestResult {
-  const { text, updateId } = (payload ?? {}) as { text?: unknown; updateId?: unknown };
+  const { text, updateId, softwareConfirmed } = (payload ?? {}) as { text?: unknown; updateId?: unknown; softwareConfirmed?: unknown };
   const id = knownUpdate(updateId);
   if (!id) return { ok: false, error: 'The update being reviewed is missing. Reload the page.' };
   if (typeof text !== 'string' || text.trim() === '') return { ok: false, error: 'Paste at least one result row.' };
   if (text.length > 40_000) return { ok: false, error: 'That is too long. Paste at most 100 rows at once.' };
-  return { ok: true, updateId: id, text };
+  return { ok: true, updateId: id, text, softwareConfirmed: softwareConfirmed === true };
 }
 
 const RESOLUTION_KINDS = ['setup-fault', 'accepted-explanation'] as const;
