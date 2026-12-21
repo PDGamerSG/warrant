@@ -474,7 +474,7 @@ describe('a change request in plain words', () => {
     const f = await loaded();
     const issue = f.jira.write('Brake a little later', 'Lower the brake threshold by 0.1 s.');
     expect(await assessChange(f.deps, from(issue.key))).toEqual({
-      error: 'Warrant could not read a new value with certainty. Brake threshold: The text gives a difference, not the new value. Ask the user for the new value and pass it as the change, such as "brake threshold 1.1 s".',
+      error: 'Warrant could not read a new value with certainty. Brake threshold: The text gives a difference, not the new value. From the approved 1.2 s it would be 1.1 s. Ask the user for the new value and pass it as the change, such as "brake threshold 1.1 s".',
     });
     const other = f.jira.write('Buy coffee');
     expect(await assessChange(f.deps, from(other.key))).toEqual({

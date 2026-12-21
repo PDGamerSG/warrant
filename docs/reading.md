@@ -1,0 +1,37 @@
+# How well a change request is read
+
+Warrant reads a new value out of the title, the description and the comments of a Jira work item, by fixed rules and without a language model. This page says how often that goes wrong.
+
+## The rule
+
+A value is taken only when a sentence gives it clearly **and** nothing else in the request speaks against it. Otherwise Warrant asks, and quotes the sentence that made it ask. Among the things that speak against a value:
+
+- another number further down, or in a comment
+- a condition, a question, an idea, a list of values to try
+- "do not take that one", "nothing to do on our side", "rejected"
+- a report of what was driven, a test order, a default of the supplier, another vehicle
+- the opposite of what the text wants: *the car should brake earlier* with a value that makes it brake later
+
+A difference such as "0.1 s later than today" is a question too, and it names the value it would lead to.
+
+## The test
+
+Three sets of change requests were generated from nothing but the list of values and their meaning. Whoever wrote them had no access to the reader, to its tests or to the earlier sets. Each request came with the answer a careful person would give. After each set we fixed the kinds of mistakes it showed, and only then opened the next one. The first run of each set is what counts, because the rules had never met those texts.
+
+| First run on | Requests | A wrong value taken | A value or an open question passed over | Exactly the answer of a careful person |
+|---|---|---|---|---|
+| Set 1, the reader before this work | 60 | 12 requests (20 %) | 13 | 29 |
+| Set 2 | 80 | 6 (7.5 %) | 6 | 43 |
+| Set 3 | 100 | 5 (5 %) | 6 | 55 |
+
+Most of the rest are questions that a careful person would not have needed to ask, for example because a later comment settles the value in other words. A question costs a minute. A wrong value would cost a wrong answer.
+
+Since then the rules have been fixed for the third set as well. All 240 requests now run with the other tests, with no wrong value and nothing passed over, but that says little: these texts are known now. **For new texts, expect a wrong value in about one of twenty requests of this kind.** They are harder than most: many were written to be ambiguous, corrected or withdrawn.
+
+## What follows from it
+
+- Warrant always shows the sentence a value came from, beside the answer.
+- Reading a work item decides nothing. A person confirms before it becomes an update, and checks the values again in the assessment.
+- The comment that an automation rule writes names that sentence too, so that a wrong reading is visible in the work item.
+
+The texts are in [`test/updates/requests`](../test/updates/requests), the scoring is in [`request-sets.test.ts`](../test/updates/request-sets.test.ts), and the reader is in [`read-change.ts`](../src/updates/read-change.ts) and [`doubts.ts`](../src/updates/doubts.ts).

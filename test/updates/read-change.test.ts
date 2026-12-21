@@ -36,7 +36,7 @@ describe('reading a change out of a work item', () => {
   });
 
   it.each([
-    ['a relative change', 'Lower the brake threshold by 0.1 s.', 'The text gives a difference, not the new value.'],
+    ['a relative change', 'Lower the brake threshold by 0.1 s.', 'The text gives a difference, not the new value. From the approved 1.2 s it would be 1.1 s.'],
     ['several numbers', 'Brake threshold 1.0, 1.1 or 1.15 s', 'The text gives several values.'],
     ['a range', 'Try a brake threshold between 1.0 and 1.15 s', 'The text gives several values.'],
     ['no number', 'The brake threshold should be lower.', 'The text gives no value.'],
