@@ -1,6 +1,6 @@
 # Twelve questions and eight work items for the agent
 
-On 21 December 2026 we wrote down twelve questions and the right answers, taken from the Warrant page, and then asked the agent on our demo site. Ten answers were right the first time. Two were not. We changed the app, not the question, and asked again.
+On 21 December 2026 we wrote down twelve questions and the right answers, taken from the Warrant page, and then asked the agent on our demo site. Nine answers were right the first time and two were not. Rovo itself refused the last question before the agent saw it. For the two we changed the app, not the question, and asked again.
 
 The state: U-102 is the brake threshold of the sample car, 1.2 s to 1.1 s, in release 2027.01. TD-38 warns the driver at 2.2 s instead of 2.0 s, in the same release, not assessed. U-101 changes the media app. U-111 is the brake threshold of a sample truck, 1.6 s to 1.5 s.
 

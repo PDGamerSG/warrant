@@ -1,16 +1,16 @@
 # Judge guide
 
-**One minute, nothing to install:** the [browser preview](preview/README.md) has the main idea. One change costs half the tests, another costs none, and in one car they cost all of them.
+**One minute, nothing to install:** [open the preview in your browser](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html). It has the main idea. One change costs half the tests, another costs none, and in one car they cost all of them.
 
-**Four minutes:** parts 1 to 4, in your own Jira Cloud site. **The rest,** parts 5 to 8, follows what a team does next. The installation link is in the Devpost submission. All test results in the app are fictional and labelled SAMPLE. The numbers below are checked by [`test/judge-path.test.ts`](test/judge-path.test.ts).
+**Four minutes:** parts 1 to 4, in your own Jira Cloud site. **The rest,** parts 5 to 8, follows what a team does next. The installation link is in the Devpost submission. All test results in the app are fictional and labelled SAMPLE. [`test/judge-path.test.ts`](test/judge-path.test.ts) follows the numbers below.
 
 | Criterion | Look here in the app | Evidence in this repository |
 |---|---|---|
 | Technological implementation | Part 7: assign a work item to the agent. It gives the numbers of the page, because both ask the same function | [A second implementation](test/reference), [31 planted mistakes](scripts/seeded-mistakes.mjs), [architecture](docs/architecture.md) |
-| Design | Part 4, step 2: the answer is on the work item before anybody opens the app | [A picture of each screen](docs/features.md) |
-| Potential impact | Part 2: 9 new runs instead of 20 | [CLAIMS.md](CLAIMS.md): how often recalls are fixed with software, and what a test programme costs |
+| Design | Part 4, step 2: the answer is on the work item before anybody opens the app | [Pictures of the main screens](docs/features.md) |
+| Potential impact | Part 2: 9 new runs instead of 20 | [CLAIMS.md](CLAIMS.md): how many recalls are fixed with software, and what a test programme costs |
 | Innovation | Part 4: two updates that are fine alone lose every test in one car | [The evidence rule](docs/evidence-rule.md) |
-| Presentation | The [browser preview](preview/README.md), then parts 1 to 4 | [What is not shown](docs/limits.md), [how often it misreads](docs/reading.md), [the agent's wrong answers](docs/agent-check.md) |
+| Presentation | The [browser preview](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html), then parts 1 to 4 | [What is not shown](docs/limits.md), [how often it misreads](docs/reading.md), [the agent's wrong answers](docs/agent-check.md) |
 
 ## 1. Set up (one minute)
 
@@ -67,7 +67,7 @@ Work items that Warrant does not track always pass. A second rule, *… complete
 4. Fill in the sample failed run and add it: 12 km/h impact, limit 0. *Stationary car, 40 km/h, fully loaded* goes **on hold**, and the total rises to **10** new runs.
 5. Open its **Details** and record the cause. The hold ends, but the test still needs two runs: a run on the new value failed, so the assumption no longer carries it.
 6. Open **Assessment**, press **Fill in sample answers** and save. The sample leaves one check open on purpose, and the saved assessment says so. The card below offers the dossier for the Technical Service as a PDF, to save or to attach to the work item. You saved it, so Warrant asks for **someone else** to sign it. Then save another value: the assessment shows as out of date.
-7. Open any of the created work items. The **Warrant** panel shows the state of the update or test. In a narrow view, Jira folds it under **Apps**.
+7. Open any of the created work items. The **Warrant** panel shows the state of the update or test.
 
 To check that an assessment was not changed: **Attach as a file to verify** puts the file on the work item and its SHA-256 in a comment beside it. Then run `node scripts/verify-assessment.mjs U-102-A1.json <SHA-256 from the comment>`.
 
@@ -77,7 +77,7 @@ To check that an assessment was not changed: **Attach as a file to verify** puts
 
 Needs Rovo on the site.
 
-**Give it a work item.** Create one that says *Change the brake threshold from 1.2 s to 1.1 s* and set its assignee to **Warrant**. After about half a minute its answer waits under **Agent sessions** on the work item: 5 of 10 tests, 9 new runs. Press **Continue** to answer it.
+**Give it a work item.** Create one that says *Change the brake threshold from 1.2 s to 1.1 s* and set its assignee to **Warrant**. After about half a minute its answer waits under **Agent sessions** on the work item: 5 of 10 tests, 9 new runs. After part 6 it says 10, because the results you added there count here too. Press **Continue** to answer it.
 
 **Or ask it.** Press **Ask the Warrant agent** on the page, or open the agent:
 

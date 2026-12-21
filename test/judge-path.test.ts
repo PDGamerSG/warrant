@@ -83,6 +83,10 @@ describe('the judge path', () => {
     for (const key of [issueKey, u102.issueKey]) jira.byKey(key).fields.fixVersions = [{ id: '1', name: '2027.01' }];
     expect((await jiraWork(deps, null)).releases).toMatchObject([{ name: '2027.01', approvals: [{ updateIds: ['U-102', 'U-103'], kept: 0, runsNeeded: 20, lost: 5 }], notAssessed: [] }]);
 
+    // 7, before anything was added: the work item assigned to the agent.
+    const later = { parameters: { 'aeb.ttc_brake_s': 1.1 }, components: {} };
+    expect(await tryChange(deps, SAMPLE_CATALOG, later)).toMatchObject({ kept: 5, total: 10, runsNeeded: 9 });
+
     // 6. Act on it
     const before = jira.issues.length;
     await confirmTasks(deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: await taskable() });
@@ -146,6 +150,7 @@ describe('the judge path', () => {
     expect(toRecordViews(await store.listRecords('U-102'), await review())[0]!.status).toBe('out-of-date');
 
     // 7. Ask Rovo
+    expect(await tryChange(deps, SAMPLE_CATALOG, later)).toMatchObject({ runsNeeded: 10 });
     expect(await previewChange(deps, { update: 'U-102', value: '1.15 s' })).toMatchObject({
       supportedCases: { preview: 5 },
       newRunsNeeded: { preview: 10 },

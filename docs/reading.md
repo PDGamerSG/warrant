@@ -18,7 +18,7 @@ A difference such as "0.1 s later than today" is a question too, and it names th
 
 ## The test
 
-Four sets of change requests were generated from nothing but the list of values and their meaning. Whoever wrote them had no access to the reader, to its tests or to the earlier sets. Each request came with the answer a careful person would give. After each set we fixed the kinds of mistakes it showed, and only then opened the next one. The first run of each set is what counts, because the rules had never met those texts.
+Four sets of change requests were made up by a language model from nothing but the list of values and their meaning. It had no access to the reader, to its tests or to the earlier sets. Each request came with the answer a careful person would give. After each set we fixed the kinds of mistakes it showed, and only then opened the next one. The first run of each set is what counts, because the rules had never met those texts.
 
 | First run on | Requests | A wrong value taken | A value or an open question passed over | Exactly the answer of a careful person |
 |---|---|---|---|---|
@@ -26,6 +26,8 @@ Four sets of change requests were generated from nothing but the list of values 
 | Set 2 | 80 | 6 (7.5 %) | 6 | 43 |
 | Set 3 | 100 | 5 (5 %) | 6 | 55 |
 | Set 4 | 100 | 5 (5 %) | 10 | 67 |
+
+To repeat a first run, score the set in [`test/updates/requests/`](../test/updates/requests) with the reader of that commit: set 1 at `09d9bba`, set 2 at `87be97b`, set 3 at `0baba38`, set 4 at `4492c8b`. [`request-sets.test.ts`](../test/updates/request-sets.test.ts) has the scoring.
 
 Most of the rest are questions that a careful person would not have needed to ask, for example because a later comment settles the value in other words. A question costs a minute. A wrong value would cost a wrong answer.
 
