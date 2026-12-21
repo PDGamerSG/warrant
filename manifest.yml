@@ -117,7 +117,48 @@ modules:
         - compare-ways
         - check-release
         - assess-change
+  automation:actionProvider:
+    - key: warrant-automation
+      actions:
+        - comment-on-change
   action:
+    - key: comment-on-change
+      name: Assess braking tests and comment
+      function: fn-rule-step
+      actionVerb: CREATE
+      description: >-
+        Reads the software change in a work item and comments which UN R152 braking tests still count. Writes nothing when no
+        braking value is named.
+      config:
+        resource: rule-step
+        render: native
+      inputs:
+        workItem:
+          title: Work item
+          type: string
+          required: true
+          description: The work item key. In a rule, {{issue.key}} is the work item the rule runs on.
+      outputs:
+        status:
+          description: answered, value-needed, no-braking-change or tracked
+          type: string
+          nullable: false
+        headline:
+          description: The answer in one sentence
+          type: string
+          nullable: false
+        newRuns:
+          description: New test runs needed
+          type: integer
+          nullable: false
+        commented:
+          description: Whether a comment was written
+          type: boolean
+          nullable: false
+      outputContext:
+        entityName: brakingTests
+        outputType: OBJECT
+        outputDomain: jira
     - key: list-updates
       name: List software updates
       function: fn-list-updates
@@ -397,6 +438,8 @@ modules:
       handler: index.planRetestTasksAction
     - key: fn-create-tasks
       handler: index.createRetestTasksAction
+    - key: fn-rule-step
+      handler: index.ruleStepAction
 resources:
   - key: main
     path: src/frontend/index.tsx
@@ -406,6 +449,8 @@ resources:
     path: src/frontend/assess.tsx
   - key: widget
     path: src/frontend/widget.tsx
+  - key: rule-step
+    path: src/frontend/rule-step.tsx
   - key: agent
     path: src/rovo
   - key: icons

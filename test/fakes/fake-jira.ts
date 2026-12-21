@@ -172,6 +172,10 @@ export class FakeJira implements JiraPort {
     return { issues, more: false };
   }
 
+  async readProperty(issueId: string, key: string): Promise<unknown> {
+    return this.issues.find((i) => i.id === issueId && !this.deleted.has(i.id))?.properties[key] ?? null;
+  }
+
   async setProperty(issueId: string, key: string, value: unknown): Promise<void> {
     const issue = this.issues.find((i) => i.id === issueId && !this.deleted.has(i.id));
     if (!issue) throw new JiraError('Issue does not exist', 404, false);

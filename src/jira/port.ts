@@ -109,6 +109,8 @@ export interface JiraPort {
   readText(issueIdOrKey: string): Promise<IssueText | null>;
   /** Work items in these spaces that are planned for a fix version not out yet, as far as the signed-in user can open them. */
   planned(projectIds: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }>;
+  /** One property of an issue, or null when it has none. */
+  readProperty(issueId: string, key: string): Promise<unknown>;
   /** Writes one property of an existing issue. */
   setProperty(issueId: string, key: string, value: unknown): Promise<void>;
   /** Whether the signed-in user may edit the issue. */

@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { exampleApproval } from '../../src/approvals/example';
+import { createApproval } from '../../src/approvals/setup';
+import { loadSample } from '../../src/sample/loader';
+import { ruleStep } from '../../src/updates/rule-step';
+import { PLAN, fakeDeps } from '../fakes/deps';
+
+describe('the step in a Jira automation rule', () => {
+  let f: ReturnType<typeof fakeDeps>;
+  beforeEach(async () => {
+    f = fakeDeps();
+    await loadSample(f.deps, PLAN);
+  });
+
+  it('answers a new change request in a comment, with the sentence it read', async () => {
+    const issue = f.jira.write('Brake later', 'Change the brake threshold from 1.2 s to 1.1 s.');
+    expect(await ruleStep(f.deps, issue.key)).toEqual({
+      status: 'answered',
+      headline: '5 of 10 tests still count: drive 9 new runs, not 20',
+      newRuns: 9,
+      commented: true,
+    });
+    expect(issue.comments).toHaveLength(1);
+    const [comment] = issue.comments;
+    expect(comment).toContain('5 of 10 tests still count: drive 9 new runs, not 20');
+    expect(comment).toContain('“Change the brake threshold from 1.2 s to 1.1 s”');
+    expect(comment).toContain('Moving car, 60 km/h, fully loaded');
+    expect(comment).toContain('Not decided here: false reactions');
+    expect(comment).toContain('fictional');
+    // Everyone who sees the work item sees the comment, so it names no lab report and no other update.
+    expect(comment).not.toMatch(/LAB-|U-10\d/);
+  });
+
+  it('stays silent on a work item that names no braking value', async () => {
+    const issue = f.jira.write('New theme for the radio', 'Dark mode by default.');
+    expect(await ruleStep(f.deps, issue.key)).toEqual({ status: 'no-braking-change', headline: 'This work item names no braking value of an approval.', newRuns: 0, commented: false });
+    expect(issue.comments).toEqual([]);
+  });
+
+  it('asks for the value when the text leaves it open', async () => {
+    const issue = f.jira.write('Lower the brake threshold', 'By 0.1 s, please.');
+    expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'value-needed', newRuns: 0, commented: true });
+    expect(issue.comments[0]).toContain('Brake threshold');
+    expect(issue.comments[0]).toContain('such as “brake threshold from 1.2 s to 1.1 s”');
+  });
+
+  it('does not repeat a comment while the answer is the same', async () => {
+    const issue = f.jira.write('Brake later', 'Change the brake threshold from 1.2 s to 1.1 s.');
+    await ruleStep(f.deps, issue.key);
+    expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'answered', commented: false });
+    expect(issue.comments).toHaveLength(1);
+    issue.fields.summary = 'Brake later, now with 1.0 s';
+    issue.fields.description = { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Change the brake threshold from 1.2 s to 0.9 s.' }] }] };
+    expect(await ruleStep(f.deps, issue.key)).toMatchObject({ newRuns: 20, commented: true });
+    expect(issue.comments).toHaveLength(2);
+  });
+
+  it('gives the state of an update that is tracked, and leaves the panel to show it', async () => {
+    const { issueKey } = (await f.store.getUpdate('U-102'))!;
+    expect(await ruleStep(f.deps, issueKey)).toMatchObject({ status: 'tracked', newRuns: 9, commented: false });
+    expect(f.jira.byKey(issueKey).comments).toEqual([]);
+  });
+
+  it('answers for every approval that has the value, the own ones first', async () => {
+    const made = await createApproval(f.deps, PLAN, exampleApproval(), '2026-12-19', null);
+    if (!made.ok) throw new Error('errors' in made ? made.errors.join() : 'no approval');
+    const issue = f.jira.write('Warn later', 'Change the warning lead time to 2.4 s.');
+    expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'answered', newRuns: 44 });
+    const [comment] = issue.comments;
+    expect(comment!.split('\n').filter((l) => /tests? still count/i.test(l)).slice(1)).toEqual([
+      'Sample N1 van AEBS approval (fictional): No test still counts: drive all 44 runs again.',
+      'Sample M1 AEBS approval (fictional): All 10 tests still count.',
+    ]);
+  });
+
+  it('does not use the sample where nobody loaded it', async () => {
+    f = fakeDeps();
+    const issue = f.jira.write('Brake later', 'Change the brake threshold from 1.2 s to 1.1 s.');
+    expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'no-braking-change', commented: false });
+  });
+
+  it('fails in words for a work item the user of the rule cannot open', async () => {
+    await expect(ruleStep(f.deps, 'KAN-999')).rejects.toThrow('KAN-999');
+  });
+});

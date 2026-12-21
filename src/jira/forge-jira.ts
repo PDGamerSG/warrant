@@ -255,6 +255,15 @@ export class ForgeJira implements JiraPort {
     return { issues, more: nextPageToken !== undefined };
   }
 
+  async readProperty(issueId: string, key: string): Promise<unknown> {
+    try {
+      return (await call<{ value?: unknown }>('GET', route`/rest/api/3/issue/${issueId}/properties/${key}`)).value ?? null;
+    } catch (error) {
+      if (error instanceof JiraError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
   async setProperty(issueId: string, key: string, value: unknown): Promise<void> {
     await call('PUT', route`/rest/api/3/issue/${issueId}/properties/${key}`, value);
   }

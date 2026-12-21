@@ -10,6 +10,7 @@ export {
   mapParameterAction,
   planRetestTasksAction,
   previewChangeAction,
+  ruleStepAction,
   testPlanAction,
   trackChangeAction,
   updateEvidenceAction,
