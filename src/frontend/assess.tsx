@@ -7,7 +7,7 @@ import { router, view } from '@forge/bridge';
 import type { WorkItemReading } from '../updates/work-item';
 import type { ApprovalView } from '../view/approval-view';
 import { api, failed, message, type ApprovalSummary, type ChangeEdits } from './api';
-import { ChangeFields, ReadFrom, TrialAnswer, editsOf, useTrial } from './ChangeForm';
+import { ChangeFields, ReadFrom, TrialAnswer, UnclearChecked, editsOf, useTrial } from './ChangeForm';
 
 function App() {
   const project = (useProductContext()?.extension as { project?: { key?: string } } | undefined)?.project?.key;
@@ -16,6 +16,7 @@ function App() {
   const [approval, setApproval] = useState<ApprovalView | null>(null);
   const [change, setChange] = useState<ChangeEdits | null>(null);
   const [editing, setEditing] = useState(false);
+  const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<string | null>(null);
@@ -33,6 +34,7 @@ function App() {
         return;
       }
       setReading(r);
+      setChecked(false);
       if (r.tracked) return;
       setChange(editsOf(r.approvalId, r.read));
       setEditing(r.read.changes.length === 0 || r.read.unclear.length > 0);
@@ -128,8 +130,9 @@ function App() {
             </>
           )}
           {editing && approval && change && <ChangeFields approval={approval} change={change} onChange={setChange} prefix="assess" />}
+          <UnclearChecked read={reading.read} checked={checked} onChange={setChecked} />
           <ButtonGroup label="What to do with the answer">
-            <Button appearance="primary" onClick={() => void track()} isDisabled={busy || !trial || !reading.canEdit}>
+            <Button appearance="primary" onClick={() => void track()} isDisabled={busy || deciding || !trial || !reading.canEdit || (reading.read.unclear.length > 0 && !checked)}>
               {busy ? 'Saving…' : `Track ${reading.issue.key} in Warrant`}
             </Button>
             {!editing && <Button onClick={() => setEditing(true)}>Correct the values</Button>}

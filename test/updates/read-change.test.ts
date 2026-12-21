@@ -48,6 +48,37 @@ describe('reading a change out of a work item', () => {
     expect(r.unclear).toMatchObject([{ label: 'Brake threshold', why }]);
   });
 
+  it.each([
+    ['a number of something else', 'Brake threshold study, phase 1', 'The text gives no value.'],
+    ['a count of something else', 'Brake threshold: check it in 1 car', 'The text gives no value.'],
+    ['a change that must not happen', 'Do not change the brake threshold to 1.1 s.', 'The sentence says what should not happen, not the new value.'],
+    ['the same, the other way round', 'We cannot use 1.1 s as the brake threshold.', 'The sentence says what should not happen, not the new value.'],
+    ['a lower limit', 'The brake threshold must stay above 1.1 s.', 'The text gives a limit or a rough value, not the new value.'],
+    ['a limit with a not', 'The brake threshold must not go below 1.1 s.', 'The text gives a limit or a rough value, not the new value.'],
+    ['a rough value', 'Brake threshold about 1.1 s', 'The text gives a limit or a rough value, not the new value.'],
+    ['a value that is criticised', 'A brake threshold of 1.1 s is too late.', 'The text says that this value is not wanted.'],
+    ['a change that was turned down', 'The change of the brake threshold to 1.1 s was rejected.', 'The text says that this value is not wanted.'],
+  ])('asks instead of guessing: %s', (_name, text, why) => {
+    const r = read(text);
+    expect(r.changes).toEqual([]);
+    expect(r.unclear).toMatchObject([{ label: 'Brake threshold', why }]);
+  });
+
+  it('is not confused by a "not" in another part of the sentence', () => {
+    expect(found('So that the car does not brake too early, change the brake threshold from 1.2 s to 1.1 s')).toEqual({ 'aeb.ttc_brake_s': 1.1 });
+    expect(found('Do not touch the warning lead time, but set the brake threshold to 1.1 s')).toEqual({ 'aeb.ttc_brake_s': 1.1 });
+    expect(read('Do not touch the warning lead time, but set the brake threshold to 1.1 s').unclear).toEqual([]);
+    expect(read('The warning lead time stays as it is.')).toMatchObject({ changes: [], unclear: [] });
+  });
+
+  it('says so when the text limits the change to some driving, because the answer is for all of it', () => {
+    const all = (words: string) => `The text speaks of ${words}. The answer is for a change that always applies.`;
+    expect(read('Warn the driver earlier in city traffic\nChange the warning lead time from 2.0 s to 2.2 s.').warnings).toEqual([all('city traffic')]);
+    expect(read('Change the brake threshold on motorways to 1.1 s.').warnings).toEqual([all('motorways')]);
+    // Only the title and the sentence with the value count: the rest tells the story.
+    expect(read('Brake later\nDrivers complained at night.\nBrake threshold to 1.1 s.').warnings).toEqual([]);
+  });
+
   it('warns when the request starts from a value the approved software does not have', () => {
     expect(read('Brake threshold from 1.3 s to 1.1 s')).toMatchObject({
       changes: [{ to: 1.1 }],

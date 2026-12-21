@@ -19,7 +19,7 @@ import {
 import type { WorkItemReading } from '../updates/work-item';
 import type { ApprovalView } from '../view/approval-view';
 import { api, failed, message, type ApprovalSummary, type ChangeEdits } from './api';
-import { ChangeFields, ReadFrom, TrialAnswer, editsOf, useTrial } from './ChangeForm';
+import { ChangeFields, ReadFrom, TrialAnswer, UnclearChecked, editsOf, useTrial } from './ChangeForm';
 
 const nothing = (approvalId: string): ChangeEdits => ({ approvalId, edits: {}, components: {} });
 
@@ -42,6 +42,7 @@ export function NewUpdate({
   const [title, setTitle] = useState('');
   const [workItem, setWorkItem] = useState('');
   const [reading, setReading] = useState<WorkItemReading | null>(null);
+  const [checked, setChecked] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [busy, setBusy] = useState<'reading' | 'creating' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +92,7 @@ export function NewUpdate({
       } else if (!r.canEdit) setError(`Only people who can edit ${r.issue.key} can have it assessed.`);
       else {
         setReading(r);
+        setChecked(false);
         setChange(editsOf(r.approvalId, r.read));
       }
     } catch (e) {
@@ -185,6 +187,7 @@ export function NewUpdate({
           )}
           {approval && <ChangeFields approval={approval} change={change} onChange={setChange} prefix="new" />}
           {!reading && answer}
+          {reading && <UnclearChecked read={reading.read} checked={checked} onChange={setChecked} />}
           {error && (
             <SectionMessage appearance={pending ? 'warning' : 'error'} title={pending ? 'Waiting for Jira' : 'That did not work'}>
               <Text>{error}</Text>
@@ -196,7 +199,7 @@ export function NewUpdate({
         <Button appearance="subtle" onClick={onClose}>
           Cancel
         </Button>
-        <Button appearance="primary" onClick={() => void create()} isDisabled={busy !== null || !approval || !changed}>
+        <Button appearance="primary" onClick={() => void create()} isDisabled={busy !== null || deciding || !approval || !changed || (reading !== null && reading.read.unclear.length > 0 && !checked)}>
           {busy === 'creating' ? 'Creating…' : pending ? 'Try again' : reading ? `Track ${reading.issue.key}` : 'Create update'}
         </Button>
       </ModalFooter>

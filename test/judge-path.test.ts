@@ -72,7 +72,7 @@ describe('the judge path', () => {
     expect((await jiraWork(deps, null)).requests).toMatchObject([{ issueKey, summary: 'Warn the driver earlier in city traffic', answer: { kept: 10, runsNeeded: 0 } }]);
     const read = await readWorkItem(deps, request.key);
     if (!read.ok) throw new Error(read.error);
-    expect(read.read).toMatchObject({ changes: [{ label: 'Warning lead time', approved: 2, to: 2.2 }], unclear: [], warnings: [] });
+    expect(read.read).toMatchObject({ changes: [{ label: 'Warning lead time', approved: 2, to: 2.2 }], unclear: [], warnings: ['The text speaks of city traffic. The answer is for a change that always applies.'] });
     const change = { parameters: { 'aeb.warn_lead_s': 2.2 }, components: {} };
     expect(await tryChange(deps, SAMPLE_CATALOG, change)).toMatchObject({ headline: 'All 10 tests still count', assumed: 10 });
     expect(await trackWorkItem(deps, SAMPLE_CATALOG, { issue: request, change })).toMatchObject({ updateId: 'U-103', issueKey: request.key });
