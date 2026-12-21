@@ -138,6 +138,7 @@ Decisions worth knowing:
 - Every approval is assessed against R152 02 series, Supplement 3. Supplements 4 and 5, in force since September 2025 and January 2026, change no speed or limit. Supplement 4 allows validated simulation for some tests, and for an extension the share of driven tests is agreed with the authority (6.11.3.1), so it may accept fewer driven runs than Warrant counts.
 - The assessment covers what UN R156 asks about evidence, notification and approval. Target vehicles, safe execution of the update and informing the driver are not part of it.
 - A change is read from a work item by fixed rules, in English, for the values and components of your approval.
+- Newest and tested automatically, but not yet seen working in a live Jira: a run of the automation step, a second person's signature, saving a file to the own computer, and the agent's answers about a named release and unassessed requests.
 - The dashboard widget needs Jira's new dashboards, which Atlassian is still rolling out. Our test sites do not have them yet, so the widget has been deployed but not seen running.
 - MCP access from outside Atlassian needs a site admin to turn it on. The MCP tools only read.
 
