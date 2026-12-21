@@ -5,7 +5,7 @@
 import { writtenByWarrant } from '../jira/issues';
 import { OPERATION_PROPERTY } from '../jira/port';
 import type { AccessDeps } from './access';
-import { riskOfChange } from './release';
+import { riskOfChange, type ReleaseRisk } from './release';
 import { fitsOf } from './rule-step';
 import { restsOnAssumptions } from './trial';
 import { catalogsInUse, changeIn, tryChange } from './work-item';
@@ -13,12 +13,17 @@ import { catalogsInUse, changeIn, tryChange } from './work-item';
 export type RequestSummary =
   | {
       kind: 'request';
-      answers: Array<{ approvalName: string; headline: string; rests: string | null; /** Updates it cannot share a release with. */ notWith: string[] }>;
+      answers: Array<{ approvalName: string; headline: string; rests: string | null; /** What is left in one car with another update, for each update it does not fit with. */ together: string[] }>;
       changes: string[];
       readFrom: string[];
       warnings: string[];
     }
   | { kind: 'question'; asks: Array<{ label: string; why: string; quote: string }> };
+
+const besideText = (r: ReleaseRisk): string =>
+  'conflict' in r
+    ? `Not in one release with ${r.updateId}: ${r.conflict}`
+    : `In one car with ${r.updateId}: ${r.kept === 0 ? 'no test' : `${r.kept} of ${r.total} tests`} still ${r.kept === 0 || r.kept === 1 ? 'counts' : 'count'}, ${r.runsNeeded} new ${r.runsNeeded === 1 ? 'run' : 'runs'}.`;
 
 export async function requestSummary(deps: AccessDeps, issueId: string): Promise<RequestSummary | null> {
   const [text, catalogs] = await Promise.all([deps.jira.readText(issueId), catalogsInUse(deps)]);
@@ -39,7 +44,7 @@ export async function requestSummary(deps: AccessDeps, issueId: string): Promise
   const answers = await Promise.all(
     clear.map(async ({ catalog, read }) => {
       const [trial, risks] = await Promise.all([tryChange(deps, catalog, changeIn(read)), riskOfChange(deps, catalog, changeIn(read))]);
-      return { trial, answer: { approvalName: catalog.approval.name, headline: trial.headline, rests: restsOnAssumptions(trial.kept, trial.assumed), notWith: risks.map((r) => r.updateId) } };
+      return { trial, answer: { approvalName: catalog.approval.name, headline: trial.headline, rests: restsOnAssumptions(trial.kept, trial.assumed), together: risks.map(besideText) } };
     }),
   );
   return {

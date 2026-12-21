@@ -23,7 +23,7 @@ describe('the panel on a change request', () => {
           approvalName: 'Sample M1 AEBS approval (fictional)',
           headline: 'All 10 tests still count',
           rests: 'All 10 of these tests count because an engineer accepted an assumption, not because of runs on the new values.',
-          notWith: ['U-102'],
+          together: ['In one car with U-102: no test still counts, 20 new runs.'],
         },
       ],
       changes: ['Warning lead time: 2 s to 2.2 s'],

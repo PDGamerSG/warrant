@@ -18,6 +18,7 @@ import type { RequestSummary } from '../updates/request-panel';
 import type { IssueSummary } from '../view/issue-summary';
 import { api, failed, message } from './api';
 import { STATE_APPEARANCE } from './appearance';
+import { Line } from './Line';
 
 function OpenWarrant({ updateId }: { updateId: string }) {
   const context = useProductContext();
@@ -121,19 +122,25 @@ function RequestSummaryView({ s }: { s: Extract<RequestSummary, { kind: 'request
           <Text>
             <Strong>{a.headline}</Strong>
           </Text>
-          <Text>
+          {a.together.length > 0 && (
+            <SectionMessage appearance="warning">
+              {a.together.map((t) => (
+                <Text key={t}>{t}</Text>
+              ))}
+            </SectionMessage>
+          )}
+          <Line>
             {a.approvalName}.{a.rests ? ` ${a.rests}` : ''}
-          </Text>
-          {a.notWith.length > 0 && <Text>Does not fit into one release with {a.notWith.join(', ')} as it is.</Text>}
+          </Line>
         </Stack>
       ))}
-      <Text>
+      <Line>
         {s.changes.join('; ')}. Read from “{s.readFrom.join('” and “')}”.
-      </Text>
+      </Line>
       {s.warnings.map((w) => (
-        <Text key={w}>{w}</Text>
+        <Line key={w}>{w}</Line>
       ))}
-      <Text>{TO_TRACK}</Text>
+      <Line>{TO_TRACK}</Line>
     </Stack>
   );
 }
