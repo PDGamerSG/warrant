@@ -1,8 +1,16 @@
 # Judge guide
 
-Short of time? Parts 1 to 4 take four minutes and hold the main idea: one change costs half the tests, another costs none, and in one car they cost all of them. Parts 5 to 8 follow what a team does next. You need a Jira Cloud site where you can install apps. The numbers below are checked by [`test/judge-path.test.ts`](test/judge-path.test.ts).
+**One minute, nothing to install:** the [browser preview](preview/README.md) has the main idea. One change costs half the tests, another costs none, and in one car they cost all of them.
 
-The installation link is in the Devpost submission. All test results in the app are fictional and labelled SAMPLE.
+**Four minutes:** parts 1 to 4, in your own Jira Cloud site. **The rest,** parts 5 to 8, follows what a team does next. The installation link is in the Devpost submission. All test results in the app are fictional and labelled SAMPLE. The numbers below are checked by [`test/judge-path.test.ts`](test/judge-path.test.ts).
+
+| Criterion | Look here in the app | Evidence in this repository |
+|---|---|---|
+| Technological implementation | Part 7: assign a work item to the agent. It gives the numbers of the page, because both ask the same function | [A second implementation](test/reference), [31 planted mistakes](scripts/seeded-mistakes.mjs), [architecture](docs/architecture.md) |
+| Design | Part 4, step 2: the answer is on the work item before anybody opens the app | [A picture of each screen](docs/features.md) |
+| Potential impact | Part 2: 9 new runs instead of 20 | [CLAIMS.md](CLAIMS.md): how often recalls are fixed with software, and what a test programme costs |
+| Innovation | Part 4: two updates that are fine alone lose every test in one car | [The evidence rule](docs/evidence-rule.md) |
+| Presentation | The [browser preview](preview/README.md), then parts 1 to 4 | [What is not shown](docs/limits.md), [how often it misreads](docs/reading.md), [the agent's wrong answers](docs/agent-check.md) |
 
 ## 1. Set up (one minute)
 
@@ -43,7 +51,13 @@ If you give both work items the same fix version in Jira, **All updates** shows 
 
 **A comment without being asked.** In a space's settings, open the automation rules (Jira also calls them flows). Choose the trigger *Work item created* and the action *Assess braking tests and comment*. Jira asks once to connect Automation to Warrant. Now create a work item that says *Change the warning lead time from 2.0 s to 2.4 s*. The answer arrives as a comment. A text about emergency braking or camera software without a value gets a question, and other work items get none.
 
-**A gate.** Edit the space's workflow and add the rule *Braking-test evidence is complete (Warrant)* to the transition into Done. Jira then refuses to close U-102 while tests are open or no assessment is current. A second rule also asks for the second signature.
+**A gate.**
+
+1. In a team-managed space, open **Space settings**, **Work types**, **Task**, **Edit workflow**.
+2. Select the arrow into **Done**. Under **Validate details**, add *Braking-test evidence is complete (Warrant)*. Press **Update workflow**.
+3. Move the work item of U-102 to **Done**. Jira refuses: *Warrant: U-102 cannot move on. 5 tests are still open and 9 new runs are needed; no UN R156 assessment is saved.*
+
+Work items that Warrant does not track always pass. A second rule, *… complete and signed by two people*, also waits for the second signature.
 
 ## 6. Act on it (three minutes)
 
@@ -61,7 +75,11 @@ To check that an assessment was not changed: **Attach as a file to verify** puts
 
 ## 7. Ask Rovo
 
-Needs Rovo on the site. Press **Ask the Warrant agent** on the page, or open the agent and ask:
+Needs Rovo on the site.
+
+**Give it a work item.** Create one that says *Change the brake threshold from 1.2 s to 1.1 s* and set its assignee to **Warrant**. After about half a minute its answer waits under **Agent sessions** on the work item: 5 of 10 tests, 9 new runs. Press **Continue** to answer it.
+
+**Or ask it.** Press **Ask the Warrant agent** on the page, or open the agent:
 
 - Which braking tests still count for U-102, and why?
 - Which change requests in Jira has nobody assessed yet?
@@ -81,7 +99,7 @@ The sample is one approval. Any other is set up from two tables.
 
 1. Press **Approvals** at the top, then **Set up your own approval** and **Fill in an example van**. It is a fictional van with pedestrian and bicycle tests, whose crossing targets have a braking threshold of their own.
 2. Press **Check**: **22 of 22** tests have a complete pair of runs, 44 runs read. Change any cell first if you want to see what a mistake does.
-3. Press **Create approval**, then **Assess a change**. Set *Brake threshold, crossing* to **1.1**. The answer appears before you save: **10 of 22 tests still count: drive 24 new runs, not 44.** The car-to-car tests stay, because an engineer declared that this value is only read for crossing targets. The page names that engineer.
+3. Press **Create approval**, then **Assess a change**. Set *Brake threshold, crossing* to **1.1**. The answer appears before you save: **10 of 22 tests still count: drive 24 new runs, not 44.** The car-to-car tests stay, because an engineer declared that this value is only read for crossing targets. The page names that engineer. Press **Create update** to keep it.
 4. Now the same change on two vehicles: press **Assess another change**, choose the sample approval and set *Warning lead time* to **2.4**. On the car all 10 tests still count. On the van the same value costs **44** runs.
 
 A truck works the same way, under UN R131 instead of UN R152: **Set up your own approval**, **Fill in an example truck**, **Check**, **Create approval**. It has 7 tests: the truck is limited to 89 km/h, so its two fastest tests are one. Braking for cars at **1.5** s instead of 1.6 s leaves **2 of 7** tests and costs **10** new runs.
