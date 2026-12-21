@@ -8,3 +8,13 @@ export const STATE_APPEARANCE: Record<CaseState, 'success' | 'information' | 'wa
   'evidence-restricted': 'neutral',
   'unable-to-verify': 'neutral',
 };
+
+/** The same colours for cells and tiles. Blue for "by assumption", so that it never looks like a driven test. */
+export const STATE_BACKGROUND = {
+  'carried-forward': 'color.background.success',
+  'carried-forward-under-assumption': 'color.background.information',
+  'needs-evidence': 'color.background.warning',
+  'on-hold': 'color.background.danger',
+  'evidence-restricted': 'color.background.neutral',
+  'unable-to-verify': 'color.background.neutral',
+} as const satisfies Record<CaseState, string>;

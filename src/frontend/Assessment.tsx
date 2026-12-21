@@ -312,8 +312,11 @@ export function Assessment({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [again, setAgain] = useState(false);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const latest = review.records[0];
+  // An empty form beside a valid assessment would look like open work.
+  const answered = latest?.status === 'current' && !again;
 
   const save = async () => {
     if (review.revision === undefined || review.evidence === undefined || !review.assumptionsVersion) return;
@@ -332,6 +335,7 @@ export function Assessment({
       if (result.ok) {
         setSavedId(result.id);
         setDraft(EMPTY);
+        setAgain(false);
         await onSaved();
       } else {
         setError(result.error);
@@ -344,6 +348,16 @@ export function Assessment({
   };
 
   const supported = review.view.rows.filter((r) => r.state.startsWith('carried-forward')).length;
+  const saved = (
+    <Stack space="space.200">
+      <Heading size="small">Saved assessments</Heading>
+      {review.records.length === 0 ? (
+        <Text>None yet.</Text>
+      ) : (
+        review.records.map((r) => <RecordCard key={r.id} record={r} updateId={updateId} canPost={review.canEdit} onPosted={onSaved} />)
+      )}
+    </Stack>
+  );
 
   return (
     <Stack space="space.200">
@@ -358,11 +372,18 @@ export function Assessment({
 
       {savedId && (
         <SectionMessage appearance="success" title={`Saved as ${savedId}`}>
-          <Text>It is listed below.</Text>
+          <Text>It stands under Saved assessments.</Text>
         </SectionMessage>
       )}
 
-      {review.canEdit ? (
+      {answered && saved}
+      {answered && review.canEdit && (
+        <Inline>
+          <Button onClick={() => setAgain(true)}>Write a new assessment</Button>
+        </Inline>
+      )}
+
+      {!answered && (review.canEdit ? (
         <Stack space="space.200">
           {review.approval.sample && (
             <Inline>
@@ -480,21 +501,13 @@ export function Assessment({
         </Stack>
       ) : (
         <Text>Only people who can edit {review.issueKey} can assess this update.</Text>
-      )}
+      ))}
+      {!answered && saved}
 
       <Text>
         Kept in your software update management system, not here: target vehicles and their configuration,
         installation conditions, safe execution, and verification of the update (R156 7.1.2).
       </Text>
-
-      <Stack space="space.200">
-        <Heading size="small">Saved assessments</Heading>
-        {review.records.length === 0 ? (
-          <Text>None yet.</Text>
-        ) : (
-          review.records.map((r) => <RecordCard key={r.id} record={r} updateId={updateId} canPost={review.canEdit} onPosted={onSaved} />)
-        )}
-      </Stack>
     </Stack>
   );
 }

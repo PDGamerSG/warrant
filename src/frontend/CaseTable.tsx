@@ -66,7 +66,7 @@ export function CaseTable({ review, onOpen }: { review: UpdateReview; onOpen: (c
       {
         key: 'open',
         content: (
-          <Button appearance="subtle" onClick={() => onOpen(row.caseId)}>
+          <Button aria-label={`Details of ${row.caseLabel}`} onClick={() => onOpen(row.caseId)}>
             Details
           </Button>
         ),

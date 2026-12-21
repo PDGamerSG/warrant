@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Button, DynamicTable, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { ChangeRequest, JiraWork as Work, PlannedApproval } from '../updates/jira-work';
 import { api, failed, message } from './api';
+import { Line } from './Line';
 
 const runs = (n: number) => `${n} new ${n === 1 ? 'run' : 'runs'}`;
 
@@ -21,10 +22,10 @@ function Track({ track }: { track: PlannedApproval['track'] }) {
   if (track.days === 0) return <Text>None</Text>;
   return (
     <Stack space="space.050">
-      <Text>
+      <Line>
         {track.days} {track.days === 1 ? 'day' : 'days'}
-      </Text>
-      {track.startBy && (track.late ? <Lozenge appearance="removed">{`Too late: last start ${track.startBy}`}</Lozenge> : <Text>Start by {track.startBy}</Text>)}
+      </Line>
+      {track.startBy && (track.late ? <Lozenge appearance="removed">{`Too late: last start ${track.startBy}`}</Lozenge> : <Line>Start by {track.startBy}</Line>)}
     </Stack>
   );
 }
@@ -162,8 +163,8 @@ function Releases({ work: { releases }, onLook }: { work: Work; onLook: (updateI
                     key: 'release',
                     content: (
                       <Stack>
-                        <Text weight="medium">{release.name}</Text>
-                        <Text>{release.date ?? 'No date'}</Text>
+                        <Line strong>{release.name}</Line>
+                        <Line>{release.date ?? 'No date'}</Line>
                       </Stack>
                     ),
                   },

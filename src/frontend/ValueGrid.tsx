@@ -3,27 +3,19 @@ import { Box, Inline, Pressable, Stack, Text, xcss } from '@forge/react';
 import type { CaseState } from '../engine/types';
 import type { MapRange, MapView } from '../view/map-view';
 import { valueGrid } from '../view/value-grid';
+import { STATE_BACKGROUND } from './appearance';
 
-const name = xcss({ width: '240px', paddingInlineEnd: 'space.100' });
+const name = xcss({ width: '280px', paddingInlineEnd: 'space.100' });
 const column = xcss({ width: '68px' });
 const cell = xcss({ width: '68px', height: '24px', paddingBlockStart: 'space.050', borderRadius: 'radius.small' });
 const head = xcss({ width: '68px', height: '28px', borderRadius: 'radius.small', padding: 'space.0', ':hover': { backgroundColor: 'color.background.neutral.hovered' } });
 const chosen = xcss({ width: '68px', height: '28px', borderRadius: 'radius.small', padding: 'space.0', backgroundColor: 'color.background.selected' });
 const swatch = xcss({ width: '24px', height: '24px', paddingBlockStart: 'space.050', borderRadius: 'radius.small' });
 
-const COLOUR = {
-  'carried-forward': 'color.background.accent.green.subtle',
-  'carried-forward-under-assumption': 'color.background.accent.green.subtler',
-  'needs-evidence': 'color.background.accent.yellow.subtler',
-  'on-hold': 'color.background.accent.red.subtle',
-  'evidence-restricted': 'color.background.neutral',
-  'unable-to-verify': 'color.background.neutral',
-} as const satisfies Record<CaseState, string>;
-
 const LEGEND: Array<[state: CaseState, mark: string, text: string]> = [
   ['carried-forward', '✓', 'still counts'],
   ['carried-forward-under-assumption', '≈', 'still counts, by assumption'],
-  ['needs-evidence', '+2', 'new runs to drive'],
+  ['needs-evidence', '+2', 'runs to drive'],
   ['on-hold', '!', 'on hold: a run failed'],
 ];
 
@@ -53,7 +45,7 @@ export function ValueGrid({
           </Text>
         </Box>
         {map.segments.map((s) => (
-          <Pressable key={s.label} xcss={s === at ? chosen : head} onClick={() => onPick(s.sample)}>
+          <Pressable key={s.label} aria-label={`Try ${s.label}${map.unit ? ` ${map.unit}` : ''}: ${s.supported} tests still count, ${s.runsNeeded} new runs`} xcss={s === at ? chosen : head} onClick={() => onPick(s.sample)}>
             <Text align="center" weight={s === at ? 'bold' : 'medium'}>
               {s.label}
             </Text>
@@ -76,7 +68,7 @@ export function ValueGrid({
             <Text size="small">{label(r.caseId)}</Text>
           </Box>
           {r.cells.map((c, i) => (
-            <Box key={map.segments[i]!.label} xcss={cell} backgroundColor={COLOUR[c.state]}>
+            <Box key={map.segments[i]!.label} xcss={cell} backgroundColor={STATE_BACKGROUND[c.state]}>
               <Inline alignInline="center">
                 <Text size="small" weight={map.segments[i] === at ? 'bold' : 'regular'}>
                   {c.mark}
@@ -109,7 +101,7 @@ export function ValueGrid({
       <Inline space="space.150" shouldWrap rowSpace="space.050">
         {LEGEND.map(([state, mark, text]) => (
           <Inline key={state} space="space.050" alignBlock="center">
-            <Box xcss={swatch} backgroundColor={COLOUR[state]}>
+            <Box xcss={swatch} backgroundColor={STATE_BACKGROUND[state]}>
               <Inline alignInline="center">
                 <Text size="small">{mark}</Text>
               </Inline>

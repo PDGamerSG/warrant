@@ -33,6 +33,7 @@ import { CaseTable, PreviewTable } from './CaseTable';
 import { EvidenceDrawer } from './EvidenceDrawer';
 import { Fleet } from './Fleet';
 import { History } from './History';
+import { Line } from './Line';
 import { ModeledCases } from './ModeledCases';
 import { NewUpdate } from './NewUpdate';
 import { NewVersion } from './NewVersion';
@@ -188,7 +189,8 @@ export function UpdatePanel({
       : { kept, runs: review?.newRunsNeeded ?? 0, held, assumed: assumedIn(review?.view.rows ?? []) };
   const perDay = review?.pace?.runsPerDay;
   const track = perDay ? { days: trackDays(shown.runs, perDay), all: trackDays(total * 2, perDay) } : null;
-  const plain = maps.flatMap((m) => plainChange(m, m.proposed) ?? []);
+  // In plain words, also for a value that is only being tried.
+  const plain = maps.flatMap((m) => plainChange(m, trying && m === map ? Number(text) : m.proposed) ?? []);
   const labels = new Map(review?.view.rows.map((r) => [r.caseId, r.caseLabel]));
   const changes = review ? [...review.view.changes, ...review.view.componentChanges] : [];
 
@@ -235,30 +237,30 @@ export function UpdatePanel({
                   ? `With ${trying}: ${at.supported} of ${total} tests still count, ${at.runsNeeded} new ${at.runsNeeded === 1 ? 'run' : 'runs'}`
                   : review.view.headline}
               </Heading>
-              <Text>
-                {trying ? 'Saved revision: ' : ''}
-                {changes.length > 0
-                  ? changes.map((c) => `${c.label} ${c.from} to ${c.to}`).join(' · ')
-                  : 'No change from the approved software'}
-                {'. Approved on '}
-                {review.approval.runs} test runs{review.approval.sample ? '' : `, approval ${review.approval.id}`}.
-              </Text>
-              {!trying && plain.length > 0 && <Text>{plain.join(' ')}</Text>}
+              <Line>
+                {plain.length > 0
+                  ? `${plain.join(' ')} `
+                  : changes.length > 0
+                    ? `${changes.map((c) => `${c.label} ${c.from} to ${c.to}`).join(' · ')}. `
+                    : 'No change from the approved software. '}
+                Approved on {review.approval.runs} test runs{review.approval.sample ? '' : `, approval ${review.approval.id}`}.
+              </Line>
               {review.stored ? (
-                <Text>
+                <Line>
                   <Link href={`/browse/${review.issueKey ?? ''}`}>{review.issueKey ?? ''}</Link> · revision {review.revision} ·
                   build {review.buildId}
+                  {trying ? ` · saved: ${changes.map((c) => `${c.label.toLowerCase()} ${c.to}`).join(', ') || 'no change'}` : ''}
                   {review.canEdit ? '' : ' · you can read this update but not change it'}
-                </Text>
+                </Line>
               ) : (
-                <Text>
+                <Line>
                   This is a preview you can already try.{' '}
                   {!ready
                     ? 'Saving works once Warrant is ready.'
                     : spaceMissing
                       ? 'To save values and create tasks, choose a Jira space at the top and load the sample.'
                       : 'Load the sample above to save values and create tasks.'}
-                </Text>
+                </Line>
               )}
             </Stack>
             <Stats

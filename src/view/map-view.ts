@@ -101,9 +101,9 @@ export function toMapView(input: EvaluateInput, parameter: EditableParameter): M
     fewestText: fewest
       ? `${
           !fewest.leavesOutHolds && fewest.ranges.some((r) => contains(r, map.proposed)) && map.proposed !== map.current
-            ? `No other change of it needs fewer new runs than the saved value: ${fewest.runsNeeded}.`
+            ? `${map.proposed} ${map.unit} is the change that costs the fewest runs: ${fewest.runsNeeded}.`
             : `Fewest new runs${fewest.leavesOutHolds ? ' with no test on hold' : ''}: ${fewest.runsNeeded} (${ranges}).`
-        }${map.current === null ? '' : ` ${map.current} ${map.unit} is the approved value.`}`
+        }${map.current === null ? '' : ` ${map.current} ${map.unit} is approved.`}`
       : null,
   };
 }
