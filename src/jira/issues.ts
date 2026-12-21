@@ -36,6 +36,7 @@ export interface UpdateIssueInput {
   updateId: string;
   summary: string;
   approvalName: string;
+  regulation: string;
   changes: string[];
   /** The updates this one puts together in one release. */
   combines?: Array<{ id: string; issueKey: string }>;
@@ -52,7 +53,7 @@ export function updateIssueBody(plan: IssuePlan, u: UpdateIssueInput): CreateIss
         `Software update tracked by Warrant against ${u.approvalName}.`,
         ...(u.combines ? [`Combines ${u.combines.map((c) => `${c.id} (${c.issueKey})`).join(', ')} in one release.`] : []),
         ...u.changes.map((c) => `Change: ${c}.`),
-        'Open Warrant in this space to see which UN R152 tests still count and which need new runs.',
+        `Open Warrant in this space to see which ${u.regulation} tests still count and which need new runs.`,
         ...(u.sample ? ['Sample data: every test result behind this update is fictional.'] : []),
       ],
       'warrant-update',
@@ -90,6 +91,7 @@ export interface TaskIssueInput {
   updateIssueKey: string;
   caseId: string;
   caseLabel: string;
+  regulation: string;
   paragraphs: string[];
   revision: number;
   buildId: string;
@@ -107,7 +109,7 @@ export function taskIssueBody(plan: IssuePlan, t: TaskIssueInput): CreateIssueBo
       `${t.updateId} re-test: ${t.caseLabel}`,
       [
         `Re-test for update ${t.updateId} (${t.updateIssueKey}), revision ${t.revision}.`,
-        `Case: ${t.caseLabel}. UN R152 paragraphs ${t.paragraphs.join(', ')}.`,
+        `Case: ${t.caseLabel}. ${t.regulation} paragraphs ${t.paragraphs.join(', ')}.`,
         `Build to test: ${t.buildId}. Vehicle variant: ${t.vehicleVariant}. Test plan: ${t.testPlanRevision}.`,
         `Why: ${t.reason}`,
         t.toClose,

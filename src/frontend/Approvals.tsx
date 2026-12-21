@@ -1,12 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, DynamicTable, Heading, Inline, Label, Link, ModalTransition, SectionMessage, Select, Spinner, Stack, Strong, Text } from '@forge/react';
+import type { VehicleCategory } from '../engine/types';
 import type { ApprovalView, ApprovedHistoryRow } from '../view/approval-view';
 import { api, failed, message, type ApprovalSummary } from './api';
 import { NewUpdate } from './NewUpdate';
 import { Register } from './Register';
 import { SetUpApproval } from './SetUpApproval';
 
-const VEHICLE = { M1: 'Passenger car (M1)', N1: 'Van (N1)' } as const;
+const VEHICLE: Record<VehicleCategory, string> = {
+  M1: 'Passenger car (M1)',
+  N1: 'Van (N1)',
+  heavy: 'Truck or bus over 8 t',
+  'light-other': 'Truck or bus up to 8 t with air brakes',
+  'light-hydraulic': 'Truck or bus up to 8 t with hydraulic brakes',
+  'light-derived': 'Truck or bus up to 8 t, derived from a car or van',
+};
 
 function Details({ a }: { a: ApprovalView & { history: ApprovedHistoryRow[] } }) {
   const rows = [
@@ -17,7 +25,7 @@ function Details({ a }: { a: ApprovalView & { history: ApprovedHistoryRow[] } })
   return (
     <Stack space="space.150">
       <Text>
-        {VEHICLE[a.category]}: {a.vehicleVariant}. {a.cases} tests ({a.groups.join(', ')}) and {a.runs} runs. Test plan{' '}
+        {VEHICLE[a.category]}: {a.vehicleVariant}. {a.cases} tests of {a.regulation} ({a.groups.join(', ')}) and {a.runs} runs. Test plan{' '}
         {a.testPlanRevision}. RXSWIN {a.rxswin}. Approved software {a.build}.
       </Text>
       <DynamicTable

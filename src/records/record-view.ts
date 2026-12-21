@@ -1,8 +1,9 @@
 // The assessment history as the reviewer sees it: which record is current, why
 // an older one no longer is, and whether the stored snapshot still matches its digest.
 
+import type { RegulationName } from '../engine/types';
 import { failedShares } from '../engine/effort';
-import { GROUP_LABEL } from '../engine/regulation';
+import { GROUP_LABEL, REGULATIONS } from '../engine/regulation';
 import { isIntact } from './seal';
 import { AUTHORITY_LABEL, CHECK_LABEL, type RecordView } from './record-labels';
 import { rxswinMustChange } from './register';
@@ -38,12 +39,14 @@ function attention({ snapshot, answers }: AssessmentRecord): string[] {
   const answered = answers.authorityStatus === 'conformity-accepted' || answers.authorityStatus === 'extension-granted';
   const tooMany = failedShares(snapshot.runCounts ?? (snapshot.failedRuns ? { car: snapshot.failedRuns } : {})).filter((s) => s.aboveLimit);
   const unanswered = (answers.checks ?? []).filter((c) => c.status === 'open').map((c) => c.title);
+  // Named in every record, also in those saved before there was a second regulation.
+  const { short, share } = REGULATIONS[snapshot.approval.regulation as RegulationName] ?? REGULATIONS['UN R152'];
   const notes: Array<[boolean, string]> = [
     [open.length > 0, `${open.length} ${open.length === 1 ? 'test still needs' : 'tests still need'} ${runs} new ${runs === 1 ? 'run' : 'runs'}.`],
-    ...tooMany.map((s): [boolean, string] => [true, `More than ${s.limit}% of the ${GROUP_LABEL[s.group]} runs failed (R152 6.10.1).`]),
+    ...tooMany.map((s): [boolean, string] => [true, `More than ${s.limit}% of the ${GROUP_LABEL[s.group]} runs failed (${short} ${share}).`]),
     [
       answers.affectsType === 'yes' && answers.authorityStatus === 'not-notified',
-      'The change affects the approved type, but no notification is recorded (R152 7.1).',
+      `The change affects the approved type, but no notification is recorded (${short} 7.1).`,
     ],
     [
       answers.changesApprovalParameter === 'yes' && answers.affectsType === 'no',

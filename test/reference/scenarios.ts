@@ -3,7 +3,7 @@
 
 import { ALL_GROUPS, casesFor } from '../../src/engine/regulation';
 import type { EvaluateInput } from '../../src/engine/evaluate';
-import type { Assumption, Build, CheckId, TestRun } from '../../src/engine/types';
+import type { Assumption, Build, CheckId, RegulationName, TestRun } from '../../src/engine/types';
 import { APPROVAL, BASE_COMPONENTS, BASE_PARAMS, COMPONENTS, PARAMETERS } from '../helpers';
 
 /** mulberry32: a small seeded generator. */
@@ -24,7 +24,11 @@ export function random(seed: number) {
 const CHECKS: CheckId[] = ['impact-speed', 'warning-timing', 'warning-modes', 'braking-demand', 'activation'];
 const THRESHOLDS = [0.9, 1.0, 1.05, 1.1, 1.2, 1.25];
 
-export function scenario(seed: number): EvaluateInput {
+const IMPACTS = [0, 0, 0, 0, 10, 12, 15, 25, 35, 36, 40, 45];
+const HEAVY_IMPACTS = [0, 0, 0, 0, 11, 13, 14, 15, 18, 19, 25, 26, 28, 29];
+
+export function scenario(seed: number, regulation: RegulationName = 'UN R152'): EvaluateInput {
+  const heavy = regulation === 'UN R131';
   const r = random(seed);
   const build = (id: string, seq: number): Build => ({
     id,
@@ -41,7 +45,9 @@ export function scenario(seed: number): EvaluateInput {
     components: { ...BASE_COMPONENTS, 'aeb-ctrl': r.chance(0.9) ? '4.1.0' : '4.2.0', 'ivi-app': r.pick(['9.0.0', '9.1.0']) },
   });
   const builds = [build('B0', 1), build('B1', 2), build('B2', 3), build('B3', 4)];
-  const matrix = casesFor(r.pick(['M1', 'N1'] as const), ALL_GROUPS);
+  const matrix = heavy
+    ? casesFor(r.pick(['light-derived', 'light-other', 'light-hydraulic', 'heavy'] as const), ALL_GROUPS, { maxSpeed: r.pick([75, 89, 100]), runningOrder: r.chance(0.5) })
+    : casesFor(r.pick(['M1', 'N1'] as const), ALL_GROUPS);
   const cases = [r.pick(matrix), r.pick(matrix)];
 
   const run = (n: number): TestRun => {
@@ -71,7 +77,7 @@ export function scenario(seed: number): EvaluateInput {
         lightLux: r.pick([1001, 2000, 2001, 20000, 20000, 20000, 1000]),
         fuelPercent: r.pick([50, 80, 80, 80, 49]),
       },
-      impactSpeed: r.pick([0, 0, 0, 0, 10, 12, 15, 25, 35, 36, 40, 45]),
+      impactSpeed: r.pick(heavy ? HEAVY_IMPACTS : IMPACTS),
       checks: CHECKS.filter(() => r.chance(0.98)).map((check) => ({ check, passed: r.chance(0.95) })),
       date: r.pick(['2026-06-01', '2026-06-02', '2026-06-03']),
       source: { ref: `LAB-${n}` },
@@ -84,7 +90,8 @@ export function scenario(seed: number): EvaluateInput {
     for (const t of runs) {
       const c = matrix.find((x) => x.id === t.caseId)!;
       t.setup = {
-        subjectSpeed: c.subjectSpeed.nominal,
+        // Within its tolerance, a truck can be driven just above a row of its table.
+        subjectSpeed: c.subjectSpeed.nominal + (heavy ? r.pick([0, -c.subjectSpeed.minus, c.subjectSpeed.plus]) : 0),
         targetSpeed: c.targetSpeed?.nominal ?? null,
         load: c.load,
         lateralOffsetM: 0.05,
@@ -96,7 +103,7 @@ export function scenario(seed: number): EvaluateInput {
         lightLux: 20000,
         fuelPercent: 80,
       };
-      if (r.chance(0.85)) t.impactSpeed = 0;
+      if (r.chance(heavy ? 0.6 : 0.85)) t.impactSpeed = 0;
     }
   }
 
@@ -126,7 +133,7 @@ export function scenario(seed: number): EvaluateInput {
   const some = () => r.pick([['aeb'], ['aeb'], ['aeb'], ['aeb.car'], ['aeb.pedestrian', 'aeb.bicycle'], null]);
   const refs = runs.map((t) => t.source.ref);
   return {
-    approval: { ...APPROVAL, cases: matrix },
+    approval: { ...APPROVAL, regulation, cases: matrix },
     // Now and then a value or a component is declared for some test groups only.
     parameters: PARAMETERS.map((p) => (p.key === 'aeb.warn_lead_s' ? { ...p, influences: some() } : p)),
     components: COMPONENTS.map((x) => (x.key === 'aeb-ctrl' ? { ...x, influences: some() } : x)),

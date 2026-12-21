@@ -18,12 +18,27 @@ const near = (a: unknown, b: unknown) =>
 const isBicycle = (c: TestCase) => c.id.includes('bike-');
 const isPedestrian = (c: TestCase) => c.id.includes('ped-');
 const isVan = (c: TestCase) => c.id.startsWith('n1-');
+const isUnderR131 = (c: TestCase) => c.id.startsWith('r131-');
+
+/** Tables 1 and 2 of UN R131, read from the top: the first speed that is exceeded gives the limit. */
+function heavyLimit(speed: number, c: TestCase): number {
+  const steps = (...above: Array<[number, number]>) => above.find(([from]) => speed > from)?.[1] ?? 0;
+  if (isPedestrian(c)) {
+    if (speed > 60) return -1;
+    return c.category === 'light-derived' ? steps([50, 46], [40, 35], [30, 24], [26, 11]) : steps([50, 49], [40, 39], [30, 29], [26, 18], [20, 13]);
+  }
+  if (speed > 100) return -1;
+  if (c.category === 'light-derived') return steps([90, 71], [80, 60], [70, 49], [60, 37], [50, 25]);
+  if (c.category === 'light-hydraulic') return steps([90, 82], [80, 71], [70, 61], [60, 50], [50, 40], [40, 28], [35, 15]);
+  return steps([90, 54], [80, 42], [70, 28]);
+}
 
 /**
  * Paragraphs 5.2.1.4, 5.2.2.4 and 5.2.3.4: from 45 km/h every limit is a fixed step
  * above the passenger car's in running order; below that the bands are written out.
  */
 function limit(speed: number, c: TestCase): number {
+  if (isUnderR131(c)) return heavyLimit(speed, c);
   const maxMass = c.load === 'max-mass';
   if (speed > 60) return -1;
   if (speed > 42 || (isBicycle(c) && speed > 40)) {
@@ -63,7 +78,7 @@ function setupFits(run: TestRun, c: TestCase): boolean {
     if (s.targetSpeed < c.targetSpeed.nominal - c.targetSpeed.minus - 1e-6) return false;
   }
   const crossing = isBicycle(c) || isPedestrian(c);
-  const offset = crossing ? 0.1 : 0.2;
+  const offset = crossing && !isUnderR131(c) ? 0.1 : 0.2;
   if (s.surface !== 'dry' || s.lateralOffsetM > offset || s.lateralOffsetM < -offset) return false;
   if (s.slopePercent > 1 || s.slopePercent < -1) return false;
   if (s.straightApproachS < 2 || s.ttcAtFunctionalStartS < 4) return false;

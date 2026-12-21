@@ -8,6 +8,7 @@
 import { operationSubject } from '../approvals/subjects';
 import type { CaseResult, CaseState } from '../engine/types';
 import { createIssueOnce, type CreateOnceDeps } from '../jira/create-once';
+import { REGULATIONS, type Regulation } from '../engine/regulation';
 import { taskIssueBody } from '../jira/issues';
 import type { IssuePlan } from '../jira/preflight';
 import type { TaskRecord, TaskTarget } from '../store/types';
@@ -40,12 +41,12 @@ const AT_ONCE = 4;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-function toClose(c: CaseResult): string {
+function toClose(c: CaseResult, { short, twoRuns }: Regulation): string {
   if (c.holdReason === 'failed-twice') return 'Agree the next step with the Technical Service before driving this test again.';
   if (c.state === 'on-hold') return 'Record in Warrant why the run failed. Warrant then shows how many runs the test still needs.';
   return c.runsNeeded === 1
-    ? 'One more passing run on this build, passing every check, closes the test (R152 6.10).'
-    : 'Two passing runs on this build, each passing every check, close the test (R152 6.10).';
+    ? `One more passing run on this build, passing every check, closes the test (${short} ${twoRuns}).`
+    : `Two passing runs on this build, each passing every check, close the test (${short} ${twoRuns}).`;
 }
 
 export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: ConfirmRequest): Promise<ConfirmResult> {
@@ -126,13 +127,14 @@ export async function confirmTasks(deps: ConfirmDeps, plan: IssuePlan, request: 
             updateIssueKey: update.issueKey,
             caseId: row.caseId,
             caseLabel: row.caseLabel,
+            regulation: input.approval.regulation,
             paragraphs: testCase?.paragraphs ?? [],
             revision: revision.revision,
             buildId: revision.buildId,
             vehicleVariant: target.vehicleVariant,
             testPlanRevision: target.testPlanRevision,
             reason: row.why,
-            toClose: toClose(result.cases.find((c) => c.caseId === row.caseId)!),
+            toClose: toClose(result.cases.find((c) => c.caseId === row.caseId)!, REGULATIONS[input.approval.regulation]),
           }),
       });
       if (created.state === 'pending-resolution') {

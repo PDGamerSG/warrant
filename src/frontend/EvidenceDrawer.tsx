@@ -79,11 +79,14 @@ function ResolutionForm({
   updateId,
   runId,
   refName,
+  paragraph,
   onRecorded,
 }: {
   updateId: string;
   runId: string;
   refName: string;
+  /** Where the regulation asks for the cause. */
+  paragraph: string;
   onRecorded: () => Promise<void>;
 }) {
   const [kind, setKind] = useState<ResolutionKind | null>(null);
@@ -114,7 +117,7 @@ function ResolutionForm({
     <Stack space="space.100">
       <Heading size="xsmall">Record a resolution for {refName}</Heading>
       <Text>
-        Say what caused the failure. R152 6.10.2 has the cause analysed together with the Technical Service. This ends the
+        Say what caused the failure. {paragraph} has the cause analysed together with the Technical Service. This ends the
         hold, but a run on the new values failed, so the test then needs two passing runs on them. It cannot be edited later.
       </Text>
       <RadioGroup
@@ -191,7 +194,7 @@ export function EvidenceDrawer({
             </Inline>
             {row.nextAction && <Text>Next: {row.nextAction}</Text>}
             <Text>
-              R152 paragraphs {detail.paragraphs.join(', ')} · compared with build {detail.targetBuildId}
+              {detail.regulation} paragraphs {detail.paragraphs.join(', ')} · compared with build {detail.targetBuildId}
             </Text>
           </Stack>
 
@@ -224,6 +227,7 @@ export function EvidenceDrawer({
                 updateId={updateId}
                 runId={r.runId}
                 refName={r.ref}
+                paragraph={detail.failureParagraph}
                 onRecorded={async () => {
                   setRecorded(true);
                   await onChanged();

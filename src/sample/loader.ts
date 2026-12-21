@@ -34,6 +34,7 @@ export async function loadSample(deps: LoaderDeps, plan: IssuePlan): Promise<Loa
           updateId: update.id,
           summary: update.summary,
           approvalName: SAMPLE_APPROVAL.name,
+          regulation: SAMPLE_APPROVAL.regulation,
           changes: changeLines(SAMPLE_CATALOG, update.change),
           sample: true,
         }),

@@ -3,7 +3,7 @@
 import { assumptionsVersion, catalogInput, today, type Catalog, type StoredEvidence } from '../approvals/catalog';
 import { catalogOf, loadStoredEvidence, originalCatalog } from '../approvals/load';
 import { evaluateUpdate, type EvaluateInput } from '../engine/evaluate';
-import { R152_SOURCE } from '../engine/regulation';
+import { REGULATIONS, sourceOf } from '../engine/regulation';
 import type { ParamValue, UpdateResult } from '../engine/types';
 import type { InputVector } from '../records/types';
 import type { Store, StoredRevision, StoredUpdate } from '../store/types';
@@ -63,7 +63,7 @@ export function reviewOf(
     revision: revision.revision,
     evidence: stored.runs.length + stored.resolutions.length,
     assumptions: assumptionsVersion(catalog, stored),
-    profile: R152_SOURCE,
+    profile: sourceOf(REGULATIONS[catalog.approval.regulation]),
   };
   return { ...read, input, result: evaluateUpdate(input), vector };
 }

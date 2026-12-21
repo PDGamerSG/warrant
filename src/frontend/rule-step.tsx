@@ -20,7 +20,7 @@ function App() {
   return (
     <Stack space="space.150">
       <Text>
-        Reads the software change out of the work item and writes a comment: which UN R152 braking tests still count, and how many
+        Reads the software change out of the work item and writes a comment: which braking tests still count, and how many
         must be driven again. Work items that name no braking value get no comment.
       </Text>
       <Stack space="space.050">

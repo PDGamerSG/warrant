@@ -1,7 +1,7 @@
 // Validates save and confirm requests from the UI before they reach storage or Jira.
 
 import { changeText } from '../updates/describe';
-import { ALL_CASES } from '../engine/regulation';
+import { isCaseId } from '../engine/regulation';
 import { AUTHORITY_STATUSES, CHECK_STATUSES, type AssessmentAnswers, type OutsideCheck } from '../records/types';
 import type { NewUpdate } from '../updates/create';
 import type { NewAssumption } from '../approvals/assumptions';
@@ -43,10 +43,9 @@ export function parseConfirmRequest(payload: unknown): ConfirmRequestResult {
   if (!isUpdateId(body.updateId)) return { ok: false, error: 'Unknown update. Reload the page.' };
   if (!isPositiveInt(body.revision)) return { ok: false, error: 'The revision being confirmed is missing. Reload the page.' };
   const raw = Array.isArray(body.caseIds) ? body.caseIds : [];
-  const known = new Set(ALL_CASES.map((c) => c.id));
   const caseIds: string[] = [];
   for (const id of raw) {
-    if (typeof id !== 'string' || !known.has(id)) return { ok: false, error: `Unknown test ${String(id)}.` };
+    if (typeof id !== 'string' || !isCaseId(id)) return { ok: false, error: `Unknown test ${String(id)}.` };
     if (!caseIds.includes(id)) caseIds.push(id);
   }
   if (caseIds.length === 0) return { ok: false, error: 'Select at least one test.' };

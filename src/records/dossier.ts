@@ -121,7 +121,7 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
     },
     {
       kind: 'text',
-      text: `The manufacturer says that the change ${answers.affectsType === 'yes' ? 'affects' : 'does not affect'} the approved type and that approval is ${answers.approvalSought === 'yes' ? 'sought' : 'not sought'}. Authority: ${AUTHORITY_LABEL[answers.authorityStatus]}${answers.authorityReference ? ` (${answers.authorityReference})` : ''}. Whether more tests are needed is for the authority to decide (UN R152 7.1.2).`,
+      text: `The manufacturer says that the change ${answers.affectsType === 'yes' ? 'affects' : 'does not affect'} the approved type and that approval is ${answers.approvalSought === 'yes' ? 'sought' : 'not sought'}. Authority: ${AUTHORITY_LABEL[answers.authorityStatus]}${answers.authorityReference ? ` (${answers.authorityReference})` : ''}. Whether more tests are needed is for the authority to decide (${approval.regulation} 7.1.2).`,
     },
 
     { kind: 'heading', text: '4. Every test and what it rests on' },

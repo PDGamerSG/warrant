@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Button,
+  Checkbox,
   CheckboxGroup,
   Heading,
   HelperMessage,
@@ -17,7 +18,7 @@ import {
 } from '@forge/react';
 import { SOFTWARE_COLUMNS, type ApprovalCheck, type ApprovalDraft } from '../approvals/setup';
 import type { TestGroup, VehicleCategory } from '../engine/types';
-import { casesFor } from '../engine/regulation';
+import { casesFor, groupOfCase, regulationOf } from '../engine/regulation';
 import { RUN_COLUMNS } from '../evidence/run-row';
 import { LabTable } from './LabTable';
 import { api, failed, message } from './api';
@@ -26,6 +27,8 @@ const EMPTY: ApprovalDraft = {
   name: '',
   approvalNumber: '',
   category: 'M1',
+  maxSpeed: '',
+  runningOrder: false,
   groups: ['car', 'pedestrian', 'bicycle'],
   vehicleVariant: '',
   testPlanRevision: '',
@@ -35,6 +38,16 @@ const EMPTY: ApprovalDraft = {
   runs: '',
 };
 const SHOWN = 15;
+
+const VEHICLES: Array<{ label: string; value: VehicleCategory }> = [
+  { label: 'Passenger car (M1)', value: 'M1' },
+  { label: 'Van up to 3.5 t (N1)', value: 'N1' },
+  { label: 'Truck or bus over 8 t (N3, N2, M3)', value: 'heavy' },
+  { label: 'Truck or bus up to 8 t, air brakes (N2, M2, M3)', value: 'light-other' },
+  { label: 'Truck or bus up to 8 t, hydraulic brakes (N2, M2, M3)', value: 'light-hydraulic' },
+  { label: 'Truck or bus up to 8 t, derived from a car or van (N2, M2, M3)', value: 'light-derived' },
+];
+const GROUPS: Record<TestGroup, string> = { car: 'Car-to-car', pedestrian: 'Pedestrian', bicycle: 'Bicycle' };
 
 type TextKey = 'name' | 'approvalNumber' | 'vehicleVariant' | 'testPlanRevision' | 'rxswin' | 'build';
 const FIELDS: Array<[key: TextKey, label: string, help: string]> = [
@@ -78,10 +91,14 @@ export function SetUpApproval({
     }
   };
 
-  const fill = () =>
+  const fill = (vehicle: 'van' | 'truck') =>
     during('example', async () => {
-      set((await api.getExampleApproval()).draft);
+      setDraft({ ...EMPTY, ...(await api.getExampleApproval(vehicle)).draft });
+      setCheck(null);
     });
+  const regulation = regulationOf(draft.category);
+  const heavy = regulation.name === 'UN R131';
+  const cases = casesFor(draft.category, regulation.groups, { maxSpeed: Number(draft.maxSpeed) || undefined, runningOrder: draft.runningOrder });
   const run = () =>
     during('check', async () => {
       const r = await api.checkApproval(draft);
@@ -110,8 +127,11 @@ export function SetUpApproval({
         </Text>
       </Stack>
       <Inline space="space.100">
-        <Button onClick={() => void fill()} isDisabled={busy !== null}>
+        <Button onClick={() => void fill('van')} isDisabled={busy !== null}>
           {busy === 'example' ? 'Filling in…' : 'Fill in an example van'}
+        </Button>
+        <Button onClick={() => void fill('truck')} isDisabled={busy !== null}>
+          Fill in an example truck
         </Button>
         <Button appearance="subtle" onClick={onCancel} isDisabled={busy !== null}>
           Cancel
@@ -133,23 +153,39 @@ export function SetUpApproval({
         <RadioGroup
           aria-labelledby="approval-category"
           name="category"
-          options={[
-            { label: 'Passenger car (M1)', value: 'M1' },
-            { label: 'Van up to 3.5 t (N1)', value: 'N1' },
-          ]}
+          options={VEHICLES}
           value={draft.category}
           onChange={(e) => set({ category: e.target.value as VehicleCategory })}
         />
+        <Text>
+          {heavy
+            ? 'Assessed against UN R131, 02 series, the regulation for trucks and buses.'
+            : 'Assessed against UN R152, 02 series, the regulation for cars and vans.'}
+        </Text>
+        {heavy && (
+          <Stack space="space.100">
+            <Stack space="space.050">
+              <Label labelFor="approval-max-speed">Highest speed of the vehicle, km/h</Label>
+              <Textfield id="approval-max-speed" name="maxSpeed" type="number" width="small" value={draft.maxSpeed ?? ''} onChange={(e) => set({ maxSpeed: String(e.target.value ?? '') })} />
+              <HelperMessage>The tests end there. A truck with a speed limiter goes about 89 km/h.</HelperMessage>
+            </Stack>
+            <Checkbox
+              name="runningOrder"
+              label="The Technical Service also tested with the driver only (6.2.1 b)"
+              isChecked={draft.runningOrder === true}
+              onChange={(e) => set({ runningOrder: e.target.checked === true })}
+            />
+          </Stack>
+        )}
         <Label id="approval-groups" labelFor="approval-groups">
           Tests in the approval
         </Label>
         <CheckboxGroup
           name="groups"
-          options={[
-            { label: 'Car-to-car: 10 tests (R152 6.4, 6.5)', value: 'car' },
-            { label: 'Pedestrian: 6 tests (R152 6.6)', value: 'pedestrian' },
-            { label: 'Bicycle: 6 tests (R152 6.7)', value: 'bicycle' },
-          ]}
+          options={regulation.groups.map((g) => {
+            const of = cases.filter((c) => groupOfCase(c) === g);
+            return { label: `${GROUPS[g]}: ${of.length} tests (${regulation.short} ${[...new Set(of.map((c) => c.paragraphs[2]))].join(', ')})`, value: g };
+          })}
           value={draft.groups}
           onChange={(v: string[]) => set({ groups: v as TestGroup[] })}
         />
@@ -176,7 +212,7 @@ export function SetUpApproval({
         <TextArea id="approval-runs" name="runs" isMonospaced minimumRows={8} maxLength={200000} value={draft.runs} onChange={(e) => set({ runs: e.target.value })} />
         <LabTable
           text={draft.runs}
-          cases={casesFor(draft.category, draft.groups)}
+          cases={cases.filter((c) => draft.groups.includes(groupOfCase(c)))}
           known={{ build: draft.build, variant: draft.vehicleVariant, test_plan: draft.testPlanRevision }}
           onConverted={(runs) => set({ runs })}
         />

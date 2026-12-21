@@ -3,10 +3,17 @@
 // evaluator.
 
 export type Scenario = 'stationary-car' | 'moving-car' | 'crossing-pedestrian' | 'crossing-bicycle';
-/** The three test groups of UN R152. Failed runs are counted per group (6.10.1). */
+export type RegulationName = 'UN R152' | 'UN R131';
+/** The test groups of UN R152; UN R131 has no bicycle tests. Failed runs are counted per group. */
 export type TestGroup = 'car' | 'pedestrian' | 'bicycle';
-/** Passenger cars and vans up to 3.5 t. Their speeds and impact limits differ. */
-export type VehicleCategory = 'M1' | 'N1';
+/**
+ * The vehicle classes of UN R131, as the columns of its tables: trucks and buses above 8 t
+ * and every N3 (heavy), and the lighter ones, which are derived from a car or van, or brake
+ * hydraulically, or neither.
+ */
+export type HeavyClass = 'light-derived' | 'light-other' | 'light-hydraulic' | 'heavy';
+/** Passenger cars and vans up to 3.5 t under UN R152, trucks and buses under UN R131. Speeds and limits differ. */
+export type VehicleCategory = 'M1' | 'N1' | HeavyClass;
 export type LoadState = 'max-mass' | 'running-order';
 
 /**
@@ -44,7 +51,7 @@ export interface TestCase {
 export interface Approval {
   id: string;
   name: string;
-  regulation: 'UN R152';
+  regulation: RegulationName;
   series: '02';
   supplement: number;
   sourceRef: string;
@@ -53,6 +60,8 @@ export interface Approval {
   baselineLineage: string;
   rxswin: string;
   cases: TestCase[];
+  /** The highest speed the vehicle can go, km/h. UN R131 ends its tests there. */
+  maxDesignSpeed?: number;
   /** The number on the approval certificate, when the manufacturer stores it. */
   approvalNumber?: string;
 }
