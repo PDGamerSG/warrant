@@ -12,13 +12,14 @@ The app says *test* where this page says *case*, *still counts* for *keeps evide
 - **Report:** a Technical Service report that records a case as passed for a build. It counts as a pair of runs. The rule covers it and both implementations test it; the app does not offer a way to enter one yet.
 - **AEB input:** a parameter or component declared to influence emergency braking, or only some test groups of it. For a case, only the inputs that influence its group matter. An item with no declaration influences everything. Saying that an item influences less than everything needs a name, a date and a basis.
 - **Assumption:** a reviewer's statement that, for named cases, results with one parameter anywhere in a range are interchangeable. It must state the value of every other AEB input. It has an author, a basis and an approval date, and can expire or be withdrawn. It is never edited: a withdrawn one stays on record.
+- **Statement about a version:** a named reviewer's word that two versions of a component differ in nothing that matters to braking, except the values listed as changed in an update. It has a basis and a date, is never edited, and can be withdrawn.
 - **Resolution:** a reviewer's documented answer to a failed run, with the Technical Service's reference (R152 6.10.2). It says whether the cause was a fault in the test setup or something else.
 
 ## Steps
 
 1. **Compatible evidence.** Keep runs and reports for the case with the approval's vehicle variant and test-plan revision, on a known build in the approval's baseline branch. The new build must be in that branch too. A run must also have been driven inside the test conditions Warrant records (listed below). Everything else is history and never counts.
 2. **Readable evidence.** If the viewer cannot open any compatible source, the case is *Evidence restricted* and nothing else about it is shown. If Warrant cannot read one, it is *Unable to verify*. Both are decided over all evidence, so a hidden failure never leaves an older pass on show.
-3. **Differences.** For each run, list the AEB inputs whose value differs from the new build. A run with no differences was driven on the new values.
+3. **Differences.** For each run, list the AEB inputs whose value differs from the new build. A run with no differences was driven on the new values. Two versions of a component are no difference when statements in force lead from one to the other, directly or over versions in between.
 4. **Failures on the new values.** One unresolved failure puts the case *On hold*. Two failures, resolved or not, also put it on hold, because R152 6.10.1 and R131 6.9.1 allow one repeat.
 5. **What a resolved failure leaves.** After a setup fault, earlier passes still count. After any other cause, only passes driven later count.
 6. **Keeps evidence.** Two passing runs, or one report, with no differences. One run never closes a case (R152 6.10.1, R131 6.9.1).
@@ -52,6 +53,12 @@ A run passes only when every check in the case passes: impact speed within its l
 ## New runs needed
 
 Two per case that needs new runs, or one where a passing run already matches. A case on hold counts the runs it still needs once its failures are resolved, so a failed run never lowers the total.
+
+## A new version of a component
+
+Almost every software update raises the version of the controller it changes. The number does not say what is new inside, so without more every run on the old version is lost. An engineer who knows can state that nothing else in braking changed. Then only the listed values are compared, by the same steps. A failure on one of the two versions then counts for the other as well.
+
+This is a person's word, not a test. The page names the person, the date and the basis beside the answer. The assessment and the dossier list the statement, and the agent repeats it. A statement that turns out wrong hides a real change, like a wrong declaration of influence.
 
 ## The value map
 
@@ -96,7 +103,7 @@ Not recorded, so the lab has to confirm them: visibility (6.1.3), wind (6.1.4), 
 - Whether braking was held until standstill or contact. A run that stays under its impact limit passes here, also if the car eased off early.
 - A decision on the limit for failed runs: 10% for car-to-car and pedestrian tests, 20% for bicycle tests (6.10.1). Warrant shows the share per group, resolved failures included, and warns above the limit.
 - The cause of a failed run that was set aside. R152 6.10.2 asks for it for any failed run.
-- Whether a declaration of influence is right. Engineers make it, and an undeclared item counts as influencing everything.
+- Whether a declaration of influence or a statement about a version is right. Engineers make them, and an undeclared item counts as influencing everything.
 
 ## Editions
 

@@ -6,9 +6,10 @@ import type { Catalog, Withdrawal } from '../approvals/catalog';
 import { operationPatterns } from '../approvals/subjects';
 import { pacer } from './pace';
 import type { Pace } from '../engine/track';
-import type { Assumption, Build, CheckResult, MeasuredSetup, ParamValue, Resolution, TestRun } from '../engine/types';
+import type { Build, CheckResult, MeasuredSetup, ParamValue, Resolution, TestRun } from '../engine/types';
 import type { AssessmentAnswers, AssessmentRecord, AuthorityStatus, EvidenceSnapshot, InputVector, Signature } from '../records/types';
 import type {
+  AssumptionEntry,
   AuditEntry,
   HistoryEntry,
   OperationRecord,
@@ -445,12 +446,12 @@ export class SqlStore implements Store {
     return inserted === 1;
   }
 
-  async listAssumptions(approvalId: string): Promise<Assumption[]> {
+  async listAssumptions(approvalId: string): Promise<AssumptionEntry[]> {
     const found = await rows('SELECT document FROM assumption_entry WHERE approval_id = ? ORDER BY created_at, id', approvalId);
-    return found.map((r) => json<Assumption>(r.document));
+    return found.map((r) => json<AssumptionEntry>(r.document));
   }
 
-  async insertAssumption(approvalId: string, assumption: Assumption, nowMs: number): Promise<boolean> {
+  async insertAssumption(approvalId: string, assumption: AssumptionEntry, nowMs: number): Promise<boolean> {
     const inserted = await affected(
       'INSERT IGNORE INTO assumption_entry (id, approval_id, document, created_by, created_at) VALUES (?, ?, ?, ?, ?)',
       assumption.id,

@@ -12,6 +12,7 @@ import type {
   ParamValue,
   Resolution,
   TestRun,
+  VersionStatement,
 } from '../engine/types';
 
 /** The range of a braking value that a reviewer can try. */
@@ -56,10 +57,12 @@ export interface StoredEvidence {
   runs: TestRun[];
   resolutions: Resolution[];
   assumptions: Assumption[];
+  /** What engineers say about new versions of components. */
+  statements: VersionStatement[];
   withdrawals: Withdrawal[];
 }
 
-export const NO_STORED_EVIDENCE: StoredEvidence = { builds: [], runs: [], resolutions: [], assumptions: [], withdrawals: [] };
+export const NO_STORED_EVIDENCE: StoredEvidence = { builds: [], runs: [], resolutions: [], assumptions: [], statements: [], withdrawals: [] };
 
 /** A stored revision's target build, as the engine needs it. */
 export interface RevisionBuild {
@@ -82,9 +85,15 @@ export function allAssumptions(catalog: Catalog, stored: Pick<StoredEvidence, 'a
   });
 }
 
-/** Changes whenever an assumption is added or withdrawn. */
-export const assumptionsVersion = (catalog: Catalog, stored: Pick<StoredEvidence, 'assumptions' | 'withdrawals'>): string => {
-  const changes = stored.assumptions.length + stored.withdrawals.length;
+/** Every statement about versions, the withdrawn ones marked. */
+export function allStatements(stored: Pick<StoredEvidence, 'statements' | 'withdrawals'>): VersionStatement[] {
+  const ended = new Map(stored.withdrawals.map((w) => [w.assumptionId, w.date]));
+  return stored.statements.map((s) => (ended.has(s.id) ? { ...s, withdrawnAt: ended.get(s.id)! } : s));
+}
+
+/** Changes whenever an assumption or a statement is added or withdrawn. */
+export const assumptionsVersion = (catalog: Catalog, stored: Pick<StoredEvidence, 'assumptions' | 'statements' | 'withdrawals'>): string => {
+  const changes = stored.assumptions.length + stored.statements.length + stored.withdrawals.length;
   return changes === 0 ? catalog.version : `${catalog.version}+${changes}`;
 };
 
@@ -119,6 +128,7 @@ export function catalogInput(
       runs: [...catalog.runs, ...stored.runs],
       reports: [],
       assumptions: allAssumptions(catalog, stored),
+      statements: allStatements(stored),
       resolutions: stored.resolutions,
     },
     access: { appCannotRead: new Set(), viewerCannotRead: new Set() },

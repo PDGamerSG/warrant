@@ -114,7 +114,7 @@ export function TrialAnswer({ trial, fleet, risks, busy }: Pick<TrialState, 'tri
       <ReleaseRisks risks={risks} name="This change" />
       {trial.declarations.map((d) => (
         <Text key={d.item}>
-          <Strong>{d.item}</Strong> is {d.says}, by {d.by} on {d.date}. {d.basis}
+          <Strong>{d.item}</Strong> is {d.says}, {d.byAccount ? 'by a reviewer named under Assumptions,' : `by ${d.by}`} on {d.date}. {d.basis}
         </Text>
       ))}
       {trial.activationRangeChanged && <Text>The speed range of emergency braking changes. Warrant does not judge this; a reviewer has to look at it.</Text>}

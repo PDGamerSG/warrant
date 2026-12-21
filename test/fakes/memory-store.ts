@@ -3,9 +3,10 @@
 import type { Withdrawal } from '../../src/approvals/catalog';
 import { operationPatterns } from '../../src/approvals/subjects';
 import type { Pace } from '../../src/engine/track';
-import type { Assumption, Build, Resolution, TestRun } from '../../src/engine/types';
+import type { Build, Resolution, TestRun } from '../../src/engine/types';
 import type { AssessmentRecord, AuthorityStatus, Signature } from '../../src/records/types';
 import type {
+  AssumptionEntry,
   AuditEntry,
   HistoryEntry,
   OperationRecord,
@@ -33,7 +34,7 @@ export class MemoryStore implements Store {
   auditLog: HistoryEntry[] = [];
   runs = new Map<string, Owned<TestRun>>();
   resolutions = new Map<string, Owned<Resolution>>();
-  assumptions = new Map<string, Owned<Assumption>>();
+  assumptions = new Map<string, Owned<AssumptionEntry>>();
   withdrawals = new Map<string, Owned<Withdrawal>>();
   records = new Map<string, AssessmentRecord>();
   signatures = new Map<string, Signature>();
@@ -198,7 +199,7 @@ export class MemoryStore implements Store {
     return this.of(this.assumptions, approvalId);
   }
 
-  async insertAssumption(approvalId: string, assumption: Assumption) {
+  async insertAssumption(approvalId: string, assumption: AssumptionEntry) {
     return this.add(this.assumptions, assumption.id, approvalId, assumption);
   }
 

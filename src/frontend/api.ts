@@ -27,7 +27,7 @@ import type { SaveOutcome } from '../updates/revisions';
 import type { TrialView } from '../updates/trial';
 import type { TrackOutcome, WorkItemReading } from '../updates/work-item';
 import type { ApprovalView, ApprovedHistoryRow } from '../view/approval-view';
-import type { AssumptionRow } from '../view/assumption-view';
+import type { AssumptionRow, StatementRow } from '../view/assumption-view';
 import type { CaseDetail } from '../view/case-detail';
 import type { HistoryLine } from '../view/history';
 import type { IssueSummary } from '../view/issue-summary';
@@ -104,6 +104,8 @@ export interface UpdateReview {
   /** The newest approved software, when this update starts from an older one. */
   movedOn: { rxswin: string; build: string } | null;
   assumptions: AssumptionRow[];
+  /** What engineers said about new versions of components. */
+  statements: StatementRow[];
   /** Newest first. `mine` marks the ones the viewer saved, which someone else has to sign. */
   records: Array<RecordView & { mine: boolean }>;
   /** Runs on the current build, ready to paste. For the sample only. */
@@ -138,6 +140,7 @@ export const api = {
     call<CreateApprovalOutcome | Failure>('createApproval', { draft, retryOf, spaceId }),
   addAssumption: (request: { approvalId: string; parameter: string; lo: string; hi: string; caseIds: string[]; basis: string; expiresAt: string }) =>
     call<AssumptionOutcome>('addAssumption', request),
+  addStatement: (approvalId: string, component: string, to: string, basis: string) => call<AssumptionOutcome>('addStatement', { approvalId, component, to, basis }),
   getAssumptionImpact: (approvalId: string, assumptionId: string) => call<AssumptionImpact>('getAssumptionImpact', { approvalId, assumptionId }),
   withdrawAssumption: (approvalId: string, assumptionId: string, reason: string) =>
     call<AssumptionOutcome>('withdrawAssumption', { approvalId, assumptionId, reason }),

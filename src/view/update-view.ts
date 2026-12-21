@@ -4,6 +4,7 @@
 import { influencesGroup, type EvaluateInput } from '../engine/evaluate';
 import { failedShares, runsNeeded } from '../engine/effort';
 import { GROUP_LABEL, REGULATIONS, caseLabel, type Regulation } from '../engine/regulation';
+import { isInForce, statementsBetween } from '../engine/versions';
 import { type CaseResult, type CaseState, type NeedsEvidenceReason, type UpdateResult } from '../engine/types';
 import { withUnit } from './format';
 
@@ -24,7 +25,7 @@ const REASON_TEXT: Record<Exclude<NeedsEvidenceReason, 'second-run-needed'>, str
   'assumption-baseline-mismatch': "Another braking value differs from what the assumption states.",
   'no-assumption-for-case': 'This value changed, and no assumption names this test.',
   'multiple-parameters-changed': 'More than one braking value differs from the tested ones; assumptions never combine.',
-  'component-changed': 'The braking software itself changed.',
+  'component-changed': 'The braking software has a new version, and nobody has stated what it changes.',
   'no-compatible-evidence': 'No compatible runs exist for this test.',
 };
 
@@ -59,7 +60,9 @@ export interface UpdateView {
   changes: Array<{ key: string; label: string; from: string; to: string }>;
   componentChanges: Array<{ key: string; label: string; from: string; to: string }>;
   /** For changed items declared not to influence every braking test: who said so, when and why. */
-  declarations: Array<{ item: string; says: string; by: string; date: string; basis: string }>;
+  declarations: Array<{ item: string; says: string; by: string; /** True when `by` is a Jira account id. */ byAccount?: true; date: string; basis: string }>;
+  /** New versions of braking components that nobody has described. Until then no run on the old version counts. */
+  openVersions: Array<{ component: string; label: string; from: string; to: string }>;
   rows: UpdateViewRow[];
 }
 
@@ -144,6 +147,17 @@ export function toUpdateView(result: UpdateResult, input: EvaluateInput): Update
   const cases = new Map(input.approval.cases.map((c) => [c.id, c]));
   const { fromBuild, toBuild } = input.revision;
 
+  const inForce = (input.evidence.statements ?? []).filter((s) => isInForce(s, input.asOf));
+  const versions = result.changedComponents.flatMap((key) => {
+    const def = input.components.find((d) => d.key === key);
+    const [from, to] = [fromBuild.components[key], toBuild.components[key]];
+    const matters = regulation.groups.some((g) => influencesGroup(def?.influences, g));
+    return from && to && matters ? [{ component: key, label: def?.label ?? key, from, to, said: statementsBetween(inForce, key, from, to) }] : [];
+  });
+
+  /** Whether a run that counts was driven on another version than the new software has. */
+  const overVersions = (c: CaseResult) => c.citedEvidence.some((id) => versions.some((v) => v.said && runs.get(id)?.componentSnapshot[v.component] !== toBuild.components[v.component]));
+
   const rows = result.cases.map((c): UpdateViewRow => {
     const tc = cases.get(c.caseId);
     const a = c.assumptionId ? assumptions.get(c.assumptionId) : undefined;
@@ -160,7 +174,7 @@ export function toUpdateView(result: UpdateResult, input: EvaluateInput): Update
       caseLabel: tc ? caseLabel(tc) : c.caseId,
       state: c.state,
       stateLabel: STATE_LABEL[c.state],
-      why: why(c, regulation, a ? (labels.get(a.parameter) ?? a.parameter).toLowerCase() : undefined),
+      why: c.state === 'carried-forward' && overVersions(c) ? `Two passing runs on these values. The new version is covered by statement ${versions.flatMap((v) => v.said ?? []).map((x) => x.id).join(', ')}.` : why(c, regulation, a ? (labels.get(a.parameter) ?? a.parameter).toLowerCase() : undefined),
       nextAction: nextAction(c),
       cited,
       ...(a && {
@@ -189,6 +203,7 @@ export function toUpdateView(result: UpdateResult, input: EvaluateInput): Update
     noImpactIdentified: result.noImpactIdentified,
     activationRangeChanged: result.activationRangeChanged,
     failedRuns: failedRuns(result, regulation),
+    openVersions: versions.filter((v) => !v.said).map(({ said: _none, ...v }) => v),
     declarations: [...input.parameters, ...input.components]
       .filter((d) => changed.has(d.key) && !regulation.groups.every((g) => influencesGroup(d.influences, g)))
       .map((d) => ({
@@ -197,7 +212,19 @@ export function toUpdateView(result: UpdateResult, input: EvaluateInput): Update
         by: d.declaration?.by ?? 'nobody on record',
         date: d.declaration?.date ?? '—',
         basis: d.declaration?.basis ?? 'No basis recorded.',
-      })),
+      }))
+      .concat(
+        versions.flatMap(({ label, said }) =>
+          (said ?? []).map((s) => ({
+            item: `${label} ${s.from} to ${s.to}`,
+            says: 'stated to change nothing else in braking',
+            by: s.reviewer,
+            ...(s.byAccount && { byAccount: true as const }),
+            date: s.approvedAt,
+            basis: s.basis,
+          })),
+        ),
+      ),
     changes: result.changedParameters.map((key) => ({
       key,
       label: labels.get(key) ?? key,

@@ -203,6 +203,22 @@ export interface Assumption {
   withdrawnAt?: string;
 }
 
+/** A named engineer's word that two versions of a component differ in nothing that matters to braking, except values listed as changed. */
+export interface VersionStatement {
+  kind: 'same-braking';
+  id: string;
+  /** Component key. */
+  component: string;
+  from: string;
+  to: string;
+  basis: string;
+  /** A name, or the Jira account id of the reviewer when `byAccount` is set. */
+  reviewer: string;
+  byAccount?: boolean;
+  approvedAt: string;
+  withdrawnAt?: string;
+}
+
 export interface Resolution {
   id: string;
   /** Run or report the resolution answers. */
@@ -231,6 +247,8 @@ export interface EvidenceSet {
   runs: TestRun[];
   reports: TestReport[];
   assumptions: Assumption[];
+  /** Versions of a component that are the same for braking. */
+  statements?: VersionStatement[];
   resolutions: Resolution[];
 }
 

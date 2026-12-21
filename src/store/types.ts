@@ -3,7 +3,7 @@
 
 import type { Catalog, Withdrawal } from '../approvals/catalog';
 import type { Pace } from '../engine/track';
-import type { Assumption, Build, ParamValue, Resolution, TestRun } from '../engine/types';
+import type { Assumption, Build, ParamValue, Resolution, TestRun, VersionStatement } from '../engine/types';
 import type { AssessmentRecord, AuthorityStatus, Signature } from '../records/types';
 
 /** Exactly-once record for an issue Warrant creates in Jira. */
@@ -107,6 +107,9 @@ export interface RevisionBase {
   rxswin: string;
 }
 
+/** What one person vouches for. Both kinds are withdrawn the same way. */
+export type AssumptionEntry = Assumption | VersionStatement;
+
 export interface StoredAccount {
   accountId: string;
   sinceMs: number;
@@ -172,9 +175,9 @@ export interface Store {
   /** Stores a resolution. Returns false when one with that id already exists; resolutions never change. */
   insertResolution(approvalId: string, resolution: Resolution, evidenceSeq: number): Promise<boolean>;
 
-  /** Assumptions people added, oldest first. */
-  listAssumptions(approvalId: string): Promise<Assumption[]>;
-  insertAssumption(approvalId: string, assumption: Assumption, nowMs: number): Promise<boolean>;
+  /** Assumptions and statements about versions that people added, oldest first. */
+  listAssumptions(approvalId: string): Promise<AssumptionEntry[]>;
+  insertAssumption(approvalId: string, entry: AssumptionEntry, nowMs: number): Promise<boolean>;
   listWithdrawals(approvalId: string): Promise<Withdrawal[]>;
   /** Ends an assumption, bundled or added. Returns false when it has ended already. */
   insertWithdrawal(approvalId: string, withdrawal: Withdrawal): Promise<boolean>;

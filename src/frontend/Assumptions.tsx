@@ -63,7 +63,7 @@ function Impact({ approvalId, assumptionId }: { approvalId: string; assumptionId
   );
 }
 
-function Withdraw({ row, approvalId, onDone }: { row: AssumptionRow; approvalId: string; onDone: () => Promise<void> }) {
+function Withdraw({ row, approvalId, onDone }: { row: { id: string }; approvalId: string; onDone: () => Promise<void> }) {
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -271,6 +271,29 @@ export function Assumptions({ review, onChanged }: { review: UpdateReview; onCha
           )}
         </Stack>
       ))}
+      {review.statements.length > 0 && (
+        <Stack space="space.100">
+          <Heading size="small">Statements about new versions</Heading>
+          <Text>Each says that a new version of a component changes nothing in braking, except the values listed in an update.</Text>
+          {review.statements.map((s) => (
+            <Stack key={s.id} space="space.050">
+              <Inline space="space.100" alignBlock="center" shouldWrap>
+                <Strong>
+                  {s.id}: {s.what}
+                </Strong>
+                <Lozenge appearance={s.active ? 'success' : 'removed'}>{s.withdrawal ? `Withdrawn ${s.withdrawal.date}` : 'Active'}</Lozenge>
+              </Inline>
+              <Text>{s.basis}</Text>
+              <Inline space="space.050" alignBlock="center" shouldWrap>
+                <Text>Stated {s.approvedAt} by</Text>
+                {s.byAccount ? <Person accountId={s.reviewer} /> : <Text>{s.reviewer}</Text>}
+              </Inline>
+              {s.withdrawal && <Text>Withdrawn: {s.withdrawal.reason}</Text>}
+              {review.canEdit && s.active && <Withdraw row={s} approvalId={review.approval.id} onDone={onChanged} />}
+            </Stack>
+          ))}
+        </Stack>
+      )}
       {review.stored && review.canEdit ? (
         adding ? (
           <Add

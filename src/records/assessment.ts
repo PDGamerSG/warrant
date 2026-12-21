@@ -3,6 +3,7 @@
 
 import type { EvaluateInput } from '../engine/evaluate';
 import type { UpdateResult } from '../engine/types';
+import { statementsUsed } from '../engine/versions';
 import type { Store } from '../store/types';
 import { loadReview } from '../updates/review';
 import { notDecided } from '../view/not-decided';
@@ -18,6 +19,7 @@ export function toSnapshot(result: UpdateResult, input: EvaluateInput, purpose: 
   const sources = new Map([...evidence.runs, ...evidence.reports].map((e) => [e.id, e]));
   const assumptions = new Map(evidence.assumptions.map((a) => [a.id, a]));
   const resolutions = new Map(evidence.resolutions.map((r) => [r.evidenceId, r]));
+  const statements = statementsUsed(evidence.statements ?? [], input.asOf, fromBuild.components, toBuild.components);
   return {
     approval: {
       id: approval.id,
@@ -78,6 +80,7 @@ export function toSnapshot(result: UpdateResult, input: EvaluateInput, purpose: 
           : null,
       };
     }),
+    ...(statements.length > 0 && { statements }),
     runCounts: result.runCounts,
   };
 }
@@ -138,7 +141,7 @@ export async function saveAssessment(deps: AssessDeps, request: AssessRequest): 
     supersedesId: records[records.length - 1]?.id ?? null,
   };
   const record: AssessmentRecord = { ...content, digest: digestOf(content) };
-  const changes = review.stored.assumptions.length + review.stored.withdrawals.length;
+  const changes = review.stored.assumptions.length + review.stored.statements.length + review.stored.withdrawals.length;
   if (!(await store.insertRecord(record, review.update.approvalId, changes))) return stale;
   await store.audit(
     { actor: deps.actor, action: 'assessment-saved', subject: record.id, updateId: request.updateId, detail: { revision: record.revision, digest: record.digest } },

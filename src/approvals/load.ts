@@ -1,6 +1,6 @@
 import { SAMPLE_CATALOG } from '../sample/aeb-sample';
-import type { Build } from '../engine/types';
-import type { RevisionBase, Store, StoredRevision } from '../store/types';
+import type { Assumption, Build, VersionStatement } from '../engine/types';
+import type { AssumptionEntry, RevisionBase, Store, StoredRevision } from '../store/types';
 import { approvedSoftware, startingFrom } from './approved';
 import type { Catalog, StoredEvidence } from './catalog';
 import { SAMPLE_APPROVAL_ID } from './subjects';
@@ -27,16 +27,22 @@ export function catalogOf(catalog: Catalog, revision: StoredRevision, builds: re
   return from && own ? startingFrom(catalog, from, own.rxswin) : catalog;
 }
 
+/** Assumptions and statements about versions, which are stored together. */
+export const splitEntries = (entries: readonly AssumptionEntry[]) => ({
+  assumptions: entries.filter((e): e is Assumption => !('kind' in e)),
+  statements: entries.filter((e): e is VersionStatement => 'kind' in e),
+});
+
 /** What people added to an approval: revision builds, results, resolutions and assumptions. */
 export async function loadStoredEvidence(store: Store, approvalId: string): Promise<StoredEvidence> {
-  const [builds, runs, resolutions, assumptions, withdrawals] = await Promise.all([
+  const [builds, runs, resolutions, entries, withdrawals] = await Promise.all([
     store.listBuilds(approvalId),
     store.listRuns(approvalId),
     store.listResolutions(approvalId),
     store.listAssumptions(approvalId),
     store.listWithdrawals(approvalId),
   ]);
-  return { builds, runs, resolutions, assumptions, withdrawals };
+  return { builds, runs, resolutions, ...splitEntries(entries), withdrawals };
 }
 
 export const revisionBase = ({ approval }: Catalog): RevisionBase => ({

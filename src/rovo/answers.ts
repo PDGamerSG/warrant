@@ -33,7 +33,7 @@ import { editableParameters, parseEdits, type EditableParameter } from '../view/
 import { listed, rangeText, withUnit } from '../view/format';
 import { notDecided } from '../view/not-decided';
 import { toTestPlan } from '../view/test-plan';
-import { toUpdateView, type UpdateViewRow } from '../view/update-view';
+import { toUpdateView, type UpdateView, type UpdateViewRow } from '../view/update-view';
 import { toWaysView } from '../view/ways-view';
 import { contextIssueKey, fittingParameters, matchCases, numberFrom, updateNames, updateNumber, words, type ActionPayload } from './inputs';
 
@@ -139,6 +139,9 @@ export async function listUpdates(deps: AnswerDeps) {
   };
 }
 
+/** Who vouches for what. An account id says nothing to a reader, so it is not passed on. */
+const declarationText = (d: UpdateView['declarations'][number]) => `${d.item}: ${d.says}, by ${d.byAccount ? 'a reviewer named on the Warrant page' : d.by} on ${d.date}. ${d.basis}`;
+
 const assumptionText = (row: UpdateViewRow) =>
   row.assumption ? `${row.assumption.id} (${row.assumption.parameter} ${row.assumption.range})` : undefined;
 
@@ -166,6 +169,10 @@ export async function getUpdateEvidence(deps: AnswerDeps, payload: ActionPayload
         ...(assumption && { assumption }),
         ...(issue && { retestTask: `${issue.key} (${issue.status})` }),
       };
+    }),
+    ...(view.declarations.length > 0 && { declarations: view.declarations.map(declarationText) }),
+    ...(view.openVersions.length > 0 && {
+      newVersionsNobodyDescribed: view.openVersions.map((v) => `${v.label} ${v.from} to ${v.to}: no earlier run counts until an engineer states on the Warrant page that nothing else in braking changed.`),
     }),
     ...openPoints(review.catalog, review.input.revision.toBuild),
     ...releaseNotes(risks),
@@ -599,7 +606,7 @@ export async function assessChange(deps: AnswerDeps, payload: ActionPayload) {
     cases: trial.total,
     newRunsNeeded: trial.runsNeeded,
     openCases: trial.open.map((c) => ({ case: c.caseLabel, state: c.stateLabel, why: c.why })),
-    ...(trial.declarations.length > 0 && { declarations: trial.declarations.map((d) => `${d.item}: ${d.says}, by ${d.by} on ${d.date}. ${d.basis}`) }),
+    ...(trial.declarations.length > 0 && { declarations: trial.declarations.map(declarationText) }),
     ...openPoints(catalog, applyChange(catalog.baseline, r.change, 'not-saved', 0)),
     ...releaseNotes(r.risks),
     ...otherVehicles(r.fleet),

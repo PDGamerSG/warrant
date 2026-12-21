@@ -35,7 +35,9 @@ import { Fleet } from './Fleet';
 import { History } from './History';
 import { ModeledCases } from './ModeledCases';
 import { NewUpdate } from './NewUpdate';
+import { NewVersion } from './NewVersion';
 import { PasteResult } from './PasteResult';
+import { Person } from './Person';
 import { ReleaseRisks } from './ReleaseRisks';
 import { RetestTasks } from './RetestTasks';
 import { StartOver } from './StartOver';
@@ -291,11 +293,23 @@ export function UpdatePanel({
             </SectionMessage>
           )}
           <ReleaseRisks risks={around?.risks ?? []} name={selected} onCheck={(other) => onRelease([selected, other])} />
+          {!trying &&
+            review.view.openVersions.map((v) => (
+              <NewVersion key={v.component} version={v} approvalId={review.approval.id} canState={review.stored && review.canEdit} onStated={() => refresh(selected)} />
+            ))}
           {review.view.declarations.map((d) => (
             <SectionMessage key={d.item} appearance="information" title={`${d.item}: ${d.says}`}>
-              <Text>
-                By {d.by} on {d.date}. {d.basis} The answer above rests on this.
-              </Text>
+              {d.byAccount ? (
+                <Inline space="space.050" alignBlock="center" shouldWrap>
+                  <Text>By</Text>
+                  <Person accountId={d.by} />
+                  <Text>on {d.date}. {d.basis} The answer above rests on this.</Text>
+                </Inline>
+              ) : (
+                <Text>
+                  By {d.by} on {d.date}. {d.basis} The answer above rests on this.
+                </Text>
+              )}
             </SectionMessage>
           ))}
           {review.view.activationRangeChanged && (

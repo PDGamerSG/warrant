@@ -57,6 +57,7 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 **Fits the team**
 
 - **Works on your own approval.** Paste two tables, the approved software values and the approval runs. Warrant checks every row before it stores anything. A bundled sample shows the whole flow without any data.
+- **Lives with version numbers.** Nearly every update raises the controller's version, and that alone would cost every test. An engineer can state, by name and with a basis, that nothing else in braking changed. The answer, the assessment and the dossier say that they rest on it.
 - **Keeps assumptions honest.** Each has an author, a basis, named tests and, if you want, a last valid day. It can be withdrawn but not edited, and before that Warrant names every update that rests on it and the runs it would cost.
 - **Answers and acts in Rovo.** "Which braking tests does the change in this work item affect?" The rules compute the answer; the agent phrases it. It can also track the change, leave its answer on the work item and create the re-test tasks. For each it needs a code that only its own preview gives out, and Rovo shows its review card, with everything that will be written on it. [A recorded session](docs/agent-session.md) shows both.
 
@@ -73,7 +74,7 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 | Automated tests | 661 pass | `npm test` |
 | Database code and all migrations on an empty TiDB, the database behind Forge SQL | pass, with the same tests as the in-memory store | `npm run test:sql` (needs Docker) |
 | Second implementation of the rule, compared on 20,000 random scenarios, half for each regulation (339,000 decisions) | 0 disagreements | `npx vitest run test/reference` |
-| Mistakes planted in the engine, one at a time | 28 of 28 caught by that comparison | `npm run check:mistakes` |
+| Mistakes planted in the engine, one at a time | 31 of 31 caught by that comparison | `npm run check:mistakes` |
 | Size: 40 approvals, 2,000 updates, 24,500 runs | opening an update takes 16 database queries; [measured, not on Forge](docs/scale.md) | |
 | Speeds, tolerances, conditions and impact limits | checked against OJ L 2024/2497 (R152) on 19 December and OJ L 2025/1329 (R131) on 21 December 2026 | [`regulation.ts`](src/engine/regulation.ts), [`r131.ts`](src/engine/r131.ts) |
 

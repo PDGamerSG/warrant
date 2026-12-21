@@ -3,7 +3,7 @@
 
 import { ALL_GROUPS, casesFor } from '../../src/engine/regulation';
 import type { EvaluateInput } from '../../src/engine/evaluate';
-import type { Assumption, Build, CheckId, RegulationName, TestRun } from '../../src/engine/types';
+import type { Assumption, Build, CheckId, RegulationName, TestRun, VersionStatement } from '../../src/engine/types';
 import { APPROVAL, BASE_COMPONENTS, BASE_PARAMS, COMPONENTS, PARAMETERS } from '../helpers';
 
 /** mulberry32: a small seeded generator. */
@@ -132,7 +132,7 @@ export function scenario(seed: number, regulation: RegulationName = 'UN R152'): 
 
   const some = () => r.pick([['aeb'], ['aeb'], ['aeb'], ['aeb.car'], ['aeb.pedestrian', 'aeb.bicycle'], null]);
   const refs = runs.map((t) => t.source.ref);
-  return {
+  const made: EvaluateInput = {
     approval: { ...APPROVAL, regulation, cases: matrix },
     // Now and then a value or a component is declared for some test groups only.
     parameters: PARAMETERS.map((p) => (p.key === 'aeb.warn_lead_s' ? { ...p, influences: some() } : p)),
@@ -161,4 +161,21 @@ export function scenario(seed: number, regulation: RegulationName = 'UN R152'): 
     },
     asOf: '2026-12-01',
   };
+  // Drawn last, so that everything above stays the same for a seed.
+  const statement = (n: number): VersionStatement => {
+    const [from, to] = r.pick([['4.1.0', '4.2.0'], ['4.2.0', '4.1.0'], ['4.1.0', '4.1.5'], ['4.1.5', '4.2.0']] as const);
+    return {
+      kind: 'same-braking',
+      id: `VS-${n}`,
+      component: r.chance(0.85) ? 'aeb-ctrl' : 'ivi-app',
+      from,
+      to,
+      basis: 'random',
+      reviewer: 'random',
+      approvedAt: r.chance(0.9) ? '2026-01-01' : '2027-01-01',
+      ...(r.chance(0.15) ? { withdrawnAt: r.pick(['2026-11-30', '2026-12-01', '2027-01-01']) } : {}),
+    };
+  };
+  made.evidence.statements = r.chance(0.5) ? Array.from({ length: r.int(1, 3) }, (_, i) => statement(i + 1)) : [];
+  return made;
 }
