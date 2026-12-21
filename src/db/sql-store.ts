@@ -100,6 +100,11 @@ export class SqlStore implements Store {
     return { record: this.toOperation(row), fresh: inserted === 1 };
   }
 
+  async getOperation(subject: string): Promise<OperationRecord | null> {
+    const [row] = await rows('SELECT * FROM issue_operation WHERE subject = ?', subject);
+    return row ? this.toOperation(row) : null;
+  }
+
   async updateOperation(id: string, patch: { state: OperationState; issueId?: string; issueKey?: string }, nowMs: number) {
     await affected(
       `UPDATE issue_operation SET state = ?, issue_id = COALESCE(?, issue_id), issue_key = COALESCE(?, issue_key),

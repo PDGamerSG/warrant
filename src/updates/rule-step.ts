@@ -6,16 +6,15 @@
 // numbers only: no lab report, and no other update the reader may not be allowed to see.
 
 import type { Catalog } from '../approvals/catalog';
-import { SAMPLE_APPROVAL_ID } from '../approvals/subjects';
-import { applyChange, type BuildChange } from '../engine/revision';
+import { applyChange } from '../engine/revision';
 import { digestOf } from '../records/digest';
 import { withUnit } from '../view/format';
 import { issueSummary } from '../view/issue-summary';
 import { notDecided } from '../view/not-decided';
 import type { AccessDeps } from './access';
-import { readChange, type ReadChange } from './read-change';
+import { readForBraking, type ReadChange } from './read-change';
 import type { TrialView } from './trial';
-import { openCatalogs, readWorkItem, tryChange } from './work-item';
+import { catalogsInUse, changeIn, readWorkItem, tryChange } from './work-item';
 
 export interface RuleStepAnswer {
   status: 'answered' | 'value-needed' | 'no-braking-change' | 'tracked';
@@ -33,19 +32,6 @@ interface Fit {
   catalog: Catalog;
   read: ReadChange;
 }
-
-/** Approvals the text is about. The bundled sample counts only once someone has loaded it, and after the own ones. */
-async function fitting(deps: AccessDeps, text: string): Promise<Fit[]> {
-  const sampleLoaded = (await deps.store.listUpdates()).some((u) => u.approvalId === SAMPLE_APPROVAL_ID);
-  const isSample = (c: Catalog) => c.approval.id === SAMPLE_APPROVAL_ID;
-  const catalogs = (await openCatalogs(deps)).filter((c) => !isSample(c) || sampleLoaded).sort((a, b) => Number(isSample(a)) - Number(isSample(b)));
-  return catalogs.map((catalog) => ({ catalog, read: readChange(text, catalog) }));
-}
-
-const changeIn = ({ changes }: ReadChange): BuildChange => {
-  const pick = (kind: 'parameter' | 'component') => changes.filter((c) => c.kind === kind).map((c) => [c.key, c.to] as const);
-  return { parameters: Object.fromEntries(pick('parameter')), components: Object.fromEntries(pick('component')) as Record<string, string> };
-};
 
 function answerLines({ catalog, read }: Fit, trial: TrialView): string[] {
   const listed = trial.open.slice(0, MOST_LISTED).map((c) => c.caseLabel);
@@ -88,7 +74,8 @@ export async function ruleStep(deps: AccessDeps, issueIdOrKey: string): Promise<
   if (item.tracked) return trackedAnswer(deps, item.issue.id);
 
   const text = await deps.jira.readText(item.issue.id);
-  const fits = await fitting(deps, `${text?.summary ?? ''}\n${text?.text ?? ''}`);
+  const words = `${text?.summary ?? ''}\n${text?.text ?? ''}`;
+  const fits = (await catalogsInUse(deps)).map((catalog): Fit => ({ catalog, read: readForBraking(words, catalog) }));
   const clear = fits.filter((f) => f.read.changes.length > 0 && f.read.unclear.length === 0);
   if (clear.length > 0) {
     const trials = await Promise.all(clear.map((f) => tryChange(deps, f.catalog, changeIn(f.read))));

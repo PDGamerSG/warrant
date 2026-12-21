@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
 import { createUpdate } from '../../src/updates/create';
-import { plannedReleases } from '../../src/updates/planned';
+import { jiraWork } from '../../src/updates/jira-work';
 import { PLAN, fakeDeps } from '../fakes/deps';
 
 const DECEMBER = { id: '501', name: '2026.12', releaseDate: '2026-12-18' };
@@ -19,7 +19,7 @@ describe('releases that are planned in Jira', () => {
     if (!made.ok) throw new Error(made.error);
     return made.updateId;
   };
-  const releases = async () => (await plannedReleases(f.deps, null)).releases;
+  const releases = async () => (await jiraWork(f.deps, null)).releases;
 
   beforeEach(async () => {
     f = fakeDeps();
@@ -52,9 +52,9 @@ describe('releases that are planned in Jira', () => {
     const unrelated = f.jira.write('New theme for the radio');
     unrelated.fields.fixVersions = [DECEMBER];
     const [release] = await releases();
-    expect(release!.notAssessed).toEqual([
-      { issueKey: request.key, summary: 'Warn the driver earlier', names: ['Warning lead time: 2 s to 2.2 s'] },
-      { issueKey: unclear.key, summary: 'Lower the brake threshold', names: ['Brake threshold: new value unclear'] },
+    expect(release!.notAssessed).toMatchObject([
+      { issueKey: request.key, summary: 'Warn the driver earlier', names: ['Warning lead time: 2 s to 2.2 s'], answer: { kept: 10, runsNeeded: 0 } },
+      { issueKey: unclear.key, summary: 'Lower the brake threshold', names: ['Brake threshold: new value unclear'], answer: null },
     ]);
   });
 
@@ -79,10 +79,16 @@ describe('releases that are planned in Jira', () => {
     expect(await releases()).toEqual([]);
   });
 
-  it('looks in the space of the page too, before any update is in a release', async () => {
+  it('looks in the space of the page too, where the viewer can open no update', async () => {
+    for (const id of ['U-101', 'U-102']) f.jira.hidden.add((await f.store.getUpdate(id))!.issueId);
+    f.jira.write('Warn the driver earlier', 'Change the warning lead time from 2.0 s to 2.2 s.').fields.fixVersions = [JANUARY];
+    expect((await jiraWork(f.deps, null)).releases).toEqual([]);
+    expect((await jiraWork(f.deps, '10000')).releases).toMatchObject([{ name: '2027.01', approvals: [], notAssessed: [{ names: ['Warning lead time: 2 s to 2.2 s'] }] }]);
+  });
+
+  it('does not read work items against the sample where nobody loaded it', async () => {
     f = fakeDeps();
     f.jira.write('Warn the driver earlier', 'Change the warning lead time from 2.0 s to 2.2 s.').fields.fixVersions = [JANUARY];
-    expect((await plannedReleases(f.deps, null)).releases).toEqual([]);
-    expect((await plannedReleases(f.deps, '10000')).releases).toMatchObject([{ name: '2027.01', approvals: [], notAssessed: [{ names: ['Warning lead time: 2 s to 2.2 s'] }] }]);
+    expect(await jiraWork(f.deps, '10000')).toEqual({ releases: [], requests: [], more: false });
   });
 });

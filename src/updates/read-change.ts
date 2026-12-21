@@ -4,6 +4,8 @@
 
 import type { Catalog, CatalogParameter } from '../approvals/catalog';
 import { VERSION } from '../approvals/setup';
+import { influencesGroup } from '../engine/evaluate';
+import { ALL_GROUPS } from '../engine/regulation';
 import type { ComponentDef, ParamValue } from '../engine/types';
 import { parseEdits } from '../view/edits';
 import { withUnit } from '../view/format';
@@ -41,6 +43,23 @@ const ALIASES: Record<string, string[]> = {
   'aeb.warn_lead_s': ['warning lead(?: time)?', 'lead time of the warning'],
   'aeb.max_speed_kph': ['(?:highest|max(?:imum)?|top) active speed', 'max(?:imum)? activation speed'],
 };
+
+/** The same names in plain words, for a search in Jira. */
+const SEARCHED: Record<string, string[]> = {
+  'aeb.ttc_brake_s': ['braking threshold', 'TTC threshold', 'time to collision threshold'],
+  'aeb.warn_lead_s': ['warning lead'],
+  'aeb.max_speed_kph': ['active speed', 'activation speed'],
+};
+
+const affectsBraking = (def: { influences: string[] | null }) => ALL_GROUPS.some((g) => influencesGroup(def.influences, g));
+
+/** What a text has to contain to be worth reading: the values that can be tried and the components, by name. */
+export function namesToSearch(catalogs: ReadonlyArray<Pick<Catalog, 'parameters' | 'components'>>): string[] {
+  const names = catalogs.flatMap((c) =>
+    [...c.parameters.filter((p) => p.tryable), ...c.components.filter(affectsBraking)].flatMap((d) => [d.label.split(',')[0]!, d.key, ...(SEARCHED[d.key] ?? [])]),
+  );
+  return [...new Set(names.map((n) => n.replace(/[^A-Za-z0-9 ._-]+/g, ' ').trim().toLowerCase()).filter((n) => n.length > 2))].slice(0, 40);
+}
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
 
@@ -134,6 +153,13 @@ function newValue<T extends ParamValue>(text: string, approved: ParamValue | nul
 const plain = (text: string) => text.replace(/\s*(?:→|➔|⇒|-+>|=+>)\s*/g, ' to ').replace(/(?<![\d,])(\d+),(\d{1,2})(?![\d,])/g, '$1.$2');
 
 const joined = (names: string[]) => `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+/** For reading many work items: a component that no braking test depends on is worth a question only when its version is given. */
+export function readForBraking(text: string, catalog: Names): ReadChange {
+  const read = readChange(text, catalog);
+  const unrelated = new Set([...catalog.parameters, ...catalog.components].filter((d) => !affectsBraking(d)).map((d) => d.label));
+  return { ...read, unclear: read.unclear.filter((u) => !unrelated.has(u.label)) };
+}
 
 export function readChange(text: string, catalog: Names): ReadChange {
   const items: Item[] = [

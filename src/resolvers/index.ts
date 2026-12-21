@@ -24,6 +24,7 @@ import { signAssessment } from '../records/sign';
 import { toRecordViews } from '../records/record-view';
 import { SAMPLE_CATALOG, SAMPLE_UPDATES, sampleInput } from '../sample/aeb-sample';
 import { loadSample } from '../sample/loader';
+import { loadSampleRequest, sampleRequest } from '../sample/request';
 import { readSchemaStatus, requestSchemaSetup } from '../setup/schema';
 import { confirmTasks, TASKABLE } from '../tasks/confirm';
 import { approvalEditor, openUpdate, reviewerFor, visibleUpdates, type Reviewer } from '../updates/access';
@@ -32,7 +33,7 @@ import { changeOf } from '../updates/change-of';
 import { fleetCheck } from '../updates/fleet';
 import { knownUpdates } from '../updates/known';
 import { overview } from '../updates/overview';
-import { plannedReleases } from '../updates/planned';
+import { jiraWork } from '../updates/jira-work';
 import { assessRelease, checkRelease, releaseRisks, riskOfChange } from '../updates/release';
 import { startOver } from '../updates/reset';
 import { loadReview } from '../updates/review';
@@ -139,8 +140,15 @@ resolver.define(
     if (!(await schemaReady())) return { error: 'The database is still being set up. Try again in a minute.' };
     const plan = await issuePlan(projectId(context, payload));
     if ('error' in plan) return { error: plan.error };
-    return { outcomes: await loadSample(deps(context), plan.plan) };
+    const outcomes = await loadSample(deps(context), plan.plan);
+    await loadSampleRequest(deps(context), plan.plan);
+    return { outcomes };
   }),
+);
+
+resolver.define(
+  'getSampleRequest',
+  guarded(async ({ context }) => ({ request: (await schemaReady()) ? await sampleRequest(deps(context)) : null })),
 );
 
 resolver.define(
@@ -508,9 +516,9 @@ const releaseIds = (payload: unknown): string[] => {
 };
 
 resolver.define(
-  'getPlannedReleases',
+  'getJiraWork',
   guarded(async ({ payload, context }) =>
-    (await schemaReady()) ? plannedReleases(deps(context), projectId(context, payload)) : { releases: [], more: false },
+    (await schemaReady()) ? jiraWork(deps(context), projectId(context, payload)) : { releases: [], requests: [], more: false },
   ),
 );
 

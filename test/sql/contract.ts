@@ -87,6 +87,7 @@ export function storeContract(name: string, open: () => Store): void {
 
     it('gives one operation per subject and keeps the issue it found', async () => {
       const store = open();
+      expect(await store.getOperation('update:U-none')).toBeNull();
       const subject = `update:${fresh().update}`;
       const first = await store.claimOperation(subject, `op-${subject}`, NOW);
       expect(first).toMatchObject({ fresh: true, record: { state: 'pending', issueId: null, updatedMs: NOW } });

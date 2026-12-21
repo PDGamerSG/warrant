@@ -1,0 +1,132 @@
+// What Jira already knows and nobody has told Warrant: which updates ship together, as the
+// fix version of their work items, and which open work items name a braking value without
+// ever having been assessed. Everything is read as the signed-in user, and nothing is saved.
+
+import type { Catalog } from '../approvals/catalog';
+import { loadCatalog, loadStoredEvidence } from '../approvals/load';
+import type { JiraRelease, PlannedIssue } from '../jira/port';
+import type { StoredUpdate } from '../store/types';
+import { visibleUpdates, type AccessDeps } from './access';
+import { changeText } from './describe';
+import { namesToSearch, readForBraking } from './read-change';
+import { decideRelease } from './release';
+import { catalogsInUse, changeIn, readAgainst, tryChange } from './work-item';
+
+export interface PlannedApproval {
+  approvalId: string;
+  approvalName: string;
+  updateIds: string[];
+  /** Null while the updates cannot be decided together. */
+  kept: number | null;
+  total: number | null;
+  runsNeeded: number | null;
+  /** Tests that count in every update alone, but not in the release. */
+  lost: number;
+  /** Why there is no answer, in words. */
+  conflicts: string[];
+}
+
+/** A work item that names a braking value or a component, and that Warrant does not know. */
+export interface ChangeRequest {
+  issueKey: string;
+  summary: string;
+  names: string[];
+  /** Names of the planned releases it is in. */
+  releases: string[];
+  /** The answer for the change alone. Null while its new value cannot be read with certainty. */
+  answer: { approvalName: string; kept: number; total: number; runsNeeded: number } | null;
+}
+
+export interface PlannedRelease extends JiraRelease {
+  approvals: PlannedApproval[];
+  /** Change requests in it that nobody has assessed. They are not part of the numbers. */
+  notAssessed: ChangeRequest[];
+}
+
+export interface JiraWork {
+  releases: PlannedRelease[];
+  /** Every change request nobody has assessed, in a release or not. */
+  requests: ChangeRequest[];
+  /** True when there were more work items than one page can read. */
+  more: boolean;
+}
+
+/** Change requests answered on one page. */
+const MOST_REQUESTS = 40;
+
+const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
+
+async function decide(deps: AccessDeps, updates: StoredUpdate[]): Promise<PlannedApproval> {
+  const updateIds = updates.map((u) => u.id).sort(byNumber);
+  const { approvalId } = updates[0]!;
+  const open = { approvalId, updateIds, kept: null, total: null, runsNeeded: null, lost: 0 };
+  const decided = await decideRelease(deps, updates);
+  if (!decided.ok) {
+    const catalog = await loadCatalog(deps.store, approvalId);
+    return { ...open, approvalName: catalog?.approval.name ?? approvalId, conflicts: [decided.error] };
+  }
+  const { approvalName, conflicts, together } = decided.release;
+  if (!together) return { ...open, approvalName, conflicts };
+  const { kept, total, runsNeeded, lost } = together;
+  return { approvalId, approvalName, updateIds, kept, total, runsNeeded, lost: updates.length > 1 ? lost.length : 0, conflicts };
+}
+
+/** Reads one work item against the approvals. Null when it names nothing of them. */
+async function readRequest(deps: AccessDeps, catalogs: Catalog[], issue: PlannedIssue): Promise<ChangeRequest | null> {
+  const { approvalId, read } = readAgainst(catalogs, `${issue.summary}\n${issue.text}`, undefined, readForBraking);
+  if (read.changes.length + read.unclear.length === 0) return null;
+  const catalog = catalogs.find((c) => c.approval.id === approvalId)!;
+  const trial = read.unclear.length === 0 ? await tryChange(deps, catalog, changeIn(read)) : null;
+  return {
+    issueKey: issue.key,
+    summary: issue.summary,
+    names: [
+      ...read.changes.map((c) => changeText(catalog, c.key, c.approved, c.to)),
+      ...[...new Set(read.unclear.map((u) => u.label))].map((label) => `${label}: new value unclear`),
+    ],
+    releases: issue.releases.map((r) => r.name),
+    answer: trial && { approvalName: catalog.approval.name, kept: trial.kept, total: trial.total, runsNeeded: trial.runsNeeded },
+  };
+}
+
+/** The planned releases and the change requests in the spaces of the user's updates, and in the given one. */
+export async function jiraWork(deps: AccessDeps, projectId: string | null): Promise<JiraWork> {
+  const updates = await visibleUpdates(deps, await deps.store.listUpdates());
+  const issues = updates.length > 0 ? await deps.jira.readIssues(updates.map((u) => u.issueId)) : new Map();
+  const projects = [...new Set([...(projectId ? [projectId] : []), ...[...issues.values()].map((i) => i.projectId)])];
+  if (projects.length === 0) return { releases: [], requests: [], more: false };
+
+  const catalogs = await catalogsInUse(deps);
+  const [planned, naming] = await Promise.all([deps.jira.planned(projects), deps.jira.naming(projects, namesToSearch(catalogs))]);
+  const all = [...new Map([...planned.issues, ...naming.issues].map((i) => [i.id, i])).values()];
+
+  const unknown = catalogs.length > 0 ? all.filter((i) => !i.marked) : [];
+  const read = await Promise.all(unknown.map(async (issue) => ({ issue, request: await readRequest(deps, catalogs, issue) })));
+  const requests = read.flatMap(({ issue, request }) => (request ? [{ issue, request }] : []));
+
+  const tracked = new Map(updates.map((u) => [u.issueId, u]));
+  const versions = new Map(planned.issues.flatMap((i) => i.releases.map((r) => [r.id, r] as const)));
+  const releases = await Promise.all(
+    [...versions.values()].map(async (version): Promise<PlannedRelease> => {
+      const isIn = (i: PlannedIssue) => i.releases.some((r) => r.id === version.id);
+      const byApproval = new Map<string, StoredUpdate[]>();
+      for (const i of planned.issues.filter(isIn)) {
+        const update = tracked.get(i.id);
+        if (update) byApproval.set(update.approvalId, [...(byApproval.get(update.approvalId) ?? []), update]);
+      }
+      return {
+        ...version,
+        approvals: await Promise.all([...byApproval.values()].map((of) => decide(deps, of))),
+        notAssessed: requests.filter((r) => isIn(r.issue)).map((r) => r.request),
+      };
+    }),
+  );
+  const day = (r: PlannedRelease) => r.date ?? '9999';
+  return {
+    releases: releases
+      .filter((r) => r.approvals.length + r.notAssessed.length > 0)
+      .sort((a, b) => day(a).localeCompare(day(b)) || byNumber(a.name, b.name)),
+    requests: requests.map((r) => r.request).slice(0, MOST_REQUESTS),
+    more: planned.more || naming.more || requests.length > MOST_REQUESTS,
+  };
+}

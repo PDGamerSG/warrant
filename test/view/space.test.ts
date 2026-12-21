@@ -9,8 +9,11 @@ describe('the space that is already chosen', () => {
     expect(defaultSpace(spaces, ['KAN-3', 'TD-9'])).toBe('2');
     expect(defaultSpace(spaces, ['TD-9', null])).toBe('2');
   });
-  it('is left to the person when several fit, or when the work item is in a space they cannot use', () => {
-    expect(defaultSpace(spaces, [])).toBeNull();
+  it('is the first one before Warrant has any work item, so that the sample can be loaded at once', () => {
+    expect(defaultSpace(spaces, [])).toBe('1');
+    expect(defaultSpace(spaces, [null, null])).toBe('1');
+  });
+  it('is left to the person when the work item is in a space they cannot use', () => {
     expect(defaultSpace(spaces, ['SECRET-1'])).toBeNull();
     expect(defaultSpace([], ['KAN-1'])).toBeNull();
   });

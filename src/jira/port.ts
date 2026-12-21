@@ -78,7 +78,7 @@ export interface JiraRelease {
   date: string | null;
 }
 
-/** A work item planned for a release. */
+/** A work item with its text, and the releases it is planned for. */
 export interface PlannedIssue extends IssueText {
   /** Whether Warrant created or tracks it. */
   marked: boolean;
@@ -109,6 +109,8 @@ export interface JiraPort {
   readText(issueIdOrKey: string): Promise<IssueText | null>;
   /** Work items in these spaces that are planned for a fix version not out yet, as far as the signed-in user can open them. */
   planned(projectIds: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }>;
+  /** Work items in these spaces that are not done and contain one of these names anywhere in their text. */
+  naming(projectIds: string[], names: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }>;
   /** One property of an issue, or null when it has none. */
   readProperty(issueId: string, key: string): Promise<unknown>;
   /** Writes one property of an existing issue. */

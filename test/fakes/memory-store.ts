@@ -63,6 +63,11 @@ export class MemoryStore implements Store {
     return { record: { ...record }, fresh: true };
   }
 
+  async getOperation(subject: string): Promise<OperationRecord | null> {
+    const found = [...this.operations.values()].find((o) => o.subject === subject);
+    return found ? { ...found } : null;
+  }
+
   async updateOperation(id: string, patch: { state: OperationState; issueId?: string; issueKey?: string }, nowMs: number) {
     const record = this.operations.get(id);
     if (!record) throw new Error(`No operation ${id}`);

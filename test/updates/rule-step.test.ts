@@ -37,6 +37,11 @@ describe('the step in a Jira automation rule', () => {
     expect(issue.comments).toEqual([]);
   });
 
+  it('stays silent where only a component is mentioned that no braking test depends on', async () => {
+    const issue = f.jira.write('Translate the media app', 'French and Hindi.');
+    expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'no-braking-change', commented: false });
+  });
+
   it('asks for the value when the text leaves it open', async () => {
     const issue = f.jira.write('Lower the brake threshold', 'By 0.1 s, please.');
     expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'value-needed', newRuns: 0, commented: true });

@@ -25,8 +25,8 @@ import { openVersions, type FixVersion } from './versions';
 
 type Route = ReturnType<typeof route>;
 
-/** Work items read for the releases of a page. */
-const MOST_PLANNED = 300;
+/** Work items one search reads. */
+const MOST_READ = 300;
 
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 
@@ -218,7 +218,18 @@ export class ForgeJira implements JiraPort {
     }
   }
 
-  async planned(projectIds: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }> {
+  planned(projectIds: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }> {
+    return this.search(projectIds, 'fixVersion in unreleasedVersions()');
+  }
+
+  naming(projectIds: string[], names: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }> {
+    const safe = names.filter((n) => /^[A-Za-z0-9 ._-]+$/.test(n));
+    if (safe.length === 0) return Promise.resolve({ issues: [], more: false });
+    return this.search(projectIds, `statusCategory != Done AND (${safe.map((n) => `text ~ "\\"${n}\\""`).join(' OR ')})`);
+  }
+
+  /** Work items of some spaces with their text, the newest first. */
+  private async search(projectIds: string[], condition: string): Promise<{ issues: PlannedIssue[]; more: boolean }> {
     const ids = projectIds.filter((id) => /^\d+$/.test(id));
     if (ids.length === 0) return { issues: [], more: false };
     const issues: PlannedIssue[] = [];
@@ -233,7 +244,7 @@ export class ForgeJira implements JiraPort {
         }>;
         nextPageToken?: string;
       }>('POST', route`/rest/api/3/search/jql`, {
-        jql: `project in (${ids.join(', ')}) AND fixVersion in unreleasedVersions() ORDER BY created DESC`,
+        jql: `project in (${ids.join(', ')}) AND ${condition} ORDER BY created DESC`,
         fields: ['summary', 'description', 'project', 'fixVersions'],
         properties: [OPERATION_PROPERTY],
         maxResults: 100,
@@ -251,7 +262,7 @@ export class ForgeJira implements JiraPort {
         });
       }
       nextPageToken = page.nextPageToken;
-    } while (nextPageToken && issues.length < MOST_PLANNED);
+    } while (nextPageToken && issues.length < MOST_READ);
     return { issues, more: nextPageToken !== undefined };
   }
 

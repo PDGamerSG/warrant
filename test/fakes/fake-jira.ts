@@ -156,8 +156,8 @@ export class FakeJira implements JiraPort {
     return i ? { id: i.id, key: i.key, projectId: this.project.id, summary: String(i.fields.summary), text: adfText(i.fields.description) } : null;
   }
 
-  async planned(projectIds: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }> {
-    const issues = this.issues
+  private withText(projectIds: string[]): Array<PlannedIssue & { done: boolean }> {
+    return this.issues
       .filter((i) => projectIds.includes(this.project.id) && !this.hidden.has(i.id) && !this.deleted.has(i.id))
       .map((i) => ({
         id: i.id,
@@ -167,9 +167,17 @@ export class FakeJira implements JiraPort {
         text: adfText(i.fields.description),
         marked: i.properties[OPERATION_PROPERTY] !== undefined,
         releases: openVersions(i.fields.fixVersions as FixVersion[] | undefined),
-      }))
-      .filter((i) => i.releases.length > 0);
-    return { issues, more: false };
+        done: i.fields.done === true,
+      }));
+  }
+
+  async planned(projectIds: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }> {
+    return { issues: this.withText(projectIds).filter((i) => i.releases.length > 0), more: false };
+  }
+
+  async naming(projectIds: string[], names: string[]): Promise<{ issues: PlannedIssue[]; more: boolean }> {
+    const has = (text: string) => names.some((n) => text.toLowerCase().includes(n));
+    return { issues: this.withText(projectIds).filter((i) => !i.done && has(`${i.summary}\n${i.text}`)), more: false };
   }
 
   async readProperty(issueId: string, key: string): Promise<unknown> {

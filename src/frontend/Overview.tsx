@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Button, DynamicTable, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { OverviewRow } from '../updates/overview';
 import { api, failed, message } from './api';
-import { PlannedReleases } from './PlannedReleases';
+import { JiraWork } from './JiraWork';
 import { Release } from './Release';
 import { Stats } from './Stat';
 
@@ -136,7 +136,7 @@ export function Overview({
         }))}
       />
       <Text>Finished means that every test still counts and the saved UN R156 assessment is current.</Text>
-      {release && <PlannedReleases spaceId={release.spaceId} onLook={setLook} />}
+      {release && <JiraWork spaceId={release.spaceId} onLook={setLook} />}
       {release && !release.asked && rows.length > 1 && <Release key={look?.join(' ')} rows={rows} {...release} asked={look} />}
     </Stack>
   );

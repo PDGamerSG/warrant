@@ -118,6 +118,8 @@ export interface Store {
 
   /** Inserts a pending operation for the subject, or returns the one that already exists. */
   claimOperation(subject: string, id: string, nowMs: number): Promise<{ record: OperationRecord; fresh: boolean }>;
+  /** The record for a subject, or null while there is none. */
+  getOperation(subject: string): Promise<OperationRecord | null>;
   updateOperation(
     id: string,
     patch: { state: OperationState; issueId?: string; issueKey?: string },

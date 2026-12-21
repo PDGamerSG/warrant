@@ -78,8 +78,8 @@ export function SampleLoader({
     <SectionMessage appearance="information" title="Load the sample">
       <Stack space="space.100">
         <Text>
-          Two software updates of a fictional car, with the 20 test runs it was approved on. Warrant creates a Jira work item for
-          each in {plan.projectName} ({plan.projectKey}); everything else stays inside Warrant.
+          Two software updates of a fictional car, with the 20 test runs it was approved on, and a change request to try. Warrant
+          creates three Jira work items in {plan.projectName} ({plan.projectKey}); everything else stays inside Warrant.
         </Text>
         {pending.length > 0 && (
           <Text>

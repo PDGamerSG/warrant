@@ -48,9 +48,27 @@ export async function openCatalogs({ store, jira }: AccessDeps): Promise<Catalog
   return [SAMPLE_CATALOG, ...catalogs.filter((c): c is Catalog => c !== null)];
 }
 
+/** The approvals a team works with: its own first, and the bundled sample only once someone has loaded it. */
+export async function catalogsInUse(deps: AccessDeps): Promise<Catalog[]> {
+  const [catalogs, updates] = await Promise.all([openCatalogs(deps), deps.store.listUpdates()]);
+  const [sample, ...own] = catalogs;
+  return updates.some((u) => u.approvalId === sample!.approval.id) ? [...own, sample!] : own;
+}
+
+/** What was read, as a change of the approved software. */
+export function changeIn({ changes }: Pick<ReadChange, 'changes'>): BuildChange {
+  const pick = (kind: 'parameter' | 'component') => changes.filter((c) => c.kind === kind).map((c) => [c.key, c.to] as const);
+  return { parameters: Object.fromEntries(pick('parameter')), components: Object.fromEntries(pick('component')) as Record<string, string> };
+}
+
 /** Reads a text against every approval that is open to the user. */
-export function readAgainst(catalogs: Catalog[], text: string, wanted?: string): Omit<WorkItemReading, 'issue' | 'canEdit' | 'tracked'> {
-  const readings = catalogs.map((catalog) => ({ catalog, read: readChange(text, catalog) }));
+export function readAgainst(
+  catalogs: Catalog[],
+  text: string,
+  wanted?: string,
+  reader: typeof readChange = readChange,
+): Omit<WorkItemReading, 'issue' | 'canEdit' | 'tracked'> {
+  const readings = catalogs.map((catalog) => ({ catalog, read: reader(text, catalog) }));
   const fits = readings
     .filter((r) => r.read.changes.length > 0)
     .sort((a, b) => b.read.changes.length - a.read.changes.length)

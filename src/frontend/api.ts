@@ -17,7 +17,7 @@ import type { CreateUpdateOutcome } from '../updates/create';
 import type { FleetRow } from '../updates/fleet';
 import type { KnownUpdate } from '../updates/known';
 import type { OverviewRow } from '../updates/overview';
-import type { PlannedReleases } from '../updates/planned';
+import type { JiraWork } from '../updates/jira-work';
 import type { ReleaseOutcome, ReleaseRisk } from '../updates/release';
 import type { ResetOutcome } from '../updates/reset';
 import type { SaveOutcome } from '../updates/revisions';
@@ -152,7 +152,8 @@ export const api = {
   readWorkItem: (request: { workItem?: string; approvalId?: string }) => call<Outcome<WorkItemReading>>('readWorkItem', request),
   tryChange: (change: ChangeEdits) => call<Outcome<{ trial: TrialView; fleet: FleetRow[]; risks: ReleaseRisk[] }>>('tryChange', { ...change }),
   trackWorkItem: (change: ChangeEdits & { workItem?: string }) => call<TrackOutcome>('trackWorkItem', { ...change }),
-  getPlannedReleases: (spaceId: string | null) => call<PlannedReleases | Failure>('getPlannedReleases', { spaceId }),
+  getJiraWork: (spaceId: string | null) => call<JiraWork | Failure>('getJiraWork', { spaceId }),
+  getSampleRequest: () => call<{ request: { issueKey: string; updateId: string | null } | null } | Failure>('getSampleRequest'),
   checkRelease: (updateIds: string[]) => call<ReleaseOutcome>('checkRelease', { updateIds }),
   assessRelease: (updateIds: string[], retryOf: string | null, spaceId: string | null) =>
     call<CreateUpdateOutcome>('assessRelease', { updateIds, retryOf, spaceId }),

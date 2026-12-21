@@ -19,10 +19,10 @@ import { confirmTasks, TASKABLE, type TaskOutcome } from '../tasks/confirm';
 import { visibleUpdates } from '../updates/access';
 import { changeOf } from '../updates/change-of';
 import { fleetCheck, type FleetRow } from '../updates/fleet';
-import { plannedReleases, type PlannedRelease } from '../updates/planned';
+import { jiraWork, type PlannedRelease } from '../updates/jira-work';
 import { checkRelease, decideRelease, releaseRisks, riskOfChange, type ReleaseRisk } from '../updates/release';
 import { loadReview, type Review } from '../updates/review';
-import { openCatalogs, readAgainst, readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
+import { changeIn, openCatalogs, readAgainst, readWorkItem, trackWorkItem, tryChange } from '../updates/work-item';
 import { toCaseDetails } from '../view/case-detail';
 import { editableParameters, parseEdits, type EditableParameter } from '../view/edits';
 import { listed, rangeText, withUnit } from '../view/format';
@@ -345,7 +345,7 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
   let ids = updateNames(text).map((name) => open.find((u) => u.issueKey.toLowerCase() === name.toLowerCase())?.id ?? name);
   let release: PlannedRelease | undefined;
   if (new Set(ids).size < 2) {
-    const { releases } = await plannedReleases(deps, null);
+    const { releases } = await jiraWork(deps, null);
     const named = releasesNamed(text, releases);
     if (named.length > 1) return { error: `More than one release has that name. Name its updates instead: ${named.map((r) => listed(r.approvals.flatMap((a) => a.updateIds))).join('; or ')}.` };
     [release] = named;
@@ -465,8 +465,7 @@ async function readRequest(deps: AnswerDeps, payload: ActionPayload) {
     return { error: `This change fits more than one approval: ${listed(best.map((f) => `${f.id} (${f.name})`))}. Ask the user which one, and pass its id.` };
   }
 
-  const pick = (kind: 'parameter' | 'component') => changes.filter((c) => c.kind === kind).map((c) => [c.key, c.to] as const);
-  const change: BuildChange = { parameters: Object.fromEntries(pick('parameter')), components: Object.fromEntries(pick('component')) as Record<string, string> };
+  const change = changeIn(reading.read);
   const issue = item && !item.tracked ? item : null;
   // It covers the work item, the approval and the change, so a "yes" to one answer cannot save another.
   const code = issue?.canEdit ? digestOf({ issue: issue.issue.id, approval: catalog.approval.id, change }).slice(0, 8) : null;
