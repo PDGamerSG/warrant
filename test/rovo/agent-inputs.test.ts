@@ -66,7 +66,7 @@ describe('words an agent passes on', () => {
   it('works end to end from plain words', async () => {
     const f = await loaded();
     expect(ok(await previewChange(f.deps, { update: 'U102', parameter: 'brake threshold', value: '0.9 seconds' }))).toMatchObject({
-      parameter: 'Brake threshold (aeb.ttc_brake_s)',
+      parameter: 'Brake threshold',
       previewValue: '0.9 s',
       newRunsNeeded: { saved: 9, preview: 20 },
     });

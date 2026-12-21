@@ -312,7 +312,7 @@ describe('update evidence', () => {
     const answer = await getUpdateEvidence(f.deps, { update: 'u-102' });
     if ('error' in answer) throw new Error(answer.error);
     expect(answer).toMatchObject({ update: 'U-102', issue: 'KAN-2', revision: 2, newRunsNeeded: 9 });
-    expect(answer.changes).toEqual(['Brake threshold (aeb.ttc_brake_s): 1.2 s to 1.1 s']);
+    expect(answer.changes).toEqual(['Brake threshold: 1.2 s to 1.1 s']);
     expect(answer.cases).toHaveLength(10);
     expect(answer.cases.find((c) => c.caseId === 'stat-mm-60')).toMatchObject({
       state: 'Still counts',
@@ -360,7 +360,7 @@ describe('explain one test', () => {
     expect(answer.why).toBe('Only one passing run matches the new build; R152 6.10 needs two.');
     expect(answer.evidence.find((e) => e.source === 'SAMPLE-LAB-0023')).toMatchObject({ passed: true, differences: [] });
     expect(answer.evidence.find((e) => e.source === 'SAMPLE-LAB-0011')).toMatchObject({
-      differences: ['aeb.ttc_brake_s: 1.2 s in the run, 1.1 s in the new build'],
+      differences: ['Brake threshold: 1.2 s in the run, 1.1 s in the new build'],
     });
   });
 
@@ -395,7 +395,7 @@ describe('preview a change', () => {
     expect(answer).toMatchObject({
       update: 'U-102',
       comparedWithRevision: 2,
-      parameter: 'Brake threshold (aeb.ttc_brake_s)',
+      parameter: 'Brake threshold',
       savedValue: '1.1 s',
       previewValue: '0.9 s',
       newRunsNeeded: { saved: 9, preview: 20 },
