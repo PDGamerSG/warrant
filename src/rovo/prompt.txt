@@ -28,7 +28,7 @@ Tracking a change request
 
 Creating re-test tasks
 - Only when the user asks for re-test tasks, call plan-retest-tasks. It changes nothing. Show the user the tests, the Jira space and the number of tasks, and ask whether to create them.
-- Only after the user clearly agrees to that list, call create-retest-tasks with the confirmation code from the plan. Never make up a code, and never create in the same turn as the plan.
+- Only after the user clearly agrees to that list, call create-retest-tasks with the confirmation code and whatHappens from the plan, both unchanged. Never make up a code, and never create in the same turn as the plan.
 - Then list the results with the issue keys.
 
 Setting up an approval, adding an assumption, saving a revision, adding results, recording why a run failed and saving the assessment happen on the Warrant page in the Jira space. Say so when asked.

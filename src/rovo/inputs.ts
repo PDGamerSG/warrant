@@ -20,6 +20,8 @@ export interface ActionPayload {
   whatChanges?: unknown;
   /** The answer in one sentence, as the review card shows it. */
   whatItSays?: unknown;
+  /** What is written to Jira, as the review card shows it. */
+  whatHappens?: unknown;
   approval?: unknown;
   workItem?: unknown;
   /** What Rovo adds when the chat is open beside an issue. */

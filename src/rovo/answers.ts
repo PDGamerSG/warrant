@@ -649,28 +649,40 @@ async function retestPlan(deps: AnswerDeps, payload: ActionPayload) {
   return { review, rows, caseIds, code, plan: preflight.plan };
 }
 
-/** Says which tasks would be created, and gives the code that creating them needs. Changes nothing. */
-export async function planRetestTasks(deps: AnswerDeps, payload: ActionPayload) {
-  const p = await retestPlan(deps, payload);
-  if (failed(p)) return p;
-  const { update, revision } = p.review;
-  const tasks = new Set((await deps.store.listTasks(update.id)).map((t) => t.caseId));
-  const fresh = p.rows.filter((r) => !tasks.has(r.caseId)).length;
-  const reused = p.rows.length - fresh;
+/** Tests named on the review card. */
+const MOST_NAMED = 10;
+
+/** What creating the tasks of a plan writes to Jira, in one line for the review card. */
+async function plannedWork(deps: AnswerDeps, { review, rows, plan }: Exclude<Awaited<ReturnType<typeof retestPlan>>, Failure>) {
+  const tasks = new Set((await deps.store.listTasks(review.update.id)).map((t) => t.caseId));
+  const fresh = rows.filter((r) => !tasks.has(r.caseId)).length;
+  const reused = rows.length - fresh;
   const what = [
     fresh > 0 ? `create ${fresh} re-test ${fresh === 1 ? 'task' : 'tasks'}` : null,
     reused > 0 ? `update ${reused} existing ${reused === 1 ? 'task' : 'tasks'}` : null,
   ]
     .filter(Boolean)
     .join(' and ');
+  const named = rows.slice(0, MOST_NAMED).map((r) => r.caseLabel).join('; ');
+  const more = rows.length > MOST_NAMED ? `; and ${rows.length - MOST_NAMED} more` : '';
+  return { fresh, reused, whatHappens: `${what[0]!.toUpperCase()}${what.slice(1)} in space ${plan.projectKey}: ${named}${more}` };
+}
+
+/** Says which tasks would be created, and gives the code that creating them needs. Changes nothing. */
+export async function planRetestTasks(deps: AnswerDeps, payload: ActionPayload) {
+  const p = await retestPlan(deps, payload);
+  if (failed(p)) return p;
+  const { update, revision } = p.review;
+  const { fresh, reused, whatHappens } = await plannedWork(deps, p);
   return {
     update: update.id,
     revision: revision.revision,
     tasksToCreate: fresh,
     tasksToUpdate: reused,
     cases: p.rows.map((r) => ({ caseId: r.caseId, case: r.caseLabel, why: r.why })),
+    whatHappens,
     confirmationCode: p.code,
-    ask: `Ask the user to confirm: ${what} in Jira space ${p.plan.projectKey} for ${update.id} revision ${revision.revision}? Only if they say yes, call create-retest-tasks with the confirmation code.`,
+    ask: `Show the user the tests and ask whether to do this for ${update.id} revision ${revision.revision}. Only if they say yes, call create-retest-tasks with the confirmation code and whatHappens exactly as above.`,
   };
 }
 
@@ -682,6 +694,10 @@ export async function createRetestTasks(deps: AnswerDeps, payload: ActionPayload
   if (failed(p)) return p;
   if (given !== p.code) {
     return { error: 'That confirmation code does not fit the current revision and tests. Call plan-retest-tasks again, show the user the list and ask again.' };
+  }
+  const { whatHappens } = await plannedWork(deps, p);
+  if (plainly(words(payload.whatHappens)) !== plainly(whatHappens)) {
+    return { error: `What happens must be exactly "${whatHappens}", so that the user sees on the review card what is written to Jira.` };
   }
 
   const { update, revision, input } = p.review;
