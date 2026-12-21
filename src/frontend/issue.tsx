@@ -175,6 +175,8 @@ function App() {
   if (error) return <Text>{error}</Text>;
   if (summary === undefined) return <Spinner size="small" label="Reading the evidence" />;
   if (summary === null) return <Text>This work item names no braking value or component of an approval. If it changes braking software, write what changes, such as the old and the new value.</Text>;
+  if (summary.kind === 'no-approval')
+    return <Text>No approval is set up in Warrant yet, so there is nothing to compare this work item with. Open Warrant in the Apps menu to load the sample or set up an approval.</Text>;
   if (summary.kind === 'request') return <RequestSummaryView s={summary} />;
   if (summary.kind === 'question') return <QuestionView s={summary} />;
   if (summary.kind === 'approval') return <ApprovalSummaryView s={summary} />;

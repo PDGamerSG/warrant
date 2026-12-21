@@ -18,7 +18,9 @@ export type RequestSummary =
       readFrom: string[];
       warnings: string[];
     }
-  | { kind: 'question'; asks: Array<{ label: string; why: string; quote: string }> };
+  | { kind: 'question'; asks: Array<{ label: string; why: string; quote: string }> }
+  /** There is no approval to read the text against. */
+  | { kind: 'no-approval' };
 
 const besideText = (r: ReleaseRisk): string =>
   'conflict' in r
@@ -27,7 +29,8 @@ const besideText = (r: ReleaseRisk): string =>
 
 export async function requestSummary(deps: AccessDeps, issueId: string): Promise<RequestSummary | null> {
   const [text, catalogs] = await Promise.all([deps.jira.readText(issueId), catalogsInUse(deps)]);
-  if (!text || catalogs.length === 0) return null;
+  if (!text) return null;
+  if (catalogs.length === 0) return { kind: 'no-approval' };
   const words = { summary: text.summary, text: text.text, comments: [] as string[] };
   const named = (w: typeof words) => fitsOf(catalogs, w);
   // Most work items name nothing of an approval. They cost no further call.

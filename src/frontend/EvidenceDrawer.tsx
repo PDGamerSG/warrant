@@ -125,7 +125,11 @@ function ResolutionForm({
           : 'This ends the hold, but a run on the new values failed, so the test then needs two passing runs on them.'}{' '}
         It cannot be edited later.
       </Text>
+      <Label id={`resolution-kind-label-${runId}`} labelFor={`resolution-kind-${runId}`}>
+        What caused it
+      </Label>
       <RadioGroup
+        aria-labelledby={`resolution-kind-label-${runId}`}
         name={`resolution-kind-${runId}`}
         options={[
           { label: 'A fault in the test setup', value: 'setup-fault' },

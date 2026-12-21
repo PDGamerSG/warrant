@@ -170,7 +170,7 @@ export function readForBraking(text: string, catalog: Names): ReadChange {
   return { ...read, unclear: read.unclear.filter((u) => !unrelated.has(u.label)) };
 }
 
-export function readChange(text: string, catalog: Names): ReadChange {
+export function readChange(text: string, catalog: Names, asked = false): ReadChange {
   const items = itemsOf(catalog);
   const sentences = sentencesOf(text);
   const vehicles = otherVehicles(catalog);
@@ -261,7 +261,7 @@ export function readChange(text: string, catalog: Names): ReadChange {
         unclear.push({ label, why: 'error' in checked ? checked.error : '', quote: first.quote });
         continue;
       }
-      const doubt = doubtInText({ item, to, approved }, sentences, first.at, items) ?? (first.value.stated ? { why: DESCRIBES, quote: first.quote } : null);
+      const doubt = doubtInText({ item, to, approved }, sentences, first.at, items, asked) ?? (first.value.stated ? { why: DESCRIBES, quote: first.quote } : null);
       if (doubt) {
         unclear.push({ label, ...doubt });
         continue;

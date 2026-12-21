@@ -67,14 +67,14 @@ export function changeIn({ changes }: Pick<ReadChange, 'changes'>): BuildChange 
   return { parameters: Object.fromEntries(pick('parameter')), components: Object.fromEntries(pick('component')) as Record<string, string> };
 }
 
-/** Reads a text, or a work item with its comments, against every approval that is open to the user. */
+/** Reads what the user says, or a work item with its comments, against every approval that is open to the user. */
 export function readAgainst(
   catalogs: Catalog[],
   source: string | IssueWords,
   wanted?: string,
   reader: typeof readChange = readChange,
 ): Omit<WorkItemReading, 'issue' | 'canEdit' | 'tracked'> {
-  const readings = catalogs.map((catalog) => ({ catalog, read: typeof source === 'string' ? reader(source, catalog) : readWithComments(source, catalog, reader) }));
+  const readings = catalogs.map((catalog) => ({ catalog, read: typeof source === 'string' ? reader(source, catalog, true) : readWithComments(source, catalog, reader) }));
   const fits = readings
     .filter((r) => r.read.changes.length > 0)
     // "From 2.0 s to 2.2 s" is about the vehicle that has 2.0 s now.

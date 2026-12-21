@@ -75,14 +75,17 @@ function wanted(role: 'brake' | 'warn', sentences: readonly string[]): 'earlier'
   return wishes.size === 1 ? [...wishes][0]! : null;
 }
 
-/** What the request itself says against a value read from the sentence at `at`. */
-export function doubtInText(read: Read, sentences: readonly string[], at: number, items: readonly Item[]): Doubt | null {
+/** What the request itself says against a value read from the sentence at `at`. With `asked` the words are a question put to Warrant, not a request in a work item. */
+export function doubtInText(read: Read, sentences: readonly string[], at: number, items: readonly Item[], asked = false): Doubt | null {
   const { item, to, approved } = read;
   const said = sentences[at]!;
   const doubt = (why: string, quote = said): Doubt => ({ why, quote: quote.trim().slice(0, 240) });
-  if (CONDITION.test(plain(said))) return doubt('The text makes it depend on something.');
-  if (CONSIDERED.test(said)) return doubt('The text only considers it.');
-  if (said.includes('?') && !REQUEST.test(said)) return doubt('The text only asks about it.');
+  // Someone who asks "which tests still count if the threshold goes to 1.1 s?" means that value.
+  if (!asked) {
+    if (CONDITION.test(plain(said))) return doubt('The text makes it depend on something.');
+    if (CONSIDERED.test(said)) return doubt('The text only considers it.');
+    if (said.includes('?') && !REQUEST.test(said)) return doubt('The text only asks about it.');
+  }
 
   const nothing = sentences.find((s) => NOTHING.test(s));
   if (nothing !== undefined) return doubt('The text says that nothing changes.', nothing);

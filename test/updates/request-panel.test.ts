@@ -46,16 +46,16 @@ describe('the panel on a change request', () => {
     expect(await requestSummary(f.deps, issue.id)).toMatchObject({ kind: 'question', asks: [{ why: 'A later comment speaks of 1.15 s.' }] });
   });
 
+  it('says that there is nothing to compare with before an approval is there', async () => {
+    const fresh = fakeDeps();
+    expect(await requestSummary(fresh.deps, fresh.jira.write('Brake later', 'Brake threshold to 1.1 s.').id)).toEqual({ kind: 'no-approval' });
+  });
+
   it('says nothing about other work items, and reads no comments for them', async () => {
     let asked = 0;
     const comments = f.jira.commentsOf.bind(f.jira);
     f.jira.commentsOf = (ids) => ((asked += 1), comments(ids));
     expect(await on('New colours for the radio', 'Dark mode by default.')).toBeNull();
     expect(asked).toBe(0);
-  });
-
-  it('says nothing where no approval is in use', async () => {
-    f = fakeDeps();
-    expect(await on('Brake later', 'Brake threshold to 1.1 s.')).toBeNull();
   });
 });
