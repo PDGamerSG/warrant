@@ -57,7 +57,7 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 **Fits the team**
 
 - **Works on your own approval.** Paste two tables, the approved software values and the approval runs. Warrant checks every row before it stores anything. A bundled sample shows the whole flow without any data.
-- **Keeps assumptions honest.** Each has an author, a basis, named tests and, if you want, a last valid day. It can be withdrawn but not edited.
+- **Keeps assumptions honest.** Each has an author, a basis, named tests and, if you want, a last valid day. It can be withdrawn but not edited, and before that Warrant names every update that rests on it and the runs it would cost.
 - **Answers and acts in Rovo.** "Which braking tests does the change in this work item affect?" The rules compute the answer; the agent phrases it. It can also track the change, leave its answer on the work item and create the re-test tasks. For each it needs a code that only its own preview gives out, and Rovo shows its review card, with everything that will be written on it. [A recorded session](docs/agent-session.md) shows both.
 
 ![The agent names the last day to start driving, and what an unassessed change does to it](docs/images/agent-release.png)

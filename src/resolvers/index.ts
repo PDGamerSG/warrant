@@ -29,6 +29,7 @@ import { loadSample } from '../sample/loader';
 import { loadSampleRequest, sampleRequest } from '../sample/request';
 import { readSchemaStatus, requestSchemaSetup } from '../setup/schema';
 import { confirmTasks, TASKABLE } from '../tasks/confirm';
+import { assumptionImpact } from '../updates/assumption-impact';
 import { approvalEditor, openUpdate, reviewerFor, visibleUpdates, type Reviewer } from '../updates/access';
 import { createUpdate } from '../updates/create';
 import { changeOf } from '../updates/change-of';
@@ -386,6 +387,17 @@ resolver.define(
     if (!request.ok) return request;
     const editor = await approvalEditor(d, opened.catalog.approval.id);
     return editor.ok ? addAssumption(d, opened.catalog, request) : editor;
+  }),
+);
+
+resolver.define(
+  'getAssumptionImpact',
+  guarded(async ({ payload, context }) => {
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    const opened = await openApproval(d, payload);
+    if ('error' in opened) return { ok: false, error: opened.error };
+    return assumptionImpact(d, opened.catalog, field(payload, 'assumptionId'));
   }),
 );
 

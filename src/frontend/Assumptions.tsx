@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Button,
   CheckboxGroup,
@@ -15,14 +15,52 @@ import {
   TextArea,
   Textfield,
 } from '@forge/react';
+import type { AssumptionImpact } from '../updates/assumption-impact';
 import type { AssumptionRow } from '../view/assumption-view';
 import { api, message, type UpdateReview } from './api';
 import { Person } from './Person';
+
+/** Updates named before an assumption is withdrawn. */
+const SHOWN = 8;
 
 const APPEARANCE = { active: 'success', expired: 'neutral', withdrawn: 'removed', 'not-yet': 'neutral' } as const;
 
 function Reviewer({ row }: { row: AssumptionRow }) {
   return row.byAccount ? <Person accountId={row.reviewer} /> : <Text>{row.reviewer}</Text>;
+}
+
+/** What withdrawing would cost, read when someone thinks about it. */
+function Impact({ approvalId, assumptionId }: { approvalId: string; assumptionId: string }) {
+  const [impact, setImpact] = useState<AssumptionImpact | null>(null);
+  useEffect(() => {
+    let current = true;
+    api
+      .getAssumptionImpact(approvalId, assumptionId)
+      .then((r) => current && setImpact(r))
+      .catch((e: unknown) => current && setImpact({ ok: false, error: message(e) }));
+    return () => {
+      current = false;
+    };
+  }, [approvalId, assumptionId]);
+
+  if (!impact) return <Text>Working out which updates rest on it…</Text>;
+  if (!impact.ok) return <Text>Which updates rest on it could not be worked out: {impact.error}</Text>;
+  const { updates, notRead } = impact;
+  return (
+    <SectionMessage
+      appearance={updates.length > 0 ? 'warning' : 'information'}
+      title={updates.length > 0 ? `${updates.length === 1 ? 'One update rests' : `${updates.length} updates rest`} on ${assumptionId}` : `No update rests on ${assumptionId}`}
+    >
+      {updates.slice(0, SHOWN).map((u) => (
+        <Text key={u.updateId}>
+          {u.updateId} ({u.summary}): {u.testsLost} {u.testsLost === 1 ? 'test' : 'tests'} would stop counting, {u.runsWithout} new runs instead of {u.runsNow}.
+        </Text>
+      ))}
+      {updates.length > SHOWN && <Text>And {updates.length - SHOWN} more.</Text>}
+      {updates.length === 0 && <Text>Withdrawing it would change no answer today.</Text>}
+      {notRead > 0 && <Text>{notRead} older updates were not looked at.</Text>}
+    </SectionMessage>
+  );
 }
 
 function Withdraw({ row, approvalId, onDone }: { row: AssumptionRow; approvalId: string; onDone: () => Promise<void> }) {
@@ -56,6 +94,7 @@ function Withdraw({ row, approvalId, onDone }: { row: AssumptionRow; approvalId:
   }
   return (
     <Stack space="space.100">
+      <Impact approvalId={approvalId} assumptionId={row.id} />
       <Label labelFor={`withdraw-${row.id}`}>Why does {row.id} no longer hold?</Label>
       <TextArea id={`withdraw-${row.id}`} name="reason" minimumRows={2} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
       <Text>
