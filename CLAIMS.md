@@ -14,7 +14,7 @@ One line for each number or promise in the submission. Commands run in this repo
 | 31 of 31 planted mistakes are caught | `npm run check:mistakes` |
 | The grid of values is exact, not sampled | [`test/engine/evidence-map.test.ts`](test/engine/evidence-map.test.ts) |
 | A value is asked for when something else in the request speaks against it: a condition, another number, a "do not", the opposite aim | [`test/updates/read-change.test.ts`](test/updates/read-change.test.ts), [`test/updates/doubts.test.ts`](test/updates/doubts.test.ts) |
-| On requests it had never met, the reader took a wrong value in 12 of 60, then 6 of 80, then 5 of 100 | [`docs/reading.md`](docs/reading.md) |
+| On requests it had never met, the reader took a wrong value in 12 of 60, then 6 of 80, then 5 of 100, then 5 of another 100 | [`docs/reading.md`](docs/reading.md) |
 | A comment that gives another value, or turns a change down, is noticed | [`test/updates/comments.test.ts`](test/updates/comments.test.ts) |
 | Two updates can lose every test only together; planned Jira releases are decided this way | [`test/updates/release.test.ts`](test/updates/release.test.ts), [`test/updates/jira-releases.test.ts`](test/updates/jira-releases.test.ts) |
 | The panel on a change request answers without a click, and other work items cost one read | [`test/updates/request-panel.test.ts`](test/updates/request-panel.test.ts) |
@@ -22,9 +22,12 @@ One line for each number or promise in the submission. Commands run in this repo
 | The daily check says once that driving has to start for a release, and once that it is too late | [`test/updates/team.test.ts`](test/updates/team.test.ts), "for a release with a date in Jira" |
 | Days on the track come from the team's own pace, never from a figure of ours | [`test/approvals/pace.test.ts`](test/approvals/pace.test.ts), [`test/engine/track.test.ts`](test/engine/track.test.ts) |
 | A run whose timing fits other software is not stored until a person confirms it | [`test/evidence/software-doubt.test.ts`](test/evidence/software-doubt.test.ts) |
+| Asked of 1,212 published runs of nine real cars, that question goes the wrong way about one time in seven for the start of braking, and one in four for the warning | [`docs/real-runs.md`](docs/real-runs.md), [`test/evidence/real-runs.test.ts`](test/evidence/real-runs.test.ts) |
 | The automation step stays silent on other work items and never repeats itself | [`test/updates/rule-step.test.ts`](test/updates/rule-step.test.ts) |
 | The agent writes nothing without the code of its own preview, and the review card says what is written | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts), "tracking" and "leaving the answer"; [`test/rovo/agent-inputs.test.ts`](test/rovo/agent-inputs.test.ts); [a recorded session](docs/agent-session.md) |
 | The agent answered ten of twelve fixed questions right the first time, and all of them after two changes to the app | [`docs/agent-check.md`](docs/agent-check.md) |
+| Eight work items were assigned to the agent. None of its numbers was wrong. Two answers had links that lead nowhere, and one asked a needless question | [`docs/agent-check.md`](docs/agent-check.md) |
+| The browser preview is built from the app's own rule and reader | [`test/preview.test.ts`](test/preview.test.ts) |
 | Asked whether a release can ship, the tool names the missing runs and never says yes | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts) |
 | A change request is matched to the vehicle it is about | [`test/updates/inbox.test.ts`](test/updates/inbox.test.ts), [`test/updates/rule-step.test.ts`](test/updates/rule-step.test.ts) |
 | A hidden update reads the same as one that does not exist | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts), [`test/updates/permissions.test.ts`](test/updates/permissions.test.ts) |
