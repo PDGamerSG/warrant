@@ -3,7 +3,7 @@
 import type { Catalog } from '../approvals/catalog';
 import { runsNeeded } from '../engine/effort';
 import { mergeRelease, type MergedRelease, type ReleaseConflict } from '../engine/release';
-import type { BuildChange } from '../engine/revision';
+import { applyChange, type BuildChange } from '../engine/revision';
 import type { CaseResult } from '../engine/types';
 import type { CreateOnceDeps } from '../jira/create-once';
 import type { IssuePlan } from '../jira/preflight';
@@ -119,9 +119,36 @@ export async function checkRelease(deps: AccessDeps, updateIds: string[]): Promi
 }
 
 /** The same for updates of one approval that the caller has checked the viewer can open. One update is a release too. */
-export async function decideRelease(deps: AccessDeps, updates: StoredUpdate[]): Promise<ReleaseOutcome> {
+export async function decideRelease(
+  deps: AccessDeps,
+  updates: StoredUpdate[],
+  requests: Array<{ issueKey: string; change: BuildChange }> = [],
+): Promise<{ ok: true; release: ReleaseView; withRequests: WithRequests | null } | { ok: false; error: string }> {
   const opened = await decidable(deps, [...updates].sort(byId));
-  return opened.ok ? { ok: true, release: releaseView(opened.reviews) } : opened;
+  if (!opened.ok) return opened;
+  return { ok: true, release: releaseView(opened.reviews), withRequests: requests.length > 0 ? togetherWith(opened.reviews, requests) : null };
+}
+
+/** A release with changes in it that are no updates yet. */
+export interface WithRequests {
+  issueKeys: string[];
+  /** Null while the changes contradict each other. */
+  kept: number | null;
+  total: number | null;
+  runsNeeded: number | null;
+  conflicts: string[];
+}
+
+function togetherWith(reviews: Review[], requests: Array<{ issueKey: string; change: BuildChange }>): WithRequests {
+  const { catalog, stored, input } = reviews[0]!;
+  const issueKeys = requests.map((r) => r.issueKey);
+  const { change, conflicts } = mergeRelease(catalog.baseline, [
+    ...reviews.map((r) => ({ updateId: r.update.id, build: r.input.revision.toBuild })),
+    ...requests.map((r) => ({ updateId: r.issueKey, build: applyChange(catalog.baseline, r.change, 'not-saved', 0) })),
+  ]);
+  if (conflicts.length > 0) return { issueKeys, kept: null, total: null, runsNeeded: null, conflicts: conflicts.map((c) => conflictText(catalog, c)) };
+  const { kept, total, runsNeeded: runs } = trialView(decideChange(catalog, stored, change, input.asOf));
+  return { issueKeys, kept, total, runsNeeded: runs, conflicts: [] };
 }
 
 function releaseView(reviews: Review[]): ReleaseView {

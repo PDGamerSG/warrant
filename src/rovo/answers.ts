@@ -383,6 +383,7 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
   const checked = release ? await decideRelease(deps, open.filter((u) => ids.includes(u.id))) : await checkRelease(deps, ids);
   if (!checked.ok) return { error: checked.error };
   const { parts, conflicts, together, approvalName } = checked.release;
+  const joined = release?.approvals[0]?.withRequests;
   return {
     ...(release && { release: release.name, planned: release.date ?? 'no date in Jira' }),
     approval: approvalName,
@@ -399,6 +400,10 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
       },
     }),
     ...(release && notAssessedIn(release)),
+    ...(joined && {
+      withThoseChangesInTheSameCar:
+        joined.kept === null ? { contradictions: joined.conflicts } : { supportedCases: joined.kept, cases: joined.total, newRunsNeeded: joined.runsNeeded },
+    }),
     saved: false,
     note:
       conflicts.length > 0

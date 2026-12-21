@@ -36,7 +36,7 @@ describe('releases that are planned in Jira', () => {
         id: '501',
         name: '2026.12',
         date: '2026-12-18',
-        approvals: [{ approvalId: 'sample-approval', approvalName: expect.any(String), updateIds: ['U-102', other], kept: 0, total: 10, runsNeeded: 20, lost: 5, conflicts: [] }],
+        approvals: [{ approvalId: 'sample-approval', approvalName: expect.any(String), updateIds: ['U-102', other], kept: 0, total: 10, runsNeeded: 20, lost: 5, conflicts: [], withRequests: null }],
         notAssessed: [],
       },
       { id: '502', name: '2027.01', date: null, approvals: [expect.objectContaining({ updateIds: ['U-101'], kept: 10, runsNeeded: 0, lost: 0 })], notAssessed: [] },
@@ -56,6 +56,21 @@ describe('releases that are planned in Jira', () => {
       { issueKey: request.key, summary: 'Warn the driver earlier', names: ['Warning lead time: 2 s to 2.2 s'], answer: { kept: 10, runsNeeded: 0 } },
       { issueKey: unclear.key, summary: 'Lower the brake threshold', names: ['Brake threshold: new value unclear'], answer: null },
     ]);
+  });
+
+  it('says what the release comes to once those requests are in the car too', async () => {
+    await plan('U-102', DECEMBER);
+    f.jira.write('Warn the driver earlier', 'Change the warning lead time from 2.0 s to 2.2 s.').fields.fixVersions = [DECEMBER];
+    f.jira.write('Lower the brake threshold', 'By 0.1 s, says the field team.').fields.fixVersions = [DECEMBER];
+    const [release] = await releases();
+    // The one without a readable value cannot be part of any number.
+    expect(release!.approvals[0]).toMatchObject({ updateIds: ['U-102'], kept: 5, runsNeeded: 9, withRequests: { issueKeys: ['KAN-3'], kept: 0, total: 10, runsNeeded: 20, conflicts: [] } });
+  });
+
+  it('names a request that contradicts an update of the same release', async () => {
+    await plan('U-102', DECEMBER);
+    f.jira.write('Brake even later', 'Change the brake threshold from 1.2 s to 1.0 s.').fields.fixVersions = [DECEMBER];
+    expect((await releases())[0]!.approvals[0]!.withRequests).toEqual({ issueKeys: ['KAN-3'], kept: null, total: null, runsNeeded: null, conflicts: ['Brake threshold: 1.1 s in U-102, 1 s in KAN-3'] });
   });
 
   it('leaves out released versions, re-test tasks and work items that name no braking value', async () => {

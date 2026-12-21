@@ -102,7 +102,9 @@ export function UpdatePanel({
         setReview(result);
         setReads((n) => n + 1);
         setValue(null);
-        if (result.stored) {
+        // After starting over, the other updates are gone too.
+        if (!result.stored) setAround(null);
+        else {
           api
             .getSurroundings(updateId)
             .then((r) => mine === latest.current && !failed(r) && setAround(r))

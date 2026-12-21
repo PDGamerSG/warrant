@@ -4,12 +4,13 @@
 
 import type { Catalog, StoredEvidence } from '../approvals/catalog';
 import { loadCatalog, loadStoredEvidence } from '../approvals/load';
+import type { BuildChange } from '../engine/revision';
 import type { JiraRelease, PlannedIssue } from '../jira/port';
 import type { StoredUpdate } from '../store/types';
 import { visibleUpdates, type AccessDeps } from './access';
 import { changeText } from './describe';
 import { namesToSearch, readForBraking } from './read-change';
-import { decideRelease } from './release';
+import { decideRelease, type WithRequests } from './release';
 import { decideChange, trialView } from './trial';
 import { catalogsInUse, changeIn, readAgainst } from './work-item';
 
@@ -25,6 +26,8 @@ export interface PlannedApproval {
   lost: number;
   /** Why there is no answer, in words. */
   conflicts: string[];
+  /** The same release with the changes nobody has assessed in it. Null when there are none that can be read. */
+  withRequests: WithRequests | null;
 }
 
 /** A work item that names a braking value or a component, and that Warrant does not know. */
@@ -57,28 +60,39 @@ const MOST_REQUESTS = 40;
 
 const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
 
-async function decide(deps: AccessDeps, updates: StoredUpdate[]): Promise<PlannedApproval> {
+async function decide(deps: AccessDeps, updates: StoredUpdate[], requests: ReadRequest[]): Promise<PlannedApproval> {
   const updateIds = updates.map((u) => u.id).sort(byNumber);
   const { approvalId } = updates[0]!;
-  const open = { approvalId, updateIds, kept: null, total: null, runsNeeded: null, lost: 0 };
-  const decided = await decideRelease(deps, updates);
+  const open = { approvalId, updateIds, kept: null, total: null, runsNeeded: null, lost: 0, withRequests: null };
+  const mine = requests.flatMap((r) => (r.approvalId === approvalId && r.change ? [{ issueKey: r.request.issueKey, change: r.change }] : []));
+  const decided = await decideRelease(deps, updates, mine);
   if (!decided.ok) {
     const catalog = await loadCatalog(deps.store, approvalId);
     return { ...open, approvalName: catalog?.approval.name ?? approvalId, conflicts: [decided.error] };
   }
   const { approvalName, conflicts, together } = decided.release;
-  if (!together) return { ...open, approvalName, conflicts };
+  const { withRequests } = decided;
+  if (!together) return { ...open, approvalName, conflicts, withRequests };
   const { kept, total, runsNeeded, lost } = together;
-  return { approvalId, approvalName, updateIds, kept, total, runsNeeded, lost: updates.length > 1 ? lost.length : 0, conflicts };
+  return { approvalId, approvalName, updateIds, kept, total, runsNeeded, lost: updates.length > 1 ? lost.length : 0, conflicts, withRequests };
+}
+
+interface ReadRequest {
+  issue: PlannedIssue;
+  request: ChangeRequest;
+  approvalId: string;
+  /** Null while its value cannot be read with certainty. */
+  change: BuildChange | null;
 }
 
 /** Reads one work item against the approvals. Null when it names nothing of them. */
-async function readRequest(catalogs: Catalog[], evidenceOf: (approvalId: string) => Promise<StoredEvidence>, issue: PlannedIssue): Promise<ChangeRequest | null> {
+async function readRequest(catalogs: Catalog[], evidenceOf: (approvalId: string) => Promise<StoredEvidence>, issue: PlannedIssue): Promise<ReadRequest | null> {
   const { approvalId, read } = readAgainst(catalogs, `${issue.summary}\n${issue.text}`, undefined, readForBraking);
   if (read.changes.length + read.unclear.length === 0) return null;
   const catalog = catalogs.find((c) => c.approval.id === approvalId)!;
-  const trial = read.unclear.length === 0 ? trialView(decideChange(catalog, await evidenceOf(approvalId), changeIn(read))) : null;
-  return {
+  const change = read.unclear.length === 0 ? changeIn(read) : null;
+  const trial = change && trialView(decideChange(catalog, await evidenceOf(approvalId), change));
+  const request: ChangeRequest = {
     issueKey: issue.key,
     summary: issue.summary,
     names: [
@@ -88,6 +102,7 @@ async function readRequest(catalogs: Catalog[], evidenceOf: (approvalId: string)
     releases: issue.releases.map((r) => r.name),
     answer: trial && { approvalName: catalog.approval.name, kept: trial.kept, total: trial.total, runsNeeded: trial.runsNeeded },
   };
+  return { issue, request, approvalId, change };
 }
 
 /** The planned releases and the change requests in the spaces of the user's updates, and in the given one. */
@@ -110,14 +125,15 @@ export async function jiraWork(deps: AccessDeps, projectId: string | null): Prom
   };
   const known = new Set(stored.map((u) => u.issueId));
   const unknown = catalogs.length > 0 ? all.filter((i) => !i.written && !known.has(i.id)) : [];
-  const read = await Promise.all(unknown.map(async (issue) => ({ issue, request: await readRequest(catalogs, evidenceOf, issue) })));
-  const requests = read.flatMap(({ issue, request }) => (request ? [{ issue, request }] : []));
+  const read = await Promise.all(unknown.map((issue) => readRequest(catalogs, evidenceOf, issue)));
+  const requests = read.filter((r): r is ReadRequest => r !== null);
 
   const tracked = new Map(updates.map((u) => [u.issueId, u]));
   const versions = new Map(planned.issues.flatMap((i) => i.releases.map((r) => [r.id, r] as const)));
   const releases = await Promise.all(
     [...versions.values()].map(async (version): Promise<PlannedRelease> => {
       const isIn = (i: PlannedIssue) => i.releases.some((r) => r.id === version.id);
+      const inside = requests.filter((r) => isIn(r.issue));
       const byApproval = new Map<string, StoredUpdate[]>();
       for (const i of planned.issues.filter(isIn)) {
         const update = tracked.get(i.id);
@@ -125,8 +141,8 @@ export async function jiraWork(deps: AccessDeps, projectId: string | null): Prom
       }
       return {
         ...version,
-        approvals: await Promise.all([...byApproval.values()].map((of) => decide(deps, of))),
-        notAssessed: requests.filter((r) => isIn(r.issue)).map((r) => r.request),
+        approvals: await Promise.all([...byApproval.values()].map((of) => decide(deps, of, inside))),
+        notAssessed: inside.map((r) => r.request),
       };
     }),
   );

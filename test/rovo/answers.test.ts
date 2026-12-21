@@ -112,6 +112,7 @@ describe('several updates in one release', () => {
           alone: { length: 2 },
           inOneRelease: { supportedCases: 0, newRunsNeeded: 20 },
           notAssessedInThisRelease: [`${request.key} Look further ahead (Highest active speed: 60 km/h to 70 km/h)`],
+          withThoseChangesInTheSameCar: { supportedCases: 0, cases: 10, newRunsNeeded: 20 },
         });
       }
     });

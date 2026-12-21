@@ -9,6 +9,14 @@ const counts = (kept: number, total: number, bad = false) => (
 
 const together = (a: PlannedApproval) => (a.kept === null || a.total === null ? <Lozenge appearance="removed">No answer</Lozenge> : counts(a.kept, a.total, a.lost > 0));
 
+/** What a release comes to with the changes nobody has assessed in the same car. */
+function inTheCarToo(w: NonNullable<PlannedApproval['withRequests']>, a: PlannedApproval, several: boolean): string {
+  const start = `${several ? `${a.approvalName}: ` : ''}With ${w.issueKeys.join(', ')} in the same car`;
+  if (w.kept === null) return `${start}, there is no answer. They contradict each other. ${w.conflicts.join('; ')}.`;
+  const left = w.kept === 0 ? `none of the ${w.total} tests still counts` : `${w.kept} of ${w.total} tests still count`;
+  return `${start}, ${left}: ${w.runsNeeded} new runs${a.runsNeeded === null ? '' : ` instead of ${a.runsNeeded}`}.`;
+}
+
 /** What Jira knows and nobody told Warrant: change requests never assessed, and releases decided as one car would get them. */
 export function JiraWork({ spaceId, onLook }: { spaceId: string | null; onLook: (updateIds: string[]) => void }) {
   const [work, setWork] = useState<Work | null>(null);
@@ -168,9 +176,12 @@ function Releases({ work: { releases }, onLook }: { work: Work; onLook: (updateI
       {waiting.length > 0 && (
         <SectionMessage appearance="warning" title="These numbers leave out change requests nobody has assessed">
           {waiting.map((r) => (
-            <Text key={r.id}>
-              {r.name}: {r.notAssessed.map((n) => n.issueKey).join(', ')}
-            </Text>
+            <Stack key={r.id}>
+              <Text>
+                {r.name} leaves out {r.notAssessed.map((n) => n.issueKey).join(', ')}.
+              </Text>
+              {r.approvals.map((a) => a.withRequests && <Text key={a.approvalId}>{inTheCarToo(a.withRequests, a, r.approvals.length > 1)}</Text>)}
+            </Stack>
           ))}
         </SectionMessage>
       )}
