@@ -24,11 +24,7 @@ modules:
       title: "Warrant: which braking tests still count"
       label: Warrant
       icon: resource:icons;warrant.svg
-      displayConditions:
-        # Every issue Warrant creates carries this property, updates and re-test tasks alike.
-        entityPropertyExists:
-          entity: issue
-          propertyKey: warrant-op
+      # On every work item: a change request nobody tracks gets its answer here as well.
   jira:issueAction:
     - key: warrant-assess-action
       resource: assess
