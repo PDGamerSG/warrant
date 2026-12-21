@@ -39,6 +39,13 @@ export interface TrialView {
   declarations: UpdateView['declarations'];
 }
 
+/** How far a number of tests that still count rests on assumptions, in one sentence. Null when it rests on driven runs alone. */
+export function restsOnAssumptions(kept: number, assumed: number): string | null {
+  if (assumed === 0) return null;
+  const which = assumed === kept ? (kept === 1 ? 'This test counts' : `All ${kept} of these tests count`) : `${assumed} of these ${kept} tests ${assumed === 1 ? 'counts' : 'count'}`;
+  return `${which} because an engineer accepted an assumption, not because of runs on the new values.`;
+}
+
 export function trialView({ result, view }: Trial): TrialView {
   const open = view.rows.filter((r) => !r.state.startsWith('carried-forward'));
   return {

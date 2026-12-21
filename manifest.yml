@@ -78,11 +78,12 @@ modules:
         the re-test tasks in Jira once you confirm.
       prompt: resource:agent;prompt.txt
       conversationStarters:
-        - Which braking tests still count for U-102?
-        - What happens to U-102 if the brake threshold is 0.9 s?
+        - Which braking tests still count if the brake threshold goes from 1.2 s to 1.1 s?
         - Which braking tests does the change in this work item affect?
-        - Which change requests in Jira has nobody assessed yet?
-        - Create the re-test tasks for U-102
+        - Which software changes in Jira has nobody assessed yet?
+      followUpPrompt: >-
+        Suggest up to three short questions that Warrant's tools can answer about the update, test, release or work item
+        just discussed. Never suggest approving, releasing or signing anything.
       skills:
         - assess-update-evidence
       actions:
@@ -182,8 +183,9 @@ modules:
       function: fn-update-evidence
       actionVerb: GET
       description: >-
-        Returns the state of every UN R152 or R131 braking test of an update's current revision: still counts, needs new
-        runs or on hold, with the reason, lab reports, assumption and re-test task.
+        Use for an update Warrant already tracks, such as U-102. Returns the state of every braking test of its current
+        revision, with the reason, lab reports, assumption and re-test task. For a change that is not tracked, use
+        assess-change.
       inputs:
         update:
           title: Update
@@ -202,12 +204,14 @@ modules:
           title: Update
           type: string
           required: false
-          description: The update id, such as U-102, or its Jira issue key.
+          description: The update id, such as U-102, or its Jira issue key. Leave empty to use the work item the user has open.
         case:
           title: Test
           type: string
-          required: true
-          description: The test id, such as stat-ro-60, or plain words such as "stationary car, 60 km/h, driver only".
+          required: false
+          description: >-
+            The test id, such as stat-ro-60, or plain words such as "stationary car, 60 km/h, driver only". Leave empty on a
+            re-test task to use its test.
     - key: preview-parameter-change
       name: Preview another value
       function: fn-preview-change
@@ -220,7 +224,7 @@ modules:
           title: Update
           type: string
           required: false
-          description: The update id, such as U-102, or its Jira issue key.
+          description: The update id, such as U-102, or its Jira issue key. Leave empty to use the work item the user has open.
         value:
           title: Value
           type: string
@@ -236,32 +240,33 @@ modules:
       function: fn-map-parameter
       actionVerb: GET
       description: >-
-        Returns the exact value ranges of the update's changed AEB parameter, with the tests that still count and new runs
-        needed in each, and the changed values that need the fewest new runs.
+        Use for which value of the changed parameter costs the fewest new runs. Returns the exact value ranges, with the
+        tests that still count and the new runs needed in each.
       inputs:
         update:
           title: Update
           type: string
           required: false
-          description: The update id, such as U-102, or its Jira issue key.
+          description: The update id, such as U-102, or its Jira issue key. Leave empty to use the work item the user has open.
         parameter:
           title: Parameter
           type: string
           required: false
           description: Plain words such as "brake threshold" or "warning lead time", or the key. Leave empty for the one the update changes.
     - key: get-test-plan
-      name: Plan the test track
+      name: Order the runs on the test track
       function: fn-test-plan
       actionVerb: GET
       description: >-
-        Returns the test runs to drive for an update, grouped by load and target so that both change rarely, with speeds,
-        conditions, the highest impact speed allowed and the days it takes at the team's own pace.
+        Use for what to drive, in which order, under which conditions and in how many days. Returns the runs of an
+        update grouped by load and target, with speeds, limits and days. Creates no Jira tasks; for those use
+        plan-retest-tasks.
       inputs:
         update:
           title: Update
           type: string
           required: false
-          description: The update id, such as U-102, or its Jira issue key.
+          description: The update id, such as U-102, or its Jira issue key. Leave empty to use the work item the user has open.
     - key: compare-ways
       name: Compare ways to close the open tests
       function: fn-compare-ways
@@ -274,7 +279,7 @@ modules:
           title: Update
           type: string
           required: false
-          description: The update id, such as U-102, or its Jira issue key.
+          description: The update id, such as U-102, or its Jira issue key. Leave empty to use the work item the user has open.
     - key: check-release
       name: Check several updates in one release
       function: fn-check-release
@@ -295,8 +300,8 @@ modules:
       function: fn-assess-change
       actionVerb: GET
       description: >-
-        Answers for a software change that is not tracked yet. Reads it from the text of a Jira work item, the open one by
-        default, or from the user's words, and returns which braking tests still count. Saves nothing.
+        Use for a software change Warrant does not track yet. Reads it from the user's words, or from a Jira work item,
+        the open one by default, and returns which braking tests still count. Saves nothing.
       inputs:
         workItem:
           title: Work item
@@ -382,18 +387,18 @@ modules:
           required: true
           description: The code assess-change returned for the answer the user agreed to.
     - key: plan-retest-tasks
-      name: Plan re-test tasks
+      name: Preview the Jira re-test tasks
       function: fn-plan-tasks
       actionVerb: GET
       description: >-
-        Lists the Jira re-test tasks that would be created for the open tests of an update, and returns the confirmation
-        code that create-retest-tasks needs. Changes nothing. Always call it before creating tasks.
+        Use when the user wants re-test tasks in Jira. Lists what would be created for an update, with the code and the
+        line that create-retest-tasks needs. Changes nothing. Always call it first.
       inputs:
         update:
           title: Update
           type: string
           required: false
-          description: The update id, such as U-102, or its Jira issue key.
+          description: The update id, such as U-102, or its Jira issue key. Leave empty to use the work item the user has open.
         cases:
           title: Tests
           type: string

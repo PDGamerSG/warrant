@@ -101,9 +101,9 @@ describe('starting from a work item that is already in Jira', () => {
     const crossing = f.jira.write('Crossing targets', 'Brake threshold, crossing: 1.0 s to 1.1 s');
     expect(await readWorkItem(f.deps, crossing.key)).toMatchObject({ approvalId: 'A-1', fits: [{ id: 'A-1', changes: 1 }] });
     const both = f.jira.write('Warning', 'Warning lead time to 2.4 s');
-    expect(await readWorkItem(f.deps, both.key)).toMatchObject({ fits: [{ id: SAMPLE }, { id: 'A-1' }] });
-    expect(await readWorkItem(f.deps, both.key, 'A-1')).toMatchObject({ approvalId: 'A-1' });
+    expect(await readWorkItem(f.deps, both.key)).toMatchObject({ approvalId: 'A-1', fits: [{ id: 'A-1' }, { id: SAMPLE }] });
+    expect(await readWorkItem(f.deps, both.key, SAMPLE)).toMatchObject({ approvalId: SAMPLE });
     const none = f.jira.write('Buy coffee');
-    expect(await readWorkItem(f.deps, none.key)).toMatchObject({ approvalId: SAMPLE, fits: [], read: { changes: [], unclear: [] } });
+    expect(await readWorkItem(f.deps, none.key)).toMatchObject({ approvalId: 'A-1', fits: [], read: { changes: [], unclear: [] } });
   });
 });

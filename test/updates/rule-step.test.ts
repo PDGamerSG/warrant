@@ -23,6 +23,7 @@ describe('the step in a Jira automation rule', () => {
     expect(issue.comments).toHaveLength(1);
     const [comment] = issue.comments;
     expect(comment).toContain('5 of 10 tests still count: drive 9 new runs, not 20');
+    expect(comment).toContain('4 of these 5 tests count because an engineer accepted an assumption, not because of runs on the new values.');
     expect(comment).toContain('“Change the brake threshold from 1.2 s to 1.1 s”');
     expect(comment).toContain('Moving car, 60 km/h, fully loaded');
     expect(comment).toContain('Not decided here: false reactions');
@@ -81,7 +82,7 @@ describe('the step in a Jira automation rule', () => {
     const [comment] = issue.comments;
     expect(comment!.split('\n').filter((l) => /tests? still count/i.test(l)).slice(1)).toEqual([
       'Sample N1 van AEBS approval (fictional): No test still counts: drive all 44 runs again.',
-      'Sample M1 AEBS approval (fictional): All 10 tests still count.',
+      'Sample M1 AEBS approval (fictional): All 10 tests still count. All 10 of these tests count because an engineer accepted an assumption, not because of runs on the new values.',
     ]);
   });
 
