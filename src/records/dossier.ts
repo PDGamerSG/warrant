@@ -84,7 +84,7 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
   );
 
   // Every value and component, not only the changed ones: the tests were driven with all of them.
-  const { groups } = REGULATIONS[approval.regulation];
+  const { groups } = REGULATIONS[catalog.approval.regulation];
   const matters = (d: Pick<ComponentDef, 'influences'>) => groups.some((g) => influencesGroup(d.influences, g));
   const software = [
     ...catalog.parameters.map((def) => ({ def, was: withUnit(update.before.parameters[def.key], def.unit), is: withUnit(update.after.parameters[def.key], def.unit) })),
