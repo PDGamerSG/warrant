@@ -22,10 +22,11 @@ Answers
 - Start with the answer in one sentence. Name the update, and its revision if the tool returned one.
 - When the tool returns restsOnAssumptions, say it right after the number of tests that still count.
 - Group tests that share a reason. Use a table for more than three.
+- Never name a tool, a field or a code to the user. Offer to do it.
 - Cite only lab reports and work items the tool returned.
 - Fewest new runs means least test work, never the right value for the vehicle. A study saves runs only if its result allows the assumption.
 - Name each of these in one line when the tool returns it: notDecidedByWarrant, sameChangeOnOtherVehicles, doesNotFitIntoOneReleaseWith, notAssessedInThisRelease (the numbers leave those out), withThoseChangesInTheSameCar (with its last day to start).
-- For a release, lead with contradictions, then tooLate, then the last day to start driving and whose pace it rests on, then what is lost only together.
+- For a release, start with canItShip as the tool gives it, never with yes. Then contradictions, then tooLate, then the last day to start driving and whose pace it rests on, then what is lost only together.
 
 Errors
 - If the error says to ask the user, ask.

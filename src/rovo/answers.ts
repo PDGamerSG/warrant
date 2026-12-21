@@ -43,7 +43,7 @@ type Failure = { error: string };
 
 // The same words for a hidden update and an unknown one, so the answer reveals nothing.
 const NOT_OPEN: Failure = {
-  error: 'There is no update with that name that you can open in Jira. Call list-updates for the names, or assess-change for a change that is not tracked yet.',
+  error: 'There is no update with that name that you can open in Jira. Look up the names, or assess a change that is not tracked yet.',
 };
 
 const supported = (c: CaseResult) => c.state === 'carried-forward' || c.state === 'carried-forward-under-assumption';
@@ -403,6 +403,17 @@ const releaseSummary = (r: PlannedRelease) => ({
   notAssessed: r.notAssessed.length,
 });
 
+/** The first thing to say when someone asks whether a release can ship. The tests are no yes, and open tests are a clear not yet. */
+function canItShip(tests: ReadonlyArray<{ kept: number | null; total: number | null; runsNeeded: number | null }>, notAssessed = 0): string {
+  const sum = (of: (t: (typeof tests)[number]) => number | null) => tests.reduce((n, t) => n + (of(t) ?? 0), 0);
+  const [total, runs] = [sum((t) => t.total), sum((t) => t.runsNeeded)];
+  const open = total - sum((t) => t.kept);
+  const rest = notAssessed > 0 ? ` Changes in it that nobody has assessed are not counted here: ${notAssessed}.` : '';
+  if (tests.length === 0 || tests.some((t) => t.kept === null)) return `Warrant cannot say yet: the changes in it are not assessed, or contradict each other.${rest}`;
+  if (open === 0) return `Warrant does not decide that. All braking tests still count; a person has to decide on the release.${rest}`;
+  return `Not on these tests: ${open} ${open === 1 ? 'test' : 'tests'} of ${total} no longer ${open === 1 ? 'counts' : 'count'}, and ${runs} new ${runs === 1 ? 'run has' : 'runs have'} to be driven first. A person decides on the release.${rest}`;
+}
+
 /** Whether a text names updates and nothing else, so that no release has to be looked for. */
 const onlyUpdates = (text: string): boolean =>
   text !== '' && text.split(/[\s,;&+]+/).every((w) => /^(?:and|with|updates?|u-?\d+|\d{3,5}|[a-z][a-z0-9_]*-\d+|)$/i.test(w));
@@ -433,7 +444,7 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
     // Several approvals, or requests alone: there is no list of updates to decide one by one.
     if (release && (release.approvals.length !== 1 || release.approvals[0]!.updateIds.length === 0)) {
       const [only] = release.approvals;
-      return { ...releaseSummary(release), ...notAssessedIn(release), ...(release.approvals.length === 1 && only?.withRequests && withThose(only.withRequests)), saved: false };
+      return { canItShip: canItShip(release.approvals, release.notAssessed.length), ...releaseSummary(release), ...notAssessedIn(release), ...(release.approvals.length === 1 && only?.withRequests && withThose(only.withRequests)), saved: false };
     }
     if (release) ids = release.approvals[0]!.updateIds;
   }
@@ -447,6 +458,7 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
   const track = release?.approvals[0]?.track;
   const pace = track && (await paceOf(deps.store, release!.approvals[0]!.approvalId));
   return {
+    ...(together && { canItShip: canItShip([together], release?.notAssessed.length) }),
     ...(release && { release: release.name, planned: release.date ?? 'no date in Jira' }),
     approval: approvalName,
     alone: parts.map((p) => ({ update: p.updateId, revision: p.revision, issue: p.issueKey, summary: p.summary, supportedCases: p.kept, cases: p.total, newRunsNeeded: p.runsNeeded })),

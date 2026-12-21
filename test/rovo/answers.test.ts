@@ -18,7 +18,7 @@ async function loaded() {
 }
 type Loaded = Awaited<ReturnType<typeof loaded>>;
 const issueOf = async (f: Loaded, id: string) => (await f.store.getUpdate(id))!;
-const NOT_OPEN = { error: 'There is no update with that name that you can open in Jira. Call list-updates for the names, or assess-change for a change that is not tracked yet.' };
+const NOT_OPEN = { error: 'There is no update with that name that you can open in Jira. Look up the names, or assess a change that is not tracked yet.' };
 
 describe('the list of updates', () => {
   it('gives the newest and says how many there are, and reads the evidence of an approval once', async () => {
@@ -141,6 +141,10 @@ describe('several updates in one release', () => {
 
   it('reads the updates out of plain words and gives the same numbers as the page', async () => {
     const f = await withWarning();
+    // Seen live: "Yes, U-102 and U-101 can ship in one release."
+    expect(await checkReleaseAnswer(f.deps, { updates: 'U-101, U-102' })).toMatchObject({
+      canItShip: 'Not on these tests: 5 tests of 10 no longer count, and 9 new runs have to be driven first. A person decides on the release.',
+    });
     const answer = await checkReleaseAnswer(f.deps, { updates: 'U-102 and 103' });
     expect(answer).toMatchObject({
       alone: [
