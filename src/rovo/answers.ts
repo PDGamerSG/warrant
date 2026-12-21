@@ -66,12 +66,19 @@ async function findReview(deps: AnswerDeps, payload: ActionPayload): Promise<Fou
   let found = await find(named || contextIssueKey(payload));
   if (!found && !named) {
     const [only, ...more] = open;
-    if (only && more.length > 0) return { error: `Which update? You can open ${open.map((u) => u.id).join(' and ')}.` };
+    if (only && more.length > 0) return { error: `Which update? You can open ${someOf(open)}.` };
     if (only) found = { update: only };
   }
   if (!found) return NOT_OPEN;
   const review = await loadReview(deps.store, found.update.id);
   return review ? { review, ...(found.taskCaseId && { taskCaseId: found.taskCaseId }) } : NOT_OPEN;
+}
+
+/** The updates by name, or the newest ten and how many more there are. */
+function someOf(updates: StoredUpdate[]): string {
+  if (updates.length <= 10) return listed(updates.map((u) => u.id));
+  const newest = [...updates].sort((a, b) => b.createdMs - a.createdMs).slice(0, 10);
+  return `${newest.map((u) => u.id).join(', ')} and ${updates.length - 10} more`;
 }
 
 const failed = <T extends object>(r: T | Failure): r is Failure => 'error' in r;
@@ -371,7 +378,7 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
     if (release) ids = release.approvals[0]!.updateIds;
   }
   if (!release && new Set(ids).size < 2) {
-    return { error: open.length > 1 ? `Name at least two updates. You can open ${listed(open.map((u) => u.id))}.` : 'There are not two updates that you can open in Jira.' };
+    return { error: open.length > 1 ? `Name at least two updates. You can open ${someOf(open)}.` : 'There are not two updates that you can open in Jira.' };
   }
   const checked = release ? await decideRelease(deps, open.filter((u) => ids.includes(u.id))) : await checkRelease(deps, ids);
   if (!checked.ok) return { error: checked.error };

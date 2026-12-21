@@ -5,11 +5,11 @@
 
 import { caseLabel } from '../engine/regulation';
 import type { JiraPort } from '../jira/port';
-import type { Store } from '../store/types';
+import type { Store, StoredUpdate } from '../store/types';
 import { STATE_LABEL } from '../view/update-view';
 import type { CaseState } from '../engine/types';
 import { today } from '../approvals/catalog';
-import { loadReview, type Review } from './review';
+import { loadReviews, type Review } from './review';
 
 export interface WatchDeps {
   store: Store;
@@ -24,6 +24,8 @@ export interface WatchReport {
 }
 
 const NOTICE_DAYS = 14;
+/** Updates decided together. */
+const AT_ONCE = 100;
 const EXPIRES = 'expires:';
 
 /** Case states, plus the assumptions in use that end within two weeks. */
@@ -63,13 +65,29 @@ function commentFor(review: Review, before: Record<string, string>, now: Record<
 }
 
 export async function dailyCheck(deps: WatchDeps): Promise<WatchReport> {
-  const { store, jira } = deps;
+  const { store } = deps;
   const asOf = today(deps.nowMs());
   const report: WatchReport = { checked: 0, commented: [], failed: [] };
-  for (const { id } of await store.listUpdates()) {
+  const updates = await store.listUpdates();
+  const approvals = new Map<string, StoredUpdate[]>();
+  for (const u of updates) approvals.set(u.approvalId, [...(approvals.get(u.approvalId) ?? []), u]);
+  for (const all of approvals.values()) {
+    // What belongs to the approval is read once for each group, not for each update.
+    for (let i = 0; i < all.length; i += AT_ONCE) await checkGroup(deps, all.slice(i, i + AT_ONCE), asOf, report);
+  }
+  return report;
+}
+
+async function checkGroup(deps: WatchDeps, updates: StoredUpdate[], asOf: string, report: WatchReport): Promise<void> {
+  const { store, jira } = deps;
+  const reviews = await loadReviews(store, updates, asOf).catch(() => null);
+  if (!reviews) {
+    report.failed.push(...updates.map((u) => u.id));
+    return;
+  }
+  for (const review of reviews) {
+    const { id } = review.update;
     try {
-      const review = await loadReview(store, id, {}, asOf);
-      if (!review) continue;
       const { revision, evidence, assumptions } = review.vector;
       const vector = `${revision}|${evidence}|${assumptions}`;
       const states = seen(review, asOf);
@@ -88,5 +106,4 @@ export async function dailyCheck(deps: WatchDeps): Promise<WatchReport> {
       report.failed.push(id);
     }
   }
-  return report;
 }

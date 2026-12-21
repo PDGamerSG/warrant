@@ -134,6 +134,11 @@ export class MemoryStore implements Store {
     return true;
   }
 
+  async listCurrentRevisions(updateIds: string[]): Promise<StoredRevision[]> {
+    const found = await Promise.all(updateIds.map((id) => this.getRevision(id, this.current(id))));
+    return found.filter((r): r is StoredRevision => r !== null);
+  }
+
   async listTasks(updateId: string): Promise<TaskRecord[]> {
     return [...this.tasks.values()].filter((t) => t.updateId === updateId).map((t) => structuredClone(t));
   }
@@ -199,6 +204,10 @@ export class MemoryStore implements Store {
     const ids = [...this.updates.values()].filter((u) => u.approvalId === approvalId).map((u) => u.id).sort();
     const latest = (await Promise.all(ids.map((id) => this.listRecords(id)))).flatMap((r) => r.slice(-1));
     return latest.filter((r) => status === undefined || r.answers.authorityStatus === status);
+  }
+
+  async listLatestRecordsOf(updateIds: string[]): Promise<AssessmentRecord[]> {
+    return (await Promise.all([...updateIds].sort().map((id) => this.listRecords(id)))).flatMap((r) => r.slice(-1));
   }
 
   async listRecords(updateId: string): Promise<AssessmentRecord[]> {

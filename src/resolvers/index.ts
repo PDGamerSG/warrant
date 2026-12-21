@@ -208,8 +208,6 @@ resolver.define(
         stored: false,
         canEdit: false,
         ...pageOf(result, input, SAMPLE_CATALOG),
-        risks: [],
-        fleet: [],
         movedOn: null,
         assumptions: toAssumptionRows(SAMPLE_CATALOG, NO_STORED_EVIDENCE, result, input.asOf),
         records: [],
@@ -219,13 +217,11 @@ resolver.define(
     }
 
     const { result, input, catalog, stored, vector } = review;
-    const [tasks, records, signatures, newest, risks, fleet] = await Promise.all([
+    const [tasks, records, signatures, newest] = await Promise.all([
       d.store.listTasks(updateId),
       d.store.listRecords(updateId),
       d.store.listSignatures(updateId),
       loadCatalog(d.store, catalog.approval.id),
-      releaseRisks(d, review.update),
-      fleetCheck(d, catalog, changeOf(catalog, review.revision)),
     ]);
     const issues = tasks.length > 0 ? await d.jira.readIssues(tasks.map((t) => t.issueId)) : new Map();
     return {
@@ -237,8 +233,6 @@ resolver.define(
       buildId: review.revision.buildId,
       issueKey: review.update.issueKey,
       ...pageOf(result, input, catalog),
-      risks,
-      fleet,
       movedOn:
         newest && newest.baseline.id !== catalog.baseline.id && newest.baseline.id !== review.revision.buildId
           ? { rxswin: newest.approval.rxswin, build: newest.baseline.id }
@@ -267,9 +261,25 @@ resolver.define(
   }),
 );
 
+/** What lies around an update: the others it cannot ship with, and the same change on other vehicles. Apart, because it reads every approval. */
+resolver.define(
+  'getSurroundings',
+  guarded(async ({ payload, context }) => {
+    const request = parseReviewRequest(payload);
+    if (!request.ok) return { error: request.error };
+    const d = deps(context);
+    const review = (await schemaReady()) ? await loadReview(d.store, request.updateId) : null;
+    if (!review) return { risks: [], fleet: [] };
+    const access = await openUpdate(d, request.updateId);
+    if (!access.ok) return { error: access.error };
+    const [risks, fleet] = await Promise.all([releaseRisks(d, review.update), fleetCheck(d, review.catalog, changeOf(review.catalog, review.revision))]);
+    return { risks, fleet };
+  }),
+);
+
 resolver.define(
   'getOverview',
-  guarded(async ({ context }) => ({ updates: (await schemaReady()) ? await overview(deps(context)) : [] })),
+  guarded(async ({ context }) => ((await schemaReady()) ? overview(deps(context)) : { rows: [], total: 0 })),
 );
 
 resolver.define(

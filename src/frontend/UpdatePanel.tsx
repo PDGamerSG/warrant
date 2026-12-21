@@ -25,7 +25,7 @@ import type { CaseState } from '../engine/types';
 import type { SaveOutcome } from '../updates/revisions';
 import { segmentFor } from '../view/map-view';
 import { plainChange } from '../view/value-grid';
-import { api, failed, message, type UpdateReview, type UpdateSummary } from './api';
+import { api, failed, message, type Surroundings, type UpdateReview, type UpdateSummary } from './api';
 import { Assessment } from './Assessment';
 import { Assumptions } from './Assumptions';
 import { CaseTable, PreviewTable } from './CaseTable';
@@ -71,6 +71,8 @@ export function UpdatePanel({
   onRelease: (updateIds: string[]) => void;
 }) {
   const [review, setReview] = useState<UpdateReview | null>(null);
+  /** Read after the answer, because it goes through every other update and vehicle. */
+  const [around, setAround] = useState<Surroundings | null>(null);
   const [parameter, setParameter] = useState<string | null>(null);
   const [value, setValue] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +102,12 @@ export function UpdatePanel({
         setReview(result);
         setReads((n) => n + 1);
         setValue(null);
+        if (result.stored) {
+          api
+            .getSurroundings(updateId)
+            .then((r) => mine === latest.current && !failed(r) && setAround(r))
+            .catch(() => undefined);
+        }
       }
     } catch (e) {
       if (mine === latest.current) setError(message(e));
@@ -117,6 +125,7 @@ export function UpdatePanel({
     setOpenCase(null);
     setParameter(null);
     setReview(null);
+    setAround(null);
   }, [selected]);
 
   useEffect(() => {
@@ -260,7 +269,7 @@ export function UpdatePanel({
               {review.canEdit && <SectionMessageAction onClick={() => void rebase()}>Put this change on the newest software</SectionMessageAction>}
             </SectionMessage>
           )}
-          <ReleaseRisks risks={review.risks} name={selected} onCheck={(other) => onRelease([selected, other])} />
+          <ReleaseRisks risks={around?.risks ?? []} name={selected} onCheck={(other) => onRelease([selected, other])} />
           {review.view.declarations.map((d) => (
             <SectionMessage key={d.item} appearance="information" title={`${d.item}: ${d.says}`}>
               <Text>
@@ -306,7 +315,7 @@ export function UpdatePanel({
 
           {/* Where nothing of the change exists on another vehicle, there is nothing to look at. */}
           <Fleet
-            rows={review.fleet.filter((r) => r.found !== 'not-there')}
+            rows={(around?.fleet ?? []).filter((r) => r.found !== 'not-there')}
             spaceId={spaceId}
             onCreated={(id) => {
               onChanged();

@@ -4,6 +4,7 @@
 import { sql, type UpdateQueryResponse } from '@forge/sql';
 import type { Catalog, Withdrawal } from '../approvals/catalog';
 import { operationPatterns } from '../approvals/subjects';
+import { pacer } from './pace';
 import type { Assumption, Build, CheckResult, MeasuredSetup, ParamValue, Resolution, TestRun } from '../engine/types';
 import type { AssessmentAnswers, AssessmentRecord, AuthorityStatus, EvidenceSnapshot, InputVector, Signature } from '../records/types';
 import type {
@@ -25,12 +26,17 @@ import type {
 
 type Row = Record<string, unknown>;
 
+/** Together at most 140 queries in any second, under the 150 of Forge SQL. */
+const pace = pacer(80, 60);
+
 async function rows(query: string, ...params: unknown[]): Promise<Row[]> {
+  await pace();
   const result = await sql.prepare<Row>(query).bindParams(...params).execute();
   return result.rows as Row[];
 }
 
 async function affected(query: string, ...params: unknown[]): Promise<number> {
+  await pace();
   const result = await sql.prepare<UpdateQueryResponse>(query).bindParams(...params).execute();
   return result.rows.affectedRows;
 }
@@ -57,6 +63,17 @@ const recordNumber = (id: string): number => Number(id.slice(id.lastIndexOf('A')
 
 /** Whole assessments read by one query. Forge SQL answers with at most 4 MiB, and one can take 50 KB. */
 const RECORDS_AT_ONCE = 20;
+/** Runs read by one query. One takes about 1.3 KB, more with many software values. */
+const RUNS_AT_ONCE = 500;
+/** Updates named in one query. */
+const UPDATES_AT_ONCE = 200;
+
+const REVISION_COLUMNS = 'r.update_id, r.revision, r.from_build_id, r.to_build_id, r.created_by, r.created_at, b.seq, b.parameters, b.components';
+const places = (values: readonly unknown[]) => values.map(() => '?').join(', ');
+
+function inGroups<T>(values: readonly T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(values.length / size) }, (_, i) => values.slice(i * size, (i + 1) * size));
+}
 
 export class SqlStore implements Store {
   async nextSeq(name: string, count = 1): Promise<number> {
@@ -202,13 +219,32 @@ export class SqlStore implements Store {
 
   async getRevision(updateId: string, revision: number): Promise<StoredRevision | null> {
     const [row] = await rows(
-      `SELECT r.update_id, r.revision, r.from_build_id, r.to_build_id, r.created_by, r.created_at, b.seq, b.parameters, b.components
+      `SELECT ${REVISION_COLUMNS}
        FROM update_revision r JOIN sw_build b ON b.id = r.to_build_id
        WHERE r.update_id = ? AND r.revision = ?`,
       updateId,
       revision,
     );
-    if (!row) return null;
+    return row ? this.toRevision(row) : null;
+  }
+
+  async listCurrentRevisions(updateIds: string[]): Promise<StoredRevision[]> {
+    const found: StoredRevision[] = [];
+    for (const some of inGroups(updateIds, UPDATES_AT_ONCE)) {
+      const page = await rows(
+        `SELECT ${REVISION_COLUMNS}
+         FROM update_revision r
+         JOIN (SELECT update_id, MAX(revision) AS revision FROM update_revision WHERE update_id IN (${places(some)}) GROUP BY update_id) m
+           ON m.update_id = r.update_id AND m.revision = r.revision
+         JOIN sw_build b ON b.id = r.to_build_id`,
+        ...some,
+      );
+      found.push(...page.map((r) => this.toRevision(r)));
+    }
+    return found;
+  }
+
+  private toRevision(row: Row): StoredRevision {
     return {
       updateId: str(row.update_id),
       revision: Number(row.revision),
@@ -314,9 +350,14 @@ export class SqlStore implements Store {
   }
 
   async listRuns(approvalId: string): Promise<TestRun[]> {
-    return (
-      await rows('SELECT * FROM test_run WHERE approval_id = ? ORDER BY evidence_seq', approvalId)
-    ).map((r) => ({
+    const found: Row[] = [];
+    for (let after = -1, more = true; more; ) {
+      const page = await rows(`SELECT * FROM test_run WHERE approval_id = ? AND evidence_seq > ? ORDER BY evidence_seq LIMIT ${RUNS_AT_ONCE}`, approvalId, after);
+      found.push(...page);
+      more = page.length === RUNS_AT_ONCE;
+      after = Number(page.at(-1)?.evidence_seq ?? after);
+    }
+    return found.map((r) => ({
       id: str(r.id),
       caseId: str(r.case_id),
       buildId: str(r.build_id),
@@ -430,22 +471,34 @@ export class SqlStore implements Store {
   }
 
   async listLatestRecords(approvalId: string, status?: AuthorityStatus): Promise<AssessmentRecord[]> {
-    // The ids first: each assessment holds its whole evidence, and those of a busy approval do not fit into one answer.
-    const latest = new Map<string, { id: string; status: string }>();
-    for (const r of await rows(
+    const heads = await rows(
       'SELECT r.id, r.update_id, r.authority_status FROM assessment_record r JOIN software_update u ON u.id = r.update_id WHERE u.approval_id = ?',
       approvalId,
-    )) {
+    );
+    return this.latestOf(heads, status);
+  }
+
+  async listLatestRecordsOf(updateIds: string[]): Promise<AssessmentRecord[]> {
+    const heads: Row[] = [];
+    for (const some of inGroups(updateIds, UPDATES_AT_ONCE)) {
+      heads.push(...(await rows(`SELECT id, update_id, authority_status FROM assessment_record WHERE update_id IN (${places(some)})`, ...some)));
+    }
+    return this.latestOf(heads);
+  }
+
+  /** The newest assessment of each update among these. The ids come first: whole ones hold their evidence, and many do not fit into one answer. */
+  private async latestOf(heads: Row[], status?: AuthorityStatus): Promise<AssessmentRecord[]> {
+    const latest = new Map<string, { id: string; status: string }>();
+    for (const r of heads) {
       const known = latest.get(str(r.update_id));
       if (!known || recordNumber(str(r.id)) > recordNumber(known.id)) latest.set(str(r.update_id), { id: str(r.id), status: str(r.authority_status) });
     }
     const ids = [...latest.values()].filter((r) => status === undefined || r.status === status).map((r) => r.id);
     const found: AssessmentRecord[] = [];
-    for (let i = 0; i < ids.length; i += RECORDS_AT_ONCE) {
-      const some = ids.slice(i, i + RECORDS_AT_ONCE);
-      found.push(...this.toRecords(await rows(`SELECT * FROM assessment_record WHERE id IN (${some.map(() => '?').join(', ')})`, ...some)));
+    for (const some of inGroups(ids, RECORDS_AT_ONCE)) {
+      found.push(...this.toRecords(await rows(`SELECT * FROM assessment_record WHERE id IN (${places(some)})`, ...some)));
     }
-    return found.sort((a, b) => (a.updateId < b.updateId ? -1 : 1));
+    return found.sort((x, y) => (x.updateId < y.updateId ? -1 : 1));
   }
 
   /** In the order they were saved. */

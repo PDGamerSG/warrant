@@ -17,7 +17,7 @@ import type { ConfirmResult } from '../tasks/confirm';
 import type { CreateUpdateOutcome } from '../updates/create';
 import type { FleetRow } from '../updates/fleet';
 import type { KnownUpdate } from '../updates/known';
-import type { OverviewRow } from '../updates/overview';
+import type { Overview } from '../updates/overview';
 import type { JiraWork } from '../updates/jira-work';
 import type { ReleaseOutcome, ReleaseRisk } from '../updates/release';
 import type { ResetOutcome } from '../updates/reset';
@@ -88,10 +88,6 @@ export interface UpdateReview {
   ways: WaysView;
   /** What the regulation also asks for and Warrant does not decide. */
   notDecided: OpenQuestion[];
-  /** Updates that do not fit into one release with this one. */
-  risks: ReleaseRisk[];
-  /** The same change on the other vehicles. */
-  fleet: FleetRow[];
   /** The newest approved software, when this update starts from an older one. */
   movedOn: { rxswin: string; build: string } | null;
   assumptions: AssumptionRow[];
@@ -105,6 +101,13 @@ export interface UpdateReview {
   taskable: string[];
 }
 
+export interface Surroundings {
+  /** Updates that do not fit into one release with this one. */
+  risks: ReleaseRisk[];
+  /** The same change on the other vehicles. */
+  fleet: FleetRow[];
+}
+
 export const api = {
   getSetupStatus: () => call<{ schema: SchemaReport }>('getSetupStatus'),
   retrySchemaSetup: () => call<{ queued: boolean }>('retrySchemaSetup'),
@@ -113,7 +116,8 @@ export const api = {
   loadSample: (spaceId: string | null) => call<{ outcomes: LoadOutcome[] } | Failure>('loadSample', { spaceId }),
   listUpdates: () => call<{ updates: UpdateSummary[] } | Failure>('listUpdates'),
   getUpdateReview: (updateId: string) => call<UpdateReview | Failure>('getUpdateReview', { updateId }),
-  getOverview: () => call<{ updates: OverviewRow[] } | Failure>('getOverview'),
+  getSurroundings: (updateId: string) => call<Surroundings | Failure>('getSurroundings', { updateId }),
+  getOverview: () => call<Overview | Failure>('getOverview'),
   getHistory: (updateId: string) => call<{ entries: HistoryLine[] } | Failure>('getHistory', { updateId }),
   listApprovals: () => call<{ approvals: ApprovalSummary[] } | Failure>('listApprovals'),
   getApproval: (approvalId: string) => call<{ approval: ApprovalView & { history: ApprovedHistoryRow[] } } | Failure>('getApproval', { approvalId }),

@@ -1,7 +1,6 @@
 // What several updates of one approval come to when one car gets them all.
 
 import type { Catalog } from '../approvals/catalog';
-import { catalogOf, loadStoredEvidence, originalCatalog } from '../approvals/load';
 import { runsNeeded } from '../engine/effort';
 import { mergeRelease, type MergedRelease, type ReleaseConflict } from '../engine/release';
 import type { BuildChange } from '../engine/revision';
@@ -12,7 +11,7 @@ import type { StoredUpdate } from '../store/types';
 import { listed, withUnit } from '../view/format';
 import { visibleUpdates, type AccessDeps } from './access';
 import { createUpdate, type CreateUpdateOutcome } from './create';
-import { reviewOf, type Review } from './review';
+import { loadReviews, type Review } from './review';
 import { decideChange, trialView } from './trial';
 
 /** Enough for one release train, and few enough to decide at once. */
@@ -50,14 +49,8 @@ const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id, 
 
 /** The current reviews of updates of one approval, read once for all of them. */
 async function reviewsOf({ store }: AccessDeps, updates: StoredUpdate[]): Promise<Review[] | null> {
-  const approvalId = updates[0]!.approvalId;
-  const [catalog, stored, revisions] = await Promise.all([
-    originalCatalog(store, approvalId),
-    loadStoredEvidence(store, approvalId),
-    Promise.all(updates.map((u) => store.getRevision(u.id, u.currentRevision))),
-  ]);
-  if (!catalog || revisions.some((r) => !r)) return null;
-  return updates.map((update, i) => reviewOf({ update, revision: revisions[i]!, catalog: catalogOf(catalog, revisions[i]!, stored.builds), stored }));
+  const reviews = await loadReviews(store, updates);
+  return reviews.length === updates.length ? reviews : null;
 }
 
 /** What the merging needs of a review. */

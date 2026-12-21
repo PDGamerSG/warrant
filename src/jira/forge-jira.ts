@@ -25,6 +25,12 @@ import { openVersions, type FixVersion } from './versions';
 
 type Route = ReturnType<typeof route>;
 
+/** Requests to Jira at the same time. */
+const AT_ONCE = 5;
+
+const inGroups = <T>(values: readonly T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(values.length / size) }, (_, i) => values.slice(i * size, (i + 1) * size));
+
 /** Work items one search reads. */
 const MOST_READ = 300;
 
@@ -167,35 +173,34 @@ export class ForgeJira implements JiraPort {
   async readIssues(ids: string[]): Promise<Map<string, IssueView>> {
     const found = new Map<string, IssueView>();
     // The bulk endpoint takes at most 100 issues and leaves out those the user cannot see.
-    for (let i = 0; i < ids.length; i += 100) {
-      const page = await call<{
-        issues?: Array<{ id: string; key: string; fields?: { summary?: string; status?: { name?: string }; project?: { id?: string } } }>;
-      }>('POST', route`/rest/api/3/issue/bulkfetch`, {
-        issueIdsOrKeys: ids.slice(i, i + 100),
-        fields: ['summary', 'status', 'project'],
-      });
-      for (const issue of page.issues ?? []) {
-        found.set(issue.id, {
-          id: issue.id,
-          key: issue.key,
-          summary: issue.fields?.summary ?? '',
-          status: issue.fields?.status?.name ?? '',
-          projectId: issue.fields?.project?.id ?? '',
-        });
+    for (const pages of inGroups(inGroups(ids, 100), AT_ONCE)) {
+      for (const page of await Promise.all(pages.map((some) => this.readPage(some)))) {
+        for (const issue of page) found.set(issue.id, issue);
       }
     }
     return found;
   }
 
+  private async readPage(ids: string[]): Promise<IssueView[]> {
+    const page = await call<{
+      issues?: Array<{ id: string; key: string; fields?: { summary?: string; status?: { name?: string }; project?: { id?: string } } }>;
+    }>('POST', route`/rest/api/3/issue/bulkfetch`, { issueIdsOrKeys: ids, fields: ['summary', 'status', 'project'] });
+    return (page.issues ?? []).map((issue) => ({
+      id: issue.id,
+      key: issue.key,
+      summary: issue.fields?.summary ?? '',
+      status: issue.fields?.status?.name ?? '',
+      projectId: issue.fields?.project?.id ?? '',
+    }));
+  }
+
   async existing(ids: string[]): Promise<Set<string>> {
-    if (ids.length === 0) return new Set();
-    const page = await call<{ issues?: Array<{ id: string }> }>(
-      'POST',
-      route`/rest/api/3/issue/bulkfetch`,
-      { issueIdsOrKeys: ids.slice(0, 100), fields: ['id'] },
-      'app',
-    );
-    return new Set((page.issues ?? []).map((i) => i.id));
+    const found = new Set<string>();
+    for (const pages of inGroups(inGroups(ids, 100), AT_ONCE)) {
+      const read = pages.map((some) => call<{ issues?: Array<{ id: string }> }>('POST', route`/rest/api/3/issue/bulkfetch`, { issueIdsOrKeys: some, fields: ['id'] }, 'app'));
+      for (const page of await Promise.all(read)) for (const issue of page.issues ?? []) found.add(issue.id);
+    }
+    return found;
   }
 
   async readText(issueIdOrKey: string): Promise<IssueText | null> {

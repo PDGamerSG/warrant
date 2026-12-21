@@ -87,7 +87,7 @@ describe('the approved software after an extension', () => {
     const old = await review(id);
     expect(old.catalog.baseline.id).toBe('sample-b0');
     expect(old.result.counts['carried-forward-under-assumption']).toBe(10);
-    const row = (await overview(f.deps)).find((r) => r.updateId === id)!;
+    const row = (await overview(f.deps)).rows.find((r) => r.updateId === id)!;
     expect(row.change).toBe('Warning lead time 2 s to 2.2 s');
     // Both still start from the first software, so what they come to together is known.
     expect(await releaseRisks(f.deps, (await f.store.getUpdate(id))!)).toMatchObject([{ updateId: 'U-102', kept: 0 }]);

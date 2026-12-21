@@ -27,17 +27,18 @@ export const signedGate = gate(true);
 export async function dailyCheckTrigger(): Promise<void> {
   if (!(await schemaReady())) return;
   const deps = appDeps(undefined);
-  try {
-    const report = await dailyCheck(deps);
-    console.log(`Warrant daily check: ${report.checked} updates, ${report.commented.length} comments, ${report.failed.length} not checked.`);
-  } catch (error) {
-    console.error('Warrant daily check failed:', error);
-  }
+  // First, because Atlassian requires it: a very long check must not keep it from running.
   try {
     const { reported, erased } = await reportAccounts(deps, privacy.reportPersonalData);
     console.log(`Warrant account report: ${reported} reported, ${erased} erased.`);
   } catch (error) {
     // Atlassian's refusals arrive as a response, not as an error.
     console.error('Warrant account report failed:', (error as { status?: number }).status ?? error);
+  }
+  try {
+    const report = await dailyCheck(deps);
+    console.log(`Warrant daily check: ${report.checked} updates, ${report.commented.length} comments, ${report.failed.length} not checked.`);
+  } catch (error) {
+    console.error('Warrant daily check failed:', error);
   }
 }

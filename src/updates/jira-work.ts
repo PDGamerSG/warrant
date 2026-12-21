@@ -2,7 +2,7 @@
 // fix version of their work items, and which open work items name a braking value without
 // ever having been assessed. Everything is read as the signed-in user, and nothing is saved.
 
-import type { Catalog } from '../approvals/catalog';
+import type { Catalog, StoredEvidence } from '../approvals/catalog';
 import { loadCatalog, loadStoredEvidence } from '../approvals/load';
 import type { JiraRelease, PlannedIssue } from '../jira/port';
 import type { StoredUpdate } from '../store/types';
@@ -10,7 +10,8 @@ import { visibleUpdates, type AccessDeps } from './access';
 import { changeText } from './describe';
 import { namesToSearch, readForBraking } from './read-change';
 import { decideRelease } from './release';
-import { catalogsInUse, changeIn, readAgainst, tryChange } from './work-item';
+import { decideChange, trialView } from './trial';
+import { catalogsInUse, changeIn, readAgainst } from './work-item';
 
 export interface PlannedApproval {
   approvalId: string;
@@ -72,11 +73,11 @@ async function decide(deps: AccessDeps, updates: StoredUpdate[]): Promise<Planne
 }
 
 /** Reads one work item against the approvals. Null when it names nothing of them. */
-async function readRequest(deps: AccessDeps, catalogs: Catalog[], issue: PlannedIssue): Promise<ChangeRequest | null> {
+async function readRequest(catalogs: Catalog[], evidenceOf: (approvalId: string) => Promise<StoredEvidence>, issue: PlannedIssue): Promise<ChangeRequest | null> {
   const { approvalId, read } = readAgainst(catalogs, `${issue.summary}\n${issue.text}`, undefined, readForBraking);
   if (read.changes.length + read.unclear.length === 0) return null;
   const catalog = catalogs.find((c) => c.approval.id === approvalId)!;
-  const trial = read.unclear.length === 0 ? await tryChange(deps, catalog, changeIn(read)) : null;
+  const trial = read.unclear.length === 0 ? trialView(decideChange(catalog, await evidenceOf(approvalId), changeIn(read))) : null;
   return {
     issueKey: issue.key,
     summary: issue.summary,
@@ -101,9 +102,15 @@ export async function jiraWork(deps: AccessDeps, projectId: string | null): Prom
   const [planned, naming] = await Promise.all([deps.jira.planned(projects), deps.jira.naming(projects, namesToSearch(catalogs))]);
   const all = [...new Map([...planned.issues, ...naming.issues].map((i) => [i.id, i])).values()];
 
+  // Read once for each approval, however many requests are about it.
+  const evidence = new Map<string, Promise<StoredEvidence>>();
+  const evidenceOf = (approvalId: string) => {
+    if (!evidence.has(approvalId)) evidence.set(approvalId, loadStoredEvidence(deps.store, approvalId));
+    return evidence.get(approvalId)!;
+  };
   const known = new Set(stored.map((u) => u.issueId));
   const unknown = catalogs.length > 0 ? all.filter((i) => !i.written && !known.has(i.id)) : [];
-  const read = await Promise.all(unknown.map(async (issue) => ({ issue, request: await readRequest(deps, catalogs, issue) })));
+  const read = await Promise.all(unknown.map(async (issue) => ({ issue, request: await readRequest(catalogs, evidenceOf, issue) })));
   const requests = read.flatMap(({ issue, request }) => (request ? [{ issue, request }] : []));
 
   const tracked = new Map(updates.map((u) => [u.issueId, u]));

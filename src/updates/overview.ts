@@ -1,13 +1,11 @@
 // Every update at a glance, for the overview and the dashboard gadget.
 
-import { catalogOf, loadStoredEvidence, originalCatalog } from '../approvals/load';
-import type { Catalog, StoredEvidence } from '../approvals/catalog';
 import { runsNeeded } from '../engine/effort';
 import type { RecordView } from '../records/record-labels';
 import { toRecordViews } from '../records/record-view';
 import { toUpdateView } from '../view/update-view';
 import { visibleUpdates, type AccessDeps } from './access';
-import { reviewOf } from './review';
+import { loadReviews } from './review';
 
 export interface OverviewRow {
   updateId: string;
@@ -30,43 +28,41 @@ export interface OverviewRow {
 /** Enough for a page; the newest updates have the highest numbers. */
 const MOST = 60;
 
-export async function overview(deps: AccessDeps): Promise<OverviewRow[]> {
+export interface Overview {
+  /** The newest ones. */
+  rows: OverviewRow[];
+  /** How many there are that the viewer can open. */
+  total: number;
+}
+
+export async function overview(deps: AccessDeps): Promise<Overview> {
   const { store } = deps;
-  const updates = (await visibleUpdates(deps, await store.listUpdates())).sort((a, b) => b.createdMs - a.createdMs).slice(0, MOST);
-  const approvals = new Map<string, { catalog: Catalog; stored: StoredEvidence }>();
-  await Promise.all(
-    [...new Set(updates.map((u) => u.approvalId))].map(async (id) => {
-      const [catalog, stored] = await Promise.all([originalCatalog(store, id), loadStoredEvidence(store, id)]);
-      if (catalog) approvals.set(id, { catalog, stored });
-    }),
-  );
-  const rows = await Promise.all(
-    updates.map(async (update): Promise<OverviewRow | null> => {
-      const approval = approvals.get(update.approvalId);
-      const [revision, records] = await Promise.all([store.getRevision(update.id, update.currentRevision), store.listRecords(update.id)]);
-      if (!approval || !revision) return null;
-      const { catalog, stored } = approval;
-      const review = reviewOf({ update, revision, stored, catalog: catalogOf(catalog, revision, stored.builds) });
-      const view = toUpdateView(review.result, review.input);
-      const total = view.rows.length;
-      const kept = view.rows.filter((r) => r.state.startsWith('carried-forward')).length;
-      const [latest] = toRecordViews(records, review);
-      return {
-        updateId: update.id,
-        issueKey: update.issueKey,
-        summary: update.summary,
-        approvalId: update.approvalId,
-        approvalName: approval.catalog.approval.name,
-        revision: revision.revision,
-        change: [...view.changes, ...view.componentChanges].map((c) => `${c.label} ${c.from} to ${c.to}`).join('; ') || 'No change',
-        kept,
-        total,
-        runsNeeded: runsNeeded(review.result.cases),
-        onHold: review.result.counts['on-hold'],
-        assessment: latest ? { id: latest.id, status: latest.status, statusText: latest.statusText } : null,
-        settled: kept === total && latest?.status === 'current',
-      };
-    }),
-  );
-  return rows.filter((r): r is OverviewRow => r !== null);
+  const open = (await visibleUpdates(deps, await store.listUpdates())).sort((a, b) => b.createdMs - a.createdMs);
+  const updates = open.slice(0, MOST);
+  const [reviews, latest] = await Promise.all([loadReviews(store, updates), store.listLatestRecordsOf(updates.map((u) => u.id))]);
+  const records = new Map(latest.map((r) => [r.updateId, r]));
+  const rows = reviews.map((review): OverviewRow => {
+    const { update, revision, input, result } = review;
+    const view = toUpdateView(result, input);
+    const total = view.rows.length;
+    const kept = view.rows.filter((r) => r.state.startsWith('carried-forward')).length;
+    const record = records.get(update.id);
+    const [assessment] = record ? toRecordViews([record], review) : [];
+    return {
+      updateId: update.id,
+      issueKey: update.issueKey,
+      summary: update.summary,
+      approvalId: update.approvalId,
+      approvalName: input.approval.name,
+      revision: revision.revision,
+      change: [...view.changes, ...view.componentChanges].map((c) => `${c.label} ${c.from} to ${c.to}`).join('; ') || 'No change',
+      kept,
+      total,
+      runsNeeded: runsNeeded(result.cases),
+      onHold: result.counts['on-hold'],
+      assessment: assessment ? { id: assessment.id, status: assessment.status, statusText: assessment.statusText } : null,
+      settled: kept === total && assessment?.status === 'current',
+    };
+  });
+  return { rows, total: open.length };
 }

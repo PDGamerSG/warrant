@@ -24,6 +24,7 @@ export function Overview({
   release?: { asked: string[] | null; spaceId: string | null; spaceMissing: boolean; onCreated: (updateId: string) => void };
 }) {
   const [rows, setRows] = useState<OverviewRow[] | null>(null);
+  const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   /** Updates of a planned release to look at more closely. */
   const [look, setLook] = useState<string[] | null>(null);
@@ -33,7 +34,10 @@ export function Overview({
     try {
       const r = await api.getOverview();
       if (failed(r)) setError(r.error);
-      else setRows(r.updates);
+      else {
+        setRows(r.rows);
+        setTotal(r.total);
+      }
     } catch (e) {
       setError(message(e));
     }
@@ -82,7 +86,7 @@ export function Overview({
       {!compact && <Heading size="medium">All software updates</Heading>}
       <Stats
         items={[
-          { value: String(rows.length), label: rows.length === 1 ? 'update' : 'updates' },
+          { value: String(total), label: total === 1 ? 'update' : 'updates' },
           { value: String(open), label: 'not finished' },
           { value: String(rows.reduce((n, r) => n + r.runsNeeded, 0)), label: 'new runs to drive' },
           { value: String(rows.reduce((n, r) => n + r.onHold, 0)), label: 'tests on hold' },
@@ -135,6 +139,11 @@ export function Overview({
           ],
         }))}
       />
+      {total > rows.length && (
+        <Text>
+          The table and the other numbers cover the newest {rows.length} of {total} updates.
+        </Text>
+      )}
       <Text>Finished means that every test still counts and the saved UN R156 assessment is current.</Text>
       {release && <JiraWork spaceId={release.spaceId} onLook={setLook} />}
       {release && !release.asked && rows.length > 1 && <Release key={look?.join(' ')} rows={rows} {...release} asked={look} />}

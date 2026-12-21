@@ -277,6 +277,19 @@ export function storeContract(name: string, open: () => Store): void {
       expect((await store.listLatestRecords(u.approval)).map((r) => r.id)).toEqual([`${u.update}-A45`]);
     }, 20_000);
 
+    it('gives the current revision and the newest assessment of the updates asked for, and of no others', async () => {
+      const store = open();
+      const [u, other, bare] = [await withUpdate(store), await withUpdate(store), await withUpdate(store)];
+      await store.insertRevision(revision(u.update, 2, 9000 + u.seq), base(u.approval));
+      for (const i of [1, 2]) await store.insertRecord(record(u.update, { revision: 2, evidence: 0 }, `${u.update}-A${i}`), u.approval, 0);
+      await store.insertRecord(record(other.update, { revision: 1, evidence: 0 }), other.approval, 0);
+      expect((await store.listLatestRecordsOf([u.update, bare.update])).map((r) => r.id)).toEqual([`${u.update}-A2`]);
+      const current = await store.listCurrentRevisions([bare.update, u.update, 'U-none']);
+      expect(current.map((r) => [r.updateId, r.revision]).sort()).toEqual([[bare.update, 1], [u.update, 2]].sort());
+      expect(current.find((r) => r.updateId === u.update)).toEqual(await store.getRevision(u.update, 2));
+      expect([await store.listCurrentRevisions([]), await store.listLatestRecordsOf([])]).toEqual([[], []]);
+    });
+
     it('lists them by number, so the tenth comes after the ninth', async () => {
       const store = open();
       const u = await withUpdate(store);

@@ -140,13 +140,14 @@ describe('the overview', () => {
   it('shows every update the viewer can open, with its answer and its assessment', async () => {
     const f = await loaded();
     await f.assess();
-    const rows = await overview(f.deps);
+    const { rows, total } = await overview(f.deps);
+    expect(total).toBe(2);
     expect(rows.map((r) => [r.updateId, r.kept, r.total, r.runsNeeded, r.assessment?.status ?? null, r.settled]).sort()).toEqual([
       ['U-101', 10, 10, 0, null, false],
       ['U-102', 5, 10, 9, 'current', false],
     ]);
     f.jira.hidden.add(f.jira.byKey('KAN-2').id);
-    expect((await overview(f.deps)).map((r) => r.updateId)).toEqual(['U-101']);
+    expect((await overview(f.deps)).rows.map((r) => r.updateId)).toEqual(['U-101']);
   });
 
   it('hides an update when the approval behind it is hidden', async () => {
@@ -156,9 +157,9 @@ describe('the overview', () => {
     const { catalog } = (await f.store.getApproval(van.approvalId))!;
     const update = await createUpdate(f.deps, PLAN, catalog, { title: 'Earlier crossing brake', edits: { 'aeb.crossing_ttc_s': 1.1 }, components: {}, retryOf: null });
     if (!update.ok) throw new Error(update.error);
-    expect(await overview(f.deps)).toHaveLength(3);
+    expect((await overview(f.deps)).rows).toHaveLength(3);
     f.jira.hidden.add(f.jira.byKey(van.issueKey).id);
-    expect(await overview(f.deps)).toHaveLength(2);
+    expect((await overview(f.deps)).rows).toHaveLength(2);
     expect(await visibleUpdates(f.deps, await f.store.listUpdates())).toHaveLength(2);
     expect(await openUpdate(f.deps, update.updateId)).toEqual({ ok: false, error: 'You cannot open the Jira issue behind approval A-1. Ask for access to its space.' });
   });

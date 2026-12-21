@@ -37,19 +37,17 @@ export async function loadReview(
 }
 
 /** The same for several updates. What belongs to an approval is read once for all of its updates. */
-export async function loadReviews(store: Store, updates: StoredUpdate[]): Promise<Review[]> {
+export async function loadReviews(store: Store, updates: StoredUpdate[], asOf: string = today()): Promise<Review[]> {
   const approvals = [...new Set(updates.map((u) => u.approvalId))];
   const read = new Map(
     await Promise.all(approvals.map(async (id) => [id, await Promise.all([originalCatalog(store, id), loadStoredEvidence(store, id)])] as const)),
   );
-  const reviews = await Promise.all(
-    updates.map(async (update): Promise<Review | null> => {
-      const [catalog, stored] = read.get(update.approvalId)!;
-      const revision = await store.getRevision(update.id, update.currentRevision);
-      return catalog && revision ? reviewOf({ update, revision, catalog: catalogOf(catalog, revision, stored.builds), stored }) : null;
-    }),
-  );
-  return reviews.filter((r): r is Review => r !== null);
+  const revisions = new Map((await store.listCurrentRevisions(updates.map((u) => u.id))).map((r) => [r.updateId, r]));
+  return updates.flatMap((update): Review[] => {
+    const [catalog, stored] = read.get(update.approvalId)!;
+    const revision = revisions.get(update.id);
+    return catalog && revision ? [reviewOf({ update, revision, catalog: catalogOf(catalog, revision, stored.builds), stored }, {}, asOf)] : [];
+  });
 }
 
 /** The review of inputs already read, for callers that look at many updates of one approval. */

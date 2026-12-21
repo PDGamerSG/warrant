@@ -74,11 +74,10 @@ export async function fleetCheck(deps: AccessDeps, source: Catalog, change: Buil
       // Every revision's build is read already, so only an update that ever had this software is looked at again.
       const same = stored.builds.filter((b) => sameValues(b.parameters, wanted.parameters) && sameValues(b.components, wanted.components));
       const owners = new Set(same.map((b) => updateOfBuild(b.id)));
-      let assessedAs: string | null = null;
-      for (const u of updates.filter((x) => x.approvalId === approval.id && owners.has(x.id))) {
-        const now = await deps.store.getRevision(u.id, u.currentRevision);
-        if (same.some((b) => b.id === now?.buildId)) assessedAs = u.id;
-      }
+      const having = updates.filter((u) => u.approvalId === approval.id && owners.has(u.id)).map((u) => u.id);
+      const now = having.length > 0 ? await deps.store.listCurrentRevisions(having) : [];
+      const assessed = new Set(now.filter((r) => same.some((b) => b.id === r.buildId)).map((r) => r.updateId));
+      const assessedAs = having.filter((id) => assessed.has(id)).at(-1) ?? null;
       return { ...row, found: 'changes', answer: { changes, kept, total, runsNeeded, onHold }, assessedAs };
     }),
   );

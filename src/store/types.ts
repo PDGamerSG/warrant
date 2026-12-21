@@ -140,6 +140,8 @@ export interface Store {
   insertUpdate(update: Omit<StoredUpdate, 'createdMs'>, nowMs: number): Promise<void>;
 
   getRevision(updateId: string, revision: number): Promise<StoredRevision | null>;
+  /** The highest revision of each of these updates, in no particular order. */
+  listCurrentRevisions(updateIds: string[]): Promise<StoredRevision[]>;
   /**
    * Saves a revision. Returns false when that revision number already exists: the
    * unique (update, revision) key is the compare-and-set that keeps two saves from
@@ -176,6 +178,8 @@ export interface Store {
   listRecords(updateId: string): Promise<AssessmentRecord[]>;
   /** The newest assessment of each update of an approval, or only those of them with this authority status. */
   listLatestRecords(approvalId: string, status?: AuthorityStatus): Promise<AssessmentRecord[]>;
+  /** The newest assessment of each of these updates that has one. */
+  listLatestRecordsOf(updateIds: string[]): Promise<AssessmentRecord[]>;
   /**
    * Stores an assessment in one statement that also checks its inputs: returns false
    * when the update revision, the evidence or the assumptions are no longer the ones
