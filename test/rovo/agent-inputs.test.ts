@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { exampleApproval } from '../../src/approvals/example';
+import { loadCatalog } from '../../src/approvals/load';
+import { createApproval } from '../../src/approvals/setup';
 import { createRetestTasks, explainCase, getUpdateEvidence, listUpdates, mapParameter, planRetestTasks, previewChange } from '../../src/rovo/answers';
 import { MODELED_CASES } from '../../src/engine/regulation';
 import { SAMPLE_PARAMETERS } from '../../src/sample/aeb-sample';
 import { matchCases, matchParameter, numberFrom, updateNumber } from '../../src/rovo/inputs';
 import { loadSample } from '../../src/sample/loader';
 import { confirmTasks } from '../../src/tasks/confirm';
+import { createUpdate } from '../../src/updates/create';
 import { saveRevision } from '../../src/updates/revisions';
 import { PLAN, fakeDeps } from '../fakes/deps';
 
@@ -94,11 +98,23 @@ describe('creating re-test tasks from chat', () => {
       revision: 2,
       tasksToCreate: 5,
       whatHappens:
-        'Create 5 re-test tasks in space KAN: Stationary car, 60 km/h, driver only; Moving car, 30 km/h, fully loaded; Moving car, 60 km/h, fully loaded; Moving car, 30 km/h, driver only; Moving car, 60 km/h, driver only',
+        'Create 5 re-test tasks in space KAN: stationary car, driver only: 60 km/h; moving car, fully loaded: 30 and 60 km/h; moving car, driver only: 30 and 60 km/h',
       ask: expect.stringContaining('call create-retest-tasks with the confirmation code and whatHappens exactly as above') as string,
     });
     expect(plan.cases).toHaveLength(5);
     expect(f.jira.issues).toHaveLength(2);
+  });
+
+  it('names every test on the review card, also when there are many', async () => {
+    const f = await loaded();
+    const made = await createApproval(f.deps, PLAN, exampleApproval(), '2026-12-19', null);
+    if (!made.ok) throw new Error('setup');
+    const catalog = (await loadCatalog(f.store, made.approvalId))!;
+    const update = await createUpdate(f.deps, PLAN, catalog, { title: 'Crossing', edits: { 'aeb.crossing_ttc_s': 1.1 }, components: {}, retryOf: null });
+    if (!update.ok) throw new Error(update.error);
+    expect(ok(await planRetestTasks(f.deps, { update: update.updateId })).whatHappens).toBe(
+      'Create 12 re-test tasks in space KAN: crossing pedestrian, fully loaded: 20, 38 and 60 km/h; crossing pedestrian, driver only: 20, 42 and 60 km/h; crossing bicycle, fully loaded: 20, 36 and 60 km/h; crossing bicycle, driver only: 20, 40 and 60 km/h',
+    );
   });
 
   it('creates the tasks with the code from that answer', async () => {
