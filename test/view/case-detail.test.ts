@@ -6,6 +6,7 @@ import { MODELED_CASES } from '../../src/engine/regulation';
 import { NO_STORED_EVIDENCE as NONE } from '../../src/approvals/catalog';
 import { SAMPLE_APPROVAL, sampleInput } from '../../src/sample/aeb-sample';
 import { toCaseDetails } from '../../src/view/case-detail';
+import { build, evidence, input, run } from '../helpers';
 
 function failedRunOnTarget(): TestRun {
   const target = sampleInput('U-102').revision.toBuild;
@@ -100,5 +101,20 @@ describe('evidence drawer', () => {
     const d = detailsOf(restricted)['stat-mm-40']!;
     expect(d).toMatchObject({ restricted: true, evidence: [], resolutions: [], resolvable: [], thirdAttempt: null });
     expect(d.assumption).toBeUndefined();
+  });
+});
+
+describe('recording the cause of a failure', () => {
+  const [from, to] = [build('B0'), build('B1', { 'aeb.ttc_brake_s': 1.1 })];
+  const failed = (id: string) => run(id, to, { impactSpeed: 12 });
+  const detail = (...runs: ReturnType<typeof run>[]) => {
+    const given = input(from, to, evidence({ runs }));
+    return toCaseDetails(evaluateUpdate(given), given)['stat-mm-40']!;
+  };
+
+  it('ends the hold of one failure, but not of two that count together', () => {
+    expect(detail(failed('f1'))).toMatchObject({ state: 'on-hold', holdStays: false, resolvable: [{ runId: 'f1' }] });
+    expect(detail(failed('f1'), failed('f2'))).toMatchObject({ state: 'on-hold', holdStays: true });
+    expect(detail(run('p1', to), run('p2', to)).holdStays).toBe(false);
   });
 });

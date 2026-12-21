@@ -103,7 +103,7 @@ export function RetestTasks({
         </SectionMessage>
       )}
       {outcomes && (
-        <SectionMessage appearance={failures.length > 0 ? 'warning' : 'success'} title="Done">
+        <SectionMessage appearance={failures.length > 0 || counts['pending-resolution'] ? 'warning' : 'success'} title={counts['pending-resolution'] ? 'Jira has not confirmed every task yet' : failures.length > 0 ? 'Some tasks were not created' : 'Done'}>
           <Text>
             {Object.entries(counts)
               .map(([k, n]) => `${n} ${OUTCOME_TEXT[k as TaskOutcome['outcome']]}`)

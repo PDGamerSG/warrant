@@ -26,6 +26,8 @@ describe('exact carry-forward', () => {
     const c = caseOf(r, 'stat-mm-40');
     expect(c.state).toBe('needs-evidence');
     expect(c.reason).toBe('second-run-needed');
+    // The run that is there is named, so the page and the dossier can say why one more is enough.
+    expect(c.citedEvidence).toEqual(['r1']);
   });
 
   it('accepts an eligible passed test report in place of a pair', () => {

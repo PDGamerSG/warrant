@@ -12,13 +12,14 @@ import type { StoredUpdate } from '../store/types';
 import { visibleUpdates, type AccessDeps } from './access';
 import { changeText } from './describe';
 import { namesToSearch, readForBraking } from './read-change';
-import { decideRelease, type WithRequests } from './release';
+import { decideRelease, decideRequests, type WithRequests } from './release';
 import { decideChange, trialView } from './trial';
 import { catalogsInUse, changeIn, readAgainst } from './work-item';
 
 export interface PlannedApproval {
   approvalId: string;
   approvalName: string;
+  /** Empty when the release holds only requests nobody has assessed. */
   updateIds: string[];
   /** Null while the updates cannot be decided together. */
   kept: number | null;
@@ -155,9 +156,19 @@ export async function jiraWork(deps: AccessDeps, projectId: string | null, on: s
         const update = tracked.get(i.id);
         if (update) byApproval.set(update.approvalId, [...(byApproval.get(update.approvalId) ?? []), update]);
       }
+      // Requests alone make a release too. Their approvals have no update in it yet.
+      const alone = [...new Set(inside.flatMap((r) => (r.change ? [r.approvalId] : [])))].filter((id) => !byApproval.has(id));
+      const onlyRequests = alone.map(async (approvalId): Promise<PlannedApproval> => {
+        const catalog = catalogs.find((c) => c.approval.id === approvalId)!;
+        const mine = inside.flatMap((r) => (r.approvalId === approvalId && r.change ? [{ issueKey: r.request.issueKey, change: r.change }] : []));
+        const [stored, pace] = await Promise.all([evidenceOf(approvalId), paceOf(deps.store, approvalId)]);
+        const decided = decideRequests(catalog, stored, mine, on);
+        const track = pace && decided.runsNeeded !== null ? booking(decided.runsNeeded, pace, version.date, on) : null;
+        return { approvalId, approvalName: catalog.approval.name, updateIds: [], kept: null, total: null, runsNeeded: null, lost: 0, conflicts: [], withRequests: { ...decided, track }, track: null };
+      });
       return {
         ...version,
-        approvals: await Promise.all([...byApproval.values()].map((of) => decide(deps, of, inside, version.date, on))),
+        approvals: await Promise.all([...[...byApproval.values()].map((of) => decide(deps, of, inside, version.date, on)), ...onlyRequests]),
         notAssessed: inside.map((r) => r.request),
       };
     }),

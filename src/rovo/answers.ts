@@ -21,7 +21,7 @@ import { confirmTasks, TASKABLE, type TaskOutcome } from '../tasks/confirm';
 import { visibleUpdates } from '../updates/access';
 import { changeOf } from '../updates/change-of';
 import { fleetCheck, type FleetRow } from '../updates/fleet';
-import { jiraWork, type PlannedRelease } from '../updates/jira-work';
+import { jiraWork, type PlannedApproval, type PlannedRelease } from '../updates/jira-work';
 import { checkRelease, decideRelease, releaseRisks, riskOfChange, type ReleaseRisk } from '../updates/release';
 import { loadReview, loadReviews, type Review } from '../updates/review';
 import type { FoundChange } from '../updates/read-change';
@@ -380,7 +380,7 @@ const releaseSummary = (r: PlannedRelease) => ({
   release: r.name,
   planned: r.date ?? 'no date in Jira',
   updates: r.approvals.flatMap((a) => a.updateIds),
-  ...(r.approvals.some((a) => a.kept === null) && { contradictions: r.approvals.flatMap((a) => a.conflicts) }),
+  ...(r.approvals.some((a) => a.conflicts.length > 0) && { contradictions: r.approvals.flatMap((a) => a.conflicts) }),
   ...(r.approvals.length === 1 && r.approvals[0]!.kept !== null && { supportedCases: r.approvals[0]!.kept, cases: r.approvals[0]!.total, newRunsNeeded: r.approvals[0]!.runsNeeded }),
   ...(r.approvals.length > 1 && { byApproval: r.approvals.map((a) => ({ approval: a.approvalName, supportedCases: a.kept, cases: a.total, newRunsNeeded: a.runsNeeded })) }),
   notAssessed: r.notAssessed.length,
@@ -413,7 +413,11 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
         error: `No release planned in Jira has that name. Planned are ${listed(releases.map((r) => r.name))}. To check updates instead, name at least two of them. You can open ${someOf(open)}.`,
       };
     }
-    if (release && release.approvals.length !== 1) return { ...releaseSummary(release), ...notAssessedIn(release), saved: false };
+    // Several approvals, or requests alone: there is no list of updates to decide one by one.
+    if (release && (release.approvals.length !== 1 || release.approvals[0]!.updateIds.length === 0)) {
+      const [only] = release.approvals;
+      return { ...releaseSummary(release), ...notAssessedIn(release), ...(release.approvals.length === 1 && only?.withRequests && withThose(only.withRequests)), saved: false };
+    }
     if (release) ids = release.approvals[0]!.updateIds;
   }
   if (!release && new Set(ids).size < 2) {
@@ -451,15 +455,7 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
         },
       }),
     ...(release && notAssessedIn(release)),
-    ...(joined && {
-      withThoseChangesInTheSameCar:
-        joined.kept === null ? { contradictions: joined.conflicts } : {
-              supportedCases: joined.kept,
-              cases: joined.total,
-              newRunsNeeded: joined.runsNeeded,
-              ...(joined.track && { daysOnTheTrack: joined.track.days, ...(joined.track.startBy && { startBy: joined.track.startBy }), ...(joined.track.late && { tooLate: true }) }),
-            },
-    }),
+    ...(joined && withThose(joined)),
     saved: false,
     note:
       conflicts.length > 0
@@ -467,6 +463,19 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
         : 'Nothing was saved. To plan the runs of the release, assess it as one update on the Warrant page, under All updates.',
   };
 }
+
+/** The same release with the requests nobody has assessed in the car as well. */
+const withThose = ({ kept, total, runsNeeded: runs, conflicts, track }: NonNullable<PlannedApproval['withRequests']>) => ({
+  withThoseChangesInTheSameCar:
+    kept === null
+      ? { contradictions: conflicts }
+      : {
+          supportedCases: kept,
+          cases: total,
+          newRunsNeeded: runs,
+          ...(track && { daysOnTheTrack: track.days, ...(track.startBy && { startBy: track.startBy }), ...(track.late && { tooLate: true }) }),
+        },
+});
 
 /** Change requests in the release that Warrant has not assessed. They are not part of the numbers. */
 const notAssessedIn = (r: PlannedRelease) =>

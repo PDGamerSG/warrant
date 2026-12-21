@@ -38,6 +38,33 @@ describe('the step in a Jira automation rule', () => {
     expect(issue.comments).toEqual([]);
   });
 
+  it.each([
+    ['Tune AEB to intervene earlier in heavy rain', 'Customers ask for it.', 'AEB'],
+    ['Fix the frozen rear view', 'The camera software keeps the last picture. Update it over the air.', 'camera software'],
+    ['Calibrate the radar again', 'New firmware from the supplier.', 'radar'],
+    ['Emergency braking feels late', '', 'emergency braking'],
+  ])('asks a person to look when a text is close to emergency braking but names no value: %s', async (title, text, word) => {
+    const issue = f.jira.write(title, ...(text ? [text] : []));
+    expect(await ruleStep(f.deps, issue.key)).toEqual({
+      status: 'look-needed',
+      headline: 'This work item can touch emergency braking, but names no value or component of an approval.',
+      newRuns: 0,
+      commented: true,
+    });
+    expect(issue.comments).toEqual([
+      [
+        `Warrant: this text speaks of ${word}, and braking tests can depend on that. It names no value or component of an approval, so Warrant cannot say which tests still count.`,
+        'If braking software changes, write what changes, such as “brake threshold from 1.2 s to 1.1 s” or “braking controller from 4.1.0 to 4.2.0”. If not, nothing is needed.',
+      ].join('\n'),
+    ]);
+    expect(await ruleStep(f.deps, issue.key)).toMatchObject({ commented: false });
+  });
+
+  it.each(['Order brake pads for the workshop cars', 'New camera for the photo studio', 'Radar chart on the sales dashboard'])('stays silent on %s', async (title) => {
+    const issue = f.jira.write(title, 'Before Friday, please.');
+    expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'no-braking-change', commented: false });
+  });
+
   it('stays silent where only a component is mentioned that no braking test depends on', async () => {
     const issue = f.jira.write('Translate the media app', 'French and Hindi.');
     expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'no-braking-change', commented: false });

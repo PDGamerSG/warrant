@@ -81,6 +81,18 @@ describe('releases that are planned in Jira', () => {
     expect(release!.approvals[0]!.withRequests!.track).toMatchObject({ days: 4, startBy: '2026-12-07' });
   });
 
+  it('decides a release that holds nothing but requests nobody has assessed', async () => {
+    const one = f.jira.write('Warn earlier', 'Change the warning lead time from 2.0 s to 2.2 s.');
+    const two = f.jira.write('Brake later', 'Change the brake threshold from 1.2 s to 1.1 s.');
+    for (const i of [one, two]) i.fields.fixVersions = [DECEMBER];
+    const [release] = await releases();
+    // Alone they cost 0 and 9 runs, in one car 20.
+    expect(release!.notAssessed.map((r) => r.answer?.runsNeeded)).toEqual([0, 9]);
+    expect(release!.approvals).toMatchObject([
+      { approvalId: 'sample-approval', updateIds: [], kept: null, conflicts: [], withRequests: { issueKeys: [one.key, two.key], kept: 0, total: 10, runsNeeded: 20, track: { days: 4, startBy: '2026-12-07', late: true } } },
+    ]);
+  });
+
   it('names a request that contradicts an update of the same release', async () => {
     await plan('U-102', DECEMBER);
     f.jira.write('Brake even later', 'Change the brake threshold from 1.2 s to 1.0 s.').fields.fixVersions = [DECEMBER];
@@ -112,7 +124,7 @@ describe('releases that are planned in Jira', () => {
     for (const id of ['U-101', 'U-102']) f.jira.hidden.add((await f.store.getUpdate(id))!.issueId);
     f.jira.write('Warn the driver earlier', 'Change the warning lead time from 2.0 s to 2.2 s.').fields.fixVersions = [JANUARY];
     expect((await jiraWork(f.deps, null)).releases).toEqual([]);
-    expect((await jiraWork(f.deps, '10000')).releases).toMatchObject([{ name: '2027.01', approvals: [], notAssessed: [{ names: ['Warning lead time: 2 s to 2.2 s'] }] }]);
+    expect((await jiraWork(f.deps, '10000')).releases).toMatchObject([{ name: '2027.01', approvals: [{ updateIds: [] }], notAssessed: [{ names: ['Warning lead time: 2 s to 2.2 s'] }] }]);
   });
 
   it('does not read work items against the sample where nobody loaded it', async () => {

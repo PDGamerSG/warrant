@@ -1,10 +1,10 @@
 // What several updates of one approval come to when one car gets them all.
 
-import type { Catalog } from '../approvals/catalog';
+import type { Catalog, StoredEvidence } from '../approvals/catalog';
 import { runsNeeded } from '../engine/effort';
 import { mergeRelease, type MergedRelease, type ReleaseConflict } from '../engine/release';
 import { applyChange, type BuildChange } from '../engine/revision';
-import type { CaseResult } from '../engine/types';
+import type { Build, CaseResult } from '../engine/types';
 import type { CreateOnceDeps } from '../jira/create-once';
 import type { IssuePlan } from '../jira/preflight';
 import type { StoredUpdate } from '../store/types';
@@ -139,16 +139,31 @@ export interface WithRequests {
   conflicts: string[];
 }
 
-function togetherWith(reviews: Review[], requests: Array<{ issueKey: string; change: BuildChange }>): WithRequests {
+const togetherWith = (reviews: Review[], requests: Array<{ issueKey: string; change: BuildChange }>): WithRequests => {
   const { catalog, stored, input } = reviews[0]!;
+  return requestsOn(catalog, stored, reviews.map((r) => ({ updateId: r.update.id, build: r.input.revision.toBuild })), requests, input.asOf);
+};
+
+function requestsOn(
+  catalog: Catalog,
+  stored: StoredEvidence,
+  updates: Array<{ updateId: string; build: Build }>,
+  requests: Array<{ issueKey: string; change: BuildChange }>,
+  asOf: string,
+): WithRequests {
   const issueKeys = requests.map((r) => r.issueKey);
   const { change, conflicts } = mergeRelease(catalog.baseline, [
-    ...reviews.map((r) => ({ updateId: r.update.id, build: r.input.revision.toBuild })),
+    ...updates,
     ...requests.map((r) => ({ updateId: r.issueKey, build: applyChange(catalog.baseline, r.change, 'not-saved', 0) })),
   ]);
   if (conflicts.length > 0) return { issueKeys, kept: null, total: null, runsNeeded: null, conflicts: conflicts.map((c) => conflictText(catalog, c)) };
-  const { kept, total, runsNeeded: runs } = trialView(decideChange(catalog, stored, change, input.asOf));
+  const { kept, total, runsNeeded: runs } = trialView(decideChange(catalog, stored, change, asOf));
   return { issueKeys, kept, total, runsNeeded: runs, conflicts: [] };
+}
+
+/** A release that holds nothing but requests: decided on the approved software alone. */
+export function decideRequests(catalog: Catalog, stored: StoredEvidence, requests: Array<{ issueKey: string; change: BuildChange }>, asOf: string): WithRequests {
+  return requestsOn(catalog, stored, [], requests, asOf);
 }
 
 function releaseView(reviews: Review[]): ReleaseView {

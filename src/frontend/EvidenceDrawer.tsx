@@ -80,6 +80,7 @@ function ResolutionForm({
   runId,
   refName,
   paragraph,
+  holdStays,
   onRecorded,
 }: {
   updateId: string;
@@ -87,6 +88,7 @@ function ResolutionForm({
   refName: string;
   /** Where the regulation asks for the cause. */
   paragraph: string;
+  holdStays: boolean;
   onRecorded: () => Promise<void>;
 }) {
   const [kind, setKind] = useState<ResolutionKind | null>(null);
@@ -117,8 +119,11 @@ function ResolutionForm({
     <Stack space="space.100">
       <Heading size="xsmall">Record a resolution for {refName}</Heading>
       <Text>
-        Say what caused the failure. {paragraph} has the cause analysed together with the Technical Service. This ends the
-        hold, but a run on the new values failed, so the test then needs two passing runs on them. It cannot be edited later.
+        Say what caused the failure. {paragraph} has the cause analysed together with the Technical Service.{' '}
+        {holdStays
+          ? 'Two runs that count together failed, so the test stays on hold also after this. It needs another value, or an agreement with the Technical Service.'
+          : 'This ends the hold, but a run on the new values failed, so the test then needs two passing runs on them.'}{' '}
+        It cannot be edited later.
       </Text>
       <RadioGroup
         name={`resolution-kind-${runId}`}
@@ -228,6 +233,7 @@ export function EvidenceDrawer({
                 runId={r.runId}
                 refName={r.ref}
                 paragraph={detail.failureParagraph}
+                holdStays={detail.holdStays}
                 onRecorded={async () => {
                   setRecorded(true);
                   await onChanged();

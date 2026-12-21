@@ -195,6 +195,19 @@ describe('several updates in one release', () => {
       expect(await checkReleaseAnswer(f.deps, {})).toMatchObject({ plannedReleases: [{ release: '2027.01', contradictions: ['Brake threshold: 1.1 s in U-102, 1 s in U-104'] }] });
     });
 
+    it('is answered as one car when nobody has assessed anything in it yet', async () => {
+      const f = await loaded();
+      for (const text of ['Change the warning lead time from 2.0 s to 2.2 s.', 'Change the brake threshold from 1.2 s to 1.1 s.']) {
+        f.jira.write('A change', text).fields.fixVersions = [{ id: '7', name: '2027.01', releaseDate: '2027-01-15' }];
+      }
+      expect(await checkReleaseAnswer(f.deps, { updates: '2027.01' })).toMatchObject({
+        release: '2027.01',
+        updates: [],
+        notAssessedInThisRelease: { length: 2 },
+        withThoseChangesInTheSameCar: { supportedCases: 0, cases: 10, newRunsNeeded: 20, daysOnTheTrack: 4, startBy: '2027-01-04' },
+      });
+    });
+
     it('names the revision each update was answered for', async () => {
       const f = await versioned('2027.01');
       expect(await checkReleaseAnswer(f.deps, { updates: '2027.01' })).toMatchObject({ alone: [{ update: 'U-102', revision: 2 }, { update: 'U-103', revision: 1 }] });

@@ -138,8 +138,8 @@ modules:
       function: fn-rule-step
       actionVerb: CREATE
       description: >-
-        Reads the software change in a work item and comments which braking approval tests still count. Writes nothing when no
-        braking value is named.
+        Reads the software change in a work item and comments which braking approval tests still count. Asks for a value it cannot
+        read, and for a look where a text only touches emergency braking. Otherwise writes nothing.
       config:
         resource: rule-step
         render: native
@@ -151,7 +151,7 @@ modules:
           description: The work item key. In a rule, {{issue.key}} is the work item the rule runs on.
       outputs:
         status:
-          description: answered, value-needed, no-braking-change or tracked
+          description: answered, value-needed, look-needed, no-braking-change or tracked
           type: string
           nullable: false
         headline:
