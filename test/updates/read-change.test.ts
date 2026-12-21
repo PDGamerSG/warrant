@@ -79,3 +79,18 @@ describe('reading a change out of a work item', () => {
     });
   });
 });
+
+describe('a name that fits two values', () => {
+  const checked = checkApproval(exampleApproval(), '2026-12-19');
+  if (!checked.ok) throw new Error('setup');
+  const van = (text: string) => readChange(text, checked.catalog);
+
+  it('is settled by a sentence that names one of them with its new value', () => {
+    expect(van('Lower the brake threshold\nChange the brake threshold, cars from 1.3 s to 1.2 s.')).toMatchObject({ changes: [{ key: 'aeb.car_ttc_s', to: 1.2 }], unclear: [] });
+  });
+
+  it('stays unclear when it comes with a value of its own, or when nothing settles it', () => {
+    expect(van('Set the brake threshold to 1.1 s.\nChange the brake threshold, cars from 1.3 s to 1.2 s.').unclear).toHaveLength(1);
+    expect(van('Lower the brake threshold\nWarning lead time 2.4 s.').unclear).toHaveLength(1);
+  });
+});

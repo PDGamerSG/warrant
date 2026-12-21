@@ -168,6 +168,8 @@ export function readChange(text: string, catalog: Names): ReadChange {
   ];
   const seen = new Map<Item, Array<{ value: Value; quote: string }>>();
   const unclear: UnclearChange[] = [];
+  /** Mentions whose words fit several items, such as "brake threshold" where cars and crossing targets have one each. */
+  const fitsSeveral: Array<{ items: Item[]; valued: boolean; unclear: UnclearChange }> = [];
 
   for (const raw of text.split(/\n|;|\.(?=\s|$)/)) {
     const quote = raw.trim().slice(0, 240);
@@ -175,7 +177,9 @@ export function readChange(text: string, catalog: Names): ReadChange {
     const mentions = mentionsIn(sentence, items);
     mentions.forEach((m, i) => {
       if (m.items.length > 1) {
-        unclear.push({ label: m.words, why: `This fits ${joined(m.items.map((x) => x.def.label))}.`, quote });
+        const rest = sentence.slice(m.end, mentions[i + 1]?.start);
+        const valued = m.items.some((x) => (x.kind === 'parameter' ? numbersFor(rest, x.def.unit) : versionsIn(rest)).length > 0);
+        fitsSeveral.push({ items: m.items, valued, unclear: { label: m.words, why: `This fits ${joined(m.items.map((x) => x.def.label))}.`, quote } });
         return;
       }
       const item = m.items[0]!;
@@ -214,5 +218,8 @@ export function readChange(text: string, catalog: Names): ReadChange {
       if (from !== undefined) warnings.push(`The request says ${label} is ${withUnit(from, unit)} today. The approved software has ${withUnit(approved, unit)}.`);
     }
   }
+  // A title such as "Lower the brake threshold" is settled by the sentence that says which one, and to what.
+  const settled = new Set(changes.map((c) => c.key));
+  unclear.unshift(...fitsSeveral.filter((f) => f.valued || !f.items.some((x) => settled.has(x.def.key))).map((f) => f.unclear));
   return { changes, unclear, warnings };
 }
