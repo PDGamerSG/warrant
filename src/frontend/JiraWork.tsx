@@ -9,6 +9,20 @@ const counts = (kept: number, total: number, bad = false) => (
 
 const together = (a: PlannedApproval) => (a.kept === null || a.total === null ? <Lozenge appearance="removed">No answer</Lozenge> : counts(a.kept, a.total, a.lost > 0));
 
+/** Days on the track, and the last day on which they can start. */
+function Track({ track }: { track: PlannedApproval['track'] }) {
+  if (!track) return <Text>—</Text>;
+  if (track.days === 0) return <Text>None</Text>;
+  return (
+    <Stack space="space.050">
+      <Text>
+        {track.days} {track.days === 1 ? 'day' : 'days'}
+      </Text>
+      {track.startBy && (track.late ? <Lozenge appearance="removed">{`Too late: last start ${track.startBy}`}</Lozenge> : <Text>Start by {track.startBy}</Text>)}
+    </Stack>
+  );
+}
+
 /** What a release comes to with the changes nobody has assessed in the same car. */
 function inTheCarToo(w: NonNullable<PlannedApproval['withRequests']>, a: PlannedApproval, several: boolean): string {
   const start = `${several ? `${a.approvalName}: ` : ''}With ${w.issueKeys.join(', ')} in the same car`;
@@ -130,6 +144,7 @@ function Releases({ work: { releases }, onLook }: { work: Work; onLook: (updateI
               { key: 'updates', content: 'Updates in it' },
               { key: 'kept', content: 'Together' },
               { key: 'runs', content: 'New runs' },
+              { key: 'track', content: 'On the track' },
               { key: 'lost', content: 'Lost only together' },
               { key: 'look', content: '' },
             ],
@@ -157,6 +172,7 @@ function Releases({ work: { releases }, onLook }: { work: Work; onLook: (updateI
               },
               { key: 'kept', content: together(a) },
               { key: 'runs', content: a.runsNeeded === null ? '—' : String(a.runsNeeded) },
+              { key: 'track', content: <Track track={a.track} /> },
               { key: 'lost', content: a.kept === null ? a.conflicts.join('; ') : `${a.lost} ${a.lost === 1 ? 'test' : 'tests'}` },
               {
                 key: 'look',

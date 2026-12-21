@@ -2,6 +2,7 @@
 
 import type { Withdrawal } from '../../src/approvals/catalog';
 import { operationPatterns } from '../../src/approvals/subjects';
+import type { Pace } from '../../src/engine/track';
 import type { Assumption, Build, Resolution, TestRun } from '../../src/engine/types';
 import type { AssessmentRecord, AuthorityStatus, Signature } from '../../src/records/types';
 import type {
@@ -37,6 +38,7 @@ export class MemoryStore implements Store {
   records = new Map<string, AssessmentRecord>();
   signatures = new Map<string, Signature>();
   watches = new Map<string, WatchState>();
+  paces = new Map<string, Pace>();
   reported = new Map<string, number>();
 
   private of<T>(map: Map<string, Owned<T>>, approvalId: string): T[] {
@@ -92,6 +94,14 @@ export class MemoryStore implements Store {
 
   async listApprovals() {
     return [...this.approvals.values()].map(({ catalog: _catalog, ...rest }) => rest);
+  }
+
+  async getPace(approvalId: string): Promise<Pace | null> {
+    return this.paces.get(approvalId) ?? null;
+  }
+
+  async savePace(approvalId: string, pace: Pace): Promise<void> {
+    this.paces.set(approvalId, { ...pace });
   }
 
   private current(updateId: string): number {
@@ -250,6 +260,7 @@ export class MemoryStore implements Store {
     for (const [k, o] of this.operations) if (patterns.some((p) => o.subject.startsWith(p))) this.operations.delete(k);
     for (const id of updates) this.updates.delete(id);
     this.approvals.delete(approvalId);
+    this.paces.delete(approvalId);
   }
 
   async listAccounts(): Promise<StoredAccount[]> {

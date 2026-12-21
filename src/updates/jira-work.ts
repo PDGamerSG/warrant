@@ -2,8 +2,10 @@
 // fix version of their work items, and which open work items name a braking value without
 // ever having been assessed. Everything is read as the signed-in user, and nothing is saved.
 
-import type { Catalog, StoredEvidence } from '../approvals/catalog';
+import { today, type Catalog, type StoredEvidence } from '../approvals/catalog';
 import { loadCatalog, loadStoredEvidence } from '../approvals/load';
+import { paceOf } from '../approvals/pace';
+import { booking, type Booking } from '../engine/track';
 import type { BuildChange } from '../engine/revision';
 import type { JiraRelease, PlannedIssue } from '../jira/port';
 import type { StoredUpdate } from '../store/types';
@@ -28,6 +30,8 @@ export interface PlannedApproval {
   conflicts: string[];
   /** The same release with the changes nobody has assessed in it. Null when there are none that can be read. */
   withRequests: WithRequests | null;
+  /** Days on the test track, and when to start. Null while the team's pace or the answer is unknown. */
+  track: Booking | null;
 }
 
 /** A work item that names a braking value or a component, and that Warrant does not know. */
@@ -60,12 +64,12 @@ const MOST_REQUESTS = 40;
 
 const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
 
-async function decide(deps: AccessDeps, updates: StoredUpdate[], requests: ReadRequest[]): Promise<PlannedApproval> {
+async function decide(deps: AccessDeps, updates: StoredUpdate[], requests: ReadRequest[], due: string | null, on: string): Promise<PlannedApproval> {
   const updateIds = updates.map((u) => u.id).sort(byNumber);
   const { approvalId } = updates[0]!;
-  const open = { approvalId, updateIds, kept: null, total: null, runsNeeded: null, lost: 0, withRequests: null };
+  const open = { approvalId, updateIds, kept: null, total: null, runsNeeded: null, lost: 0, withRequests: null, track: null };
   const mine = requests.flatMap((r) => (r.approvalId === approvalId && r.change ? [{ issueKey: r.request.issueKey, change: r.change }] : []));
-  const decided = await decideRelease(deps, updates, mine);
+  const [decided, pace] = await Promise.all([decideRelease(deps, updates, mine), paceOf(deps.store, approvalId)]);
   if (!decided.ok) {
     const catalog = await loadCatalog(deps.store, approvalId);
     return { ...open, approvalName: catalog?.approval.name ?? approvalId, conflicts: [decided.error] };
@@ -74,7 +78,8 @@ async function decide(deps: AccessDeps, updates: StoredUpdate[], requests: ReadR
   const { withRequests } = decided;
   if (!together) return { ...open, approvalName, conflicts, withRequests };
   const { kept, total, runsNeeded, lost } = together;
-  return { approvalId, approvalName, updateIds, kept, total, runsNeeded, lost: updates.length > 1 ? lost.length : 0, conflicts, withRequests };
+  const track = pace && booking(runsNeeded, pace, due, on);
+  return { approvalId, approvalName, updateIds, kept, total, runsNeeded, lost: updates.length > 1 ? lost.length : 0, conflicts, withRequests, track };
 }
 
 interface ReadRequest {
@@ -106,7 +111,7 @@ async function readRequest(catalogs: Catalog[], evidenceOf: (approvalId: string)
 }
 
 /** The planned releases and the change requests in the spaces of the user's updates, and in the given one. */
-export async function jiraWork(deps: AccessDeps, projectId: string | null): Promise<JiraWork> {
+export async function jiraWork(deps: AccessDeps, projectId: string | null, on: string = today()): Promise<JiraWork> {
   const stored = await deps.store.listUpdates();
   const updates = await visibleUpdates(deps, stored);
   const issues = updates.length > 0 ? await deps.jira.readIssues(updates.map((u) => u.issueId)) : new Map();
@@ -141,7 +146,7 @@ export async function jiraWork(deps: AccessDeps, projectId: string | null): Prom
       }
       return {
         ...version,
-        approvals: await Promise.all([...byApproval.values()].map((of) => decide(deps, of, inside))),
+        approvals: await Promise.all([...byApproval.values()].map((of) => decide(deps, of, inside, version.date, on))),
         notAssessed: inside.map((r) => r.request),
       };
     }),

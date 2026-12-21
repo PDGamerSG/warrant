@@ -4,6 +4,7 @@ import { appDeps, schemaReady } from '../app/deps';
 import { addAssumption, withdrawAssumption } from '../approvals/assumptions';
 import { NO_STORED_EVIDENCE, today, type Catalog } from '../approvals/catalog';
 import { exampleApproval } from '../approvals/example';
+import { SAMPLE_PACE, paceOf, setPace } from '../approvals/pace';
 import { approvedSoftware } from '../approvals/approved';
 import { loadCatalog, originalCatalog } from '../approvals/load';
 import { checkApproval, createApproval } from '../approvals/setup';
@@ -208,6 +209,7 @@ resolver.define(
         stored: false,
         canEdit: false,
         ...pageOf(result, input, SAMPLE_CATALOG),
+        pace: { ...SAMPLE_PACE, example: true },
         movedOn: null,
         assumptions: toAssumptionRows(SAMPLE_CATALOG, NO_STORED_EVIDENCE, result, input.asOf),
         records: [],
@@ -217,11 +219,12 @@ resolver.define(
     }
 
     const { result, input, catalog, stored, vector } = review;
-    const [tasks, records, signatures, newest] = await Promise.all([
+    const [tasks, records, signatures, newest, pace] = await Promise.all([
       d.store.listTasks(updateId),
       d.store.listRecords(updateId),
       d.store.listSignatures(updateId),
       loadCatalog(d.store, catalog.approval.id),
+      paceOf(d.store, catalog.approval.id),
     ]);
     const issues = tasks.length > 0 ? await d.jira.readIssues(tasks.map((t) => t.issueId)) : new Map();
     return {
@@ -233,6 +236,7 @@ resolver.define(
       buildId: review.revision.buildId,
       issueKey: review.update.issueKey,
       ...pageOf(result, input, catalog),
+      pace,
       movedOn:
         newest && newest.baseline.id !== catalog.baseline.id && newest.baseline.id !== review.revision.buildId
           ? { rxswin: newest.approval.rxswin, build: newest.baseline.id }
@@ -382,6 +386,17 @@ resolver.define(
     if (!request.ok) return request;
     const editor = await approvalEditor(d, opened.catalog.approval.id);
     return editor.ok ? addAssumption(d, opened.catalog, request) : editor;
+  }),
+);
+
+resolver.define(
+  'setPace',
+  guarded(async ({ payload, context }) => {
+    if (!(await schemaReady())) return { ok: false, error: 'The database is still being set up.' };
+    const d = deps(context);
+    const opened = await openApproval(d, payload);
+    if ('error' in opened) return { ok: false, error: opened.error };
+    return setPace(d, opened.catalog.approval.id, (payload ?? {}) as { runsPerDay?: unknown; daysAfter?: unknown });
   }),
 );
 

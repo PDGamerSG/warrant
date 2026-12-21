@@ -5,6 +5,7 @@ import { sql, type UpdateQueryResponse } from '@forge/sql';
 import type { Catalog, Withdrawal } from '../approvals/catalog';
 import { operationPatterns } from '../approvals/subjects';
 import { pacer } from './pace';
+import type { Pace } from '../engine/track';
 import type { Assumption, Build, CheckResult, MeasuredSetup, ParamValue, Resolution, TestRun } from '../engine/types';
 import type { AssessmentAnswers, AssessmentRecord, AuthorityStatus, EvidenceSnapshot, InputVector, Signature } from '../records/types';
 import type {
@@ -188,6 +189,22 @@ export class SqlStore implements Store {
   private static readonly UPDATE_SELECT = `SELECT u.id, u.approval_id, u.summary, u.issue_id, u.issue_key, u.created_at,
       COALESCE((SELECT MAX(r.revision) FROM update_revision r WHERE r.update_id = u.id), 0) AS current_revision
     FROM software_update u`;
+
+  async getPace(approvalId: string): Promise<Pace | null> {
+    const [row] = await rows('SELECT runs_per_day, days_after FROM approval_pace WHERE approval_id = ?', approvalId);
+    return row ? { runsPerDay: Number(row.runs_per_day), daysAfter: Number(row.days_after) } : null;
+  }
+
+  async savePace(approvalId: string, pace: Pace, nowMs: number): Promise<void> {
+    await affected(
+      `INSERT INTO approval_pace (approval_id, runs_per_day, days_after, updated_at) VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE runs_per_day = VALUES(runs_per_day), days_after = VALUES(days_after), updated_at = VALUES(updated_at)`,
+      approvalId,
+      pace.runsPerDay,
+      pace.daysAfter,
+      dateTime(nowMs),
+    );
+  }
 
   async getUpdate(id: string): Promise<StoredUpdate | null> {
     const [row] = await rows(`${SqlStore.UPDATE_SELECT} WHERE u.id = ?`, id);
@@ -670,6 +687,7 @@ export class SqlStore implements Store {
       'DELETE FROM assumption_entry WHERE approval_id = ?',
       'DELETE FROM assumption_withdrawal WHERE approval_id = ?',
       'DELETE FROM sw_build WHERE approval_id = ?',
+      'DELETE FROM approval_pace WHERE approval_id = ?',
     ]) {
       await affected(query, approvalId);
     }

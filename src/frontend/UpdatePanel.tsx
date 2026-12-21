@@ -22,6 +22,7 @@ import {
 } from '@forge/react';
 import { SAMPLE_APPROVAL_ID } from '../approvals/subjects';
 import type { CaseState } from '../engine/types';
+import { trackDays } from '../engine/track';
 import type { SaveOutcome } from '../updates/revisions';
 import { segmentFor } from '../view/map-view';
 import { plainChange } from '../view/value-grid';
@@ -180,6 +181,8 @@ export function UpdatePanel({
     isDraft && at
       ? { kept: at.supported, runs: at.runsNeeded, held: at.onHold, assumed: assumedIn(Object.values(at.cases)) }
       : { kept, runs: review?.newRunsNeeded ?? 0, held, assumed: assumedIn(review?.view.rows ?? []) };
+  const perDay = review?.pace?.runsPerDay;
+  const track = perDay ? { days: trackDays(shown.runs, perDay), all: trackDays(total * 2, perDay) } : null;
   const plain = maps.flatMap((m) => plainChange(m, m.proposed) ?? []);
   const labels = new Map(review?.view.rows.map((r) => [r.caseId, r.caseLabel]));
   const changes = review ? [...review.view.changes, ...review.view.componentChanges] : [];
@@ -257,6 +260,14 @@ export function UpdatePanel({
               items={[
                 { value: `${shown.kept} of ${total}`, label: shown.assumed > 0 ? `tests still count, ${shown.assumed === shown.kept ? 'all' : `${shown.assumed} of them`} by assumption` : 'tests still count' },
                 { value: String(shown.runs), label: shown.runs < total * 2 ? `new runs, instead of ${total * 2}` : 'new runs: none carry over' },
+                ...(track
+                  ? [
+                      {
+                        value: `${track.days} ${track.days === 1 ? 'day' : 'days'}`,
+                        label: `on the test track${track.days < track.all ? `, instead of ${track.all}` : ''}, at ${perDay} runs a day`,
+                      },
+                    ]
+                  : []),
                 { value: String(shown.held), label: 'tests on hold' },
               ]}
             />

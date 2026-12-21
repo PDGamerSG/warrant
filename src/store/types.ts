@@ -2,6 +2,7 @@
 // implementation is src/db/sql-store.ts; tests use an in-memory one.
 
 import type { Catalog, Withdrawal } from '../approvals/catalog';
+import type { Pace } from '../engine/track';
 import type { Assumption, Build, ParamValue, Resolution, TestRun } from '../engine/types';
 import type { AssessmentRecord, AuthorityStatus, Signature } from '../records/types';
 
@@ -131,6 +132,10 @@ export interface Store {
   getApproval(id: string): Promise<StoredApproval | null>;
   listApprovals(): Promise<Array<Omit<StoredApproval, 'catalog'>>>;
 
+  /** The pace someone set for an approval, or null. */
+  getPace(approvalId: string): Promise<Pace | null>;
+  savePace(approvalId: string, pace: Pace, nowMs: number): Promise<void>;
+
   getUpdate(id: string): Promise<StoredUpdate | null>;
   /** The update behind a Jira issue. */
   getUpdateByIssue(issueId: string): Promise<StoredUpdate | null>;
@@ -193,8 +198,8 @@ export interface Store {
   insertSignature(signature: Signature): Promise<boolean>;
 
   /**
-   * Removes an approval's updates, revisions, tasks, runs, resolutions, assumptions and
-   * assessments, and the approval itself. Counters and the audit log stay.
+   * Removes an approval's updates, revisions, tasks, runs, resolutions, assumptions,
+   * assessments and pace, and the approval itself. Counters and the audit log stay.
    */
   clear(approvalId: string): Promise<void>;
 

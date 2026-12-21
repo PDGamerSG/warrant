@@ -1,5 +1,6 @@
 import { invoke } from '@forge/bridge';
 import type { AssumptionOutcome } from '../approvals/assumptions';
+import type { KnownPace } from '../approvals/pace';
 import type { ApprovalCheck, ApprovalDraft, CreateApprovalOutcome } from '../approvals/setup';
 import type { TestCase } from '../engine/types';
 import type { ResultFile } from '../evidence/files';
@@ -85,6 +86,8 @@ export interface UpdateReview {
   maps: MapView[];
   newRunsNeeded: number;
   plan: TestPlan;
+  /** How fast the team drives. Null until someone says so. */
+  pace: KnownPace | null;
   ways: WaysView;
   /** What the regulation also asks for and Warrant does not decide. */
   notDecided: OpenQuestion[];
@@ -129,6 +132,7 @@ export const api = {
     call<AssumptionOutcome>('addAssumption', request),
   withdrawAssumption: (approvalId: string, assumptionId: string, reason: string) =>
     call<AssumptionOutcome>('withdrawAssumption', { approvalId, assumptionId, reason }),
+  setPace: (approvalId: string, runsPerDay: string, daysAfter: string) => call<Outcome<object>>('setPace', { approvalId, runsPerDay, daysAfter }),
   saveRevision: (updateId: string, baseRevision: number, edits: Record<string, string>) =>
     call<SaveOutcome>('saveRevision', { updateId, baseRevision, edits }),
   rebaseUpdate: (updateId: string, baseRevision: number) => call<SaveOutcome>('rebaseUpdate', { updateId, baseRevision }),

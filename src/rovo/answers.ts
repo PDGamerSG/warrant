@@ -5,10 +5,12 @@
 // checked against what the signed-in user can open in Jira, and names the
 // revision it was computed for.
 
+import { paceOf, type KnownPace } from '../approvals/pace';
 import { runsNeeded } from '../engine/effort';
 import { evidenceMap } from '../engine/evidence-map';
+import { trackDays } from '../engine/track';
 import { caseLabel } from '../engine/regulation';
-import type { Catalog } from '../approvals/catalog';
+import { today, type Catalog } from '../approvals/catalog';
 import { applyChange, type BuildChange } from '../engine/revision';
 import type { Build, CaseResult } from '../engine/types';
 import type { CreateOnceDeps } from '../jira/create-once';
@@ -107,7 +109,7 @@ export async function listUpdates(deps: AnswerDeps) {
   const open = await openUpdates(deps);
   const newest = new Set([...open].sort((a, b) => b.createdMs - a.createdMs).slice(0, MOST_LISTED));
   const updates = (await loadReviews(deps.store, open.filter((u) => newest.has(u)))).map(header);
-  const { requests } = await jiraWork(deps, null);
+  const { requests } = await jiraWork(deps, null, today(deps.nowMs()));
   const waiting = requests.map((r) => ({
     workItem: r.issueKey,
     summary: r.summary,
@@ -291,18 +293,29 @@ export async function mapParameter(deps: AnswerDeps, payload: ActionPayload) {
   };
 }
 
+/** Whose figure a number of days rests on. Warrant has none of its own. */
+const paceBasis = (p: KnownPace) => `${p.example ? 'An example pace that comes with the sample' : "The team's own pace"}: ${p.runsPerDay} ${p.runsPerDay === 1 ? 'run' : 'runs'} a day`;
+
 /** The runs to drive for an update, in track order. */
 export async function getTestPlan(deps: AnswerDeps, payload: ActionPayload) {
   const found = await findReview(deps, payload);
   if (failed(found)) return found;
   const { review } = found;
   const plan = toTestPlan(review.result, review.input);
+  const pace = await paceOf(deps.store, review.input.approval.id);
   return {
     update: review.update.id,
     issue: review.update.issueKey,
     revision: review.revision.revision,
     build: review.revision.buildId,
     runsToDrive: plan.runs,
+    ...(pace && {
+      daysOnTheTrack: {
+        days: trackDays(plan.runs, pace.runsPerDay),
+        insteadOf: trackDays(review.result.cases.length * 2, pace.runsPerDay),
+        basis: `${paceBasis(pace)}.`,
+      },
+    }),
     blocks: plan.blocks.map((b) => ({
       block: b.title,
       setup: b.setup,
@@ -367,7 +380,7 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
   let ids = updateNames(text).map((name) => open.find((u) => u.issueKey.toLowerCase() === name.toLowerCase())?.id ?? name);
   let release: PlannedRelease | undefined;
   if (new Set(ids).size < 2) {
-    const { releases } = await jiraWork(deps, null);
+    const { releases } = await jiraWork(deps, null, today(deps.nowMs()));
     const named = releasesNamed(text, releases);
     if (named.length > 1) return { error: `More than one release has that name. Name its updates instead: ${named.map((r) => listed(r.approvals.flatMap((a) => a.updateIds))).join('; or ')}.` };
     [release] = named;
@@ -384,6 +397,8 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
   if (!checked.ok) return { error: checked.error };
   const { parts, conflicts, together, approvalName } = checked.release;
   const joined = release?.approvals[0]?.withRequests;
+  const track = release?.approvals[0]?.track;
+  const pace = track && (await paceOf(deps.store, release!.approvals[0]!.approvalId));
   return {
     ...(release && { release: release.name, planned: release.date ?? 'no date in Jira' }),
     approval: approvalName,
@@ -400,6 +415,15 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
         ...(parts.length > 1 && { casesThatLoseEvidenceOnlyTogether: together.lost.map((c) => ({ case: c.caseLabel, why: c.why })) }),
       },
     }),
+    ...(track &&
+      pace && {
+        testTrack: {
+          days: track.days,
+          ...(track.startBy && { startBy: track.startBy }),
+          ...(track.late && { tooLate: 'The last day to start driving has passed. The runs, the report and this release date do not fit together.' }),
+          basis: `${paceBasis(pace)}${pace.daysAfter > 0 ? `, then ${pace.daysAfter} working ${pace.daysAfter === 1 ? 'day' : 'days'} before the release` : ''}.`,
+        },
+      }),
     ...(release && notAssessedIn(release)),
     ...(joined && {
       withThoseChangesInTheSameCar:
