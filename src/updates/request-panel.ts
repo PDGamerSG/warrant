@@ -5,7 +5,7 @@
 import { writtenByWarrant } from '../jira/issues';
 import { OPERATION_PROPERTY } from '../jira/port';
 import type { AccessDeps } from './access';
-import { riskOfChange, type ReleaseRisk } from './release';
+import { releaseRisks, riskOfChange, type ReleaseRisk } from './release';
 import { fitsOf } from './rule-step';
 import { restsOnAssumptions } from './trial';
 import { catalogsInUse, changeIn, tryChange } from './work-item';
@@ -26,6 +26,12 @@ const besideText = (r: ReleaseRisk): string =>
   'conflict' in r
     ? `Not in one release with ${r.updateId}: ${r.conflict}`
     : `In one car with ${r.updateId}: ${r.kept === 0 ? 'no test' : `${r.kept} of ${r.total} tests`} still ${r.kept === 0 || r.kept === 1 ? 'counts' : 'count'}, ${r.runsNeeded} new ${r.runsNeeded === 1 ? 'run' : 'runs'}.`;
+
+/** The other updates that a tracked one cannot ship with, in the same words. */
+export async function besideUpdate(deps: AccessDeps, updateId: string): Promise<string[]> {
+  const update = await deps.store.getUpdate(updateId);
+  return update ? (await releaseRisks(deps, update)).map(besideText) : [];
+}
 
 export async function requestSummary(deps: AccessDeps, issueId: string): Promise<RequestSummary | null> {
   const [text, catalogs] = await Promise.all([deps.jira.readText(issueId), catalogsInUse(deps)]);

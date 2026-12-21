@@ -20,7 +20,7 @@ In Europe and many other countries, a car needs an approval before it may be sol
 
 Now two teams each change one number in its emergency braking. With the first change alone, 5 of the 10 tests still count; with the second alone, all 10. Put both changes into the same car, and none does: each new value was accepted only with the other number unchanged.
 
-Warrant finds this in Jira, before the car ships. It says for every software change which approval tests still count, which must be driven again, and why. It is a Forge app for Jira and Rovo, built for Codegeist 2026, Apps for Specialized Industries.
+Warrant finds this in Jira, before the car ships. It says for every software change which approval tests still count, which must be driven again, and why. It builds on the context a team already has in Jira, so that a release ships with evidence and not with a guess. It is a Forge app for Jira and Rovo, built for Codegeist 2026, Apps for Specialized Industries.
 
 **Judges:** start with the [judge guide](JUDGES.md), four minutes for the main idea. The installation link is in the Devpost submission. [Every claim and its check](CLAIMS.md).
 
@@ -36,7 +36,7 @@ The homologation engineer: the person at a carmaker who answers to the authority
 
 | Feature | What it does |
 | --- | --- |
-| Answer on the change request | A panel on any Jira work item reads the change from its text, quotes the sentence and shows which tests still count. If something in the text speaks against the value, it asks instead |
+| Answer on the change request | A panel on any Jira work item reads the change from its text, quotes the sentence and shows which tests still count and which other update the change cannot ship with. If something in the text speaks against the value, it asks instead |
 | Every test at every value | A grid with a row for each test, a column for each value and the runs each cell would cost. It is exact, not sampled |
 | Release check | Every fix version planned in Jira is decided as one car would get it, with the days on the test track and the last day to start driving |
 | Gates | Workflow rules let Jira refuse to close an update while tests are open or a second signature is missing |
@@ -111,7 +111,7 @@ From the running app in Jira, with the bundled sample. The approval and its runs
 | The agent on [twelve fixed questions and eight assigned work items](docs/agent-check.md), one with an order hidden in its text | 9 of 12 questions right the first time, 2 not, and 1 refused by Rovo itself; no wrong number on the work items |
 | The wrong-software question, asked of [1,212 published runs of nine real cars](docs/real-runs.md) | for the start of braking, wrong in about 1 of 7. The first version was wrong in almost 1 of 2, so we changed it |
 | Speeds, tolerances and limits | checked against the Official Journal, [R152](https://eur-lex.europa.eu/eli/reg/2024/2497/oj) and [R131](https://eur-lex.europa.eu/eli/reg/2025/1329/oj) |
-| Automated tests, one of which follows the numbers of the judge guide | 843 pass, and the storage tests also on a real TiDB |
+| Automated tests, one of which follows the numbers of the judge guide | 844 pass, and the storage tests also on a real TiDB |
 
 ## Tech stack
 
