@@ -30,7 +30,7 @@ Warrant finds this in Jira, before the car ships. It says for every software cha
 The homologation engineer: the person at a carmaker who answers to the authority for the approval. UN Regulation 156 makes the manufacturer assess, for every software update, whether "test results no longer cover the vehicle" (7.1.1.9 b). In November 2026 the Dutch authority had to decide this for a driver assistance system already on the road, and [found that the approval still holds](https://www.rdw.nl/en/news/2026/rdw-approves-changes-to-tesla-driver-assistance-system).
 
 - **Software does break emergency braking.** By our reading of public US data, 39 recalls since 2015 were about automatic emergency braking or its warning, in 875,266 vehicles. The remedy of 18 names software. [The count, and what it does not show](docs/recalls.md).
-- **The UN wants the list Warrant works from.** In November 2025 its vehicle forum adopted a [model paragraph](https://docs.un.org/en/ECE/TRANS/WP.29/2025/147): software versions and system parameters that influence performance belong with the test report. It is [proposed for both braking regulations](https://docs.un.org/en/ECE/TRANS/WP.29/GRVA/2026/27) and not in force there yet.
+- **The UN wants the list Warrant works from.** In November 2025 its vehicle forum adopted a [model paragraph](https://docs.un.org/en/ECE/TRANS/WP.29/2025/147): software versions and system parameters that influence performance belong with the test report. Warrant prints that list in its dossier. The paragraph is [proposed for both braking regulations](https://docs.un.org/en/ECE/TRANS/WP.29/GRVA/2026/27) and not in force there yet.
 - **It is not cheap.** One published estimate puts a full UN R152 test programme at [four working days and €24,000](https://www.mdpi.com/2673-7590/6/1/1).
 - **Both mistakes hurt.** Drive everything again and you pay for tests you had. Drive too little and the approval rests on tests of a different car.
 
@@ -114,7 +114,7 @@ From the running app in Jira, with the bundled sample. The approval and its runs
 | The agent on [twelve fixed questions and eight assigned work items](docs/agent-check.md), one with an order hidden in its text | 9 of 12 questions right the first time, 2 not, and 1 refused by Rovo itself; no wrong number on the work items |
 | The wrong-software question, asked of [1,212 published runs of nine real cars](docs/real-runs.md) | for the start of braking, wrong in about 1 of 7. The first version was wrong in almost 1 of 2, so we changed it |
 | Speeds, tolerances and limits | checked against the Official Journal, [R152](https://eur-lex.europa.eu/eli/reg/2024/2497/oj) and [R131](https://eur-lex.europa.eu/eli/reg/2025/1329/oj) |
-| Automated tests, one of which follows the numbers of the judge guide | 845 pass, and the storage tests also on a real TiDB |
+| Automated tests, one of which follows the numbers of the judge guide | 846 pass, and the storage tests also on a real TiDB |
 
 ## Tech stack
 

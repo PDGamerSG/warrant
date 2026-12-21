@@ -61,6 +61,17 @@ describe('the dossier for the Technical Service', () => {
     expect(text).toContain('every test result in this dossier are fictional');
   });
 
+  it('lists all software the tests rest on, not only what changed', async () => {
+    const d = await (await assessed()).dossier();
+    const text = words(d);
+    expect(text).toContain('Brake threshold | 1.2 s | 1.1 s | every braking test');
+    expect(text).toContain('Warning lead time | 2 s | the same | every braking test');
+    expect(text).toContain('Braking controller | 4.1.0 | the same | every braking test; also serves UN R13-H');
+    expect(text).toMatch(/Declared to influence no braking test: .*Media app/);
+    expect(text).not.toContain('Media app | ');
+    expect(d.blocks.filter((b) => b.kind === 'heading').map((b) => b.text.split('.')[0])).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+  });
+
   it('never leaves out a failed run, with or without its cause', async () => {
     const f = await assessed();
     const row = exampleFailedRow({ buildId: (await f.review()).revision.buildId, date: '2026-12-01', vehicleVariant: SAMPLE_APPROVAL.vehicleVariant, testPlanRevision: SAMPLE_APPROVAL.testPlanRevision });

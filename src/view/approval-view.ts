@@ -31,7 +31,8 @@ export interface ApprovalView {
   others: Array<{ label: string; approved: string; affects: string }>;
 }
 
-function affectsWhat(all: readonly TestGroup[], { influences, regulations = [] }: Pick<ComponentDef, 'influences' | 'regulations'>): string {
+/** The tests a value or component matters to, in words. */
+export function affectsWhat(all: readonly TestGroup[], { influences, regulations = [] }: Pick<ComponentDef, 'influences' | 'regulations'>): string {
   const groups = all.filter((g) => influencesGroup(influences, g));
   const tests = groups.length === all.length ? 'every braking test' : groups.length === 0 ? 'no braking test' : `${groups.map((g) => GROUP_LABEL[g]).join(' and ')} tests`;
   return regulations.length > 0 ? `${tests}; also serves ${listed(regulations)}` : tests;
