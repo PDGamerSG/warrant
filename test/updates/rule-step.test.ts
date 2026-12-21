@@ -39,7 +39,7 @@ describe('the step in a Jira automation rule', () => {
   });
 
   it.each([
-    ['Tune AEB to intervene earlier in heavy rain', 'Customers ask for it.', 'AEB'],
+    ['Tune AEB for heavy rain', 'Customers ask for it.', 'AEB'],
     ['Fix the frozen rear view', 'The camera software keeps the last picture. Update it over the air.', 'camera software'],
     ['Calibrate the radar again', 'New firmware from the supplier.', 'radar'],
     ['Emergency braking feels late', '', 'emergency braking'],
@@ -82,7 +82,7 @@ describe('the step in a Jira automation rule', () => {
     await ruleStep(f.deps, issue.key);
     expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'answered', commented: false });
     expect(issue.comments).toHaveLength(1);
-    issue.fields.summary = 'Brake later, now with 1.0 s';
+    issue.fields.summary = 'Brake much later';
     issue.fields.description = { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Change the brake threshold from 1.2 s to 0.9 s.' }] }] };
     expect(await ruleStep(f.deps, issue.key)).toMatchObject({ newRuns: 20, commented: true });
     expect(issue.comments).toHaveLength(2);
@@ -104,7 +104,7 @@ describe('the step in a Jira automation rule', () => {
   it('answers for every approval that has the value, the own ones first', async () => {
     const made = await createApproval(f.deps, PLAN, exampleApproval(), '2026-12-19', null);
     if (!made.ok) throw new Error('errors' in made ? made.errors.join() : 'no approval');
-    const issue = f.jira.write('Warn later', 'Change the warning lead time to 2.4 s.');
+    const issue = f.jira.write('Warn earlier', 'Change the warning lead time to 2.4 s.');
     expect(await ruleStep(f.deps, issue.key)).toMatchObject({ status: 'answered', newRuns: 44 });
     const [comment] = issue.comments;
     expect(comment!.split('\n').filter((l) => /tests? still count/i.test(l)).slice(1)).toEqual([

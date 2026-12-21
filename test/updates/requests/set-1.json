@@ -1,0 +1,753 @@
+[
+ {
+  "id": "B01",
+  "level": "plain",
+  "summary": "Brake threshold to 1.3 s",
+  "description": "Please change the brake threshold from 1.2 s to 1.3 s for the next release. Agreed in the calibration round last week.",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.3
+  },
+  "ask": [],
+  "why": "Direct request with old and new value."
+ },
+ {
+  "id": "B02",
+  "level": "plain",
+  "summary": "Update ivi-app to 9.1.0",
+  "description": "The new media app release from the supplier is out. Please pull 9.1.0 into the build. Release notes are attached.",
+  "comments": [],
+  "changes": {
+   "ivi-app": "9.1.0"
+  },
+  "ask": [],
+  "why": "Direct request for a new media app version."
+ },
+ {
+  "id": "B03",
+  "level": "plain",
+  "summary": "Raise max AEB speed to 80 km/h",
+  "description": "Emergency braking currently switches off above 60 km/h. Product wants it active up to 80.",
+  "comments": [],
+  "changes": {
+   "aeb.max_speed_kph": 80
+  },
+  "ask": [],
+  "why": "Speed limit goes from 60 to 80 km/h."
+ },
+ {
+  "id": "B04",
+  "level": "plain",
+  "summary": "Warn the driver earlier",
+  "description": "Clinic feedback: people feel the warning comes too late.\n\nSet the warning lead time to 2.4 s (today 2.0 s).",
+  "comments": [],
+  "changes": {
+   "aeb.warn_lead_s": 2.4
+  },
+  "ask": [],
+  "why": "New warning lead time is stated, 2.0 is the old value."
+ },
+ {
+  "id": "B05",
+  "level": "plain",
+  "summary": "aeb.ttc_brake_s = 1.1",
+  "description": "pls set, thx",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.1
+  },
+  "ask": [],
+  "why": "Key and value are in the title, the description asks to set it."
+ },
+ {
+  "id": "B06",
+  "level": "plain",
+  "summary": "Bump braking controller to 4.1.1",
+  "description": "Patch release of aeb-ctrl, fixes the watchdog reset we saw on the bench.\n4.1.0 -> 4.1.1\nNo parameter changes.",
+  "comments": [],
+  "changes": {
+   "aeb-ctrl": "4.1.1"
+  },
+  "ask": [],
+  "why": "Only the controller version changes."
+ },
+ {
+  "id": "B07",
+  "level": "plain",
+  "summary": "Seat heating icons swapped in RHD cars",
+  "description": "On the climate screen the left and right seat heating icons are the wrong way round in right-hand-drive cars.\n\nExpected: left icon controls the left seat.\nActual: left icon controls the right seat.",
+  "comments": [],
+  "changes": {},
+  "ask": [],
+  "why": "Climate screen bug, none of the listed items is touched."
+ },
+ {
+  "id": "B08",
+  "level": "plain",
+  "summary": "Increase highest active speed",
+  "description": "As decided in the feature board on 14 October: the highest active speed goes from 60 km/h to 70 km/h.",
+  "comments": [],
+  "changes": {
+   "aeb.max_speed_kph": 70
+  },
+  "ask": [],
+  "why": "Decided change from 60 to 70 km/h."
+ },
+ {
+  "id": "B09",
+  "level": "plain",
+  "summary": "Warning comes too early in the city",
+  "description": "Testers say the warning is annoying becuase it comes too early in city traffic. New value for the warning lead time: 1.8 s.",
+  "comments": [],
+  "changes": {
+   "aeb.warn_lead_s": 1.8
+  },
+  "ask": [],
+  "why": "New warning lead time is stated."
+ },
+ {
+  "id": "B10",
+  "level": "plain",
+  "summary": "AEB parameters for MY27",
+  "description": "Please update two values:\n- Brake threshold: 1.4 s\n- Warning lead time: 2.5 s\n\nHighest active speed stays as it is.",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.4,
+   "aeb.warn_lead_s": 2.5
+  },
+  "ask": [],
+  "why": "Two values are given, the speed is said to stay."
+ },
+ {
+  "id": "B11",
+  "level": "plain",
+  "summary": "Rear camera picture freezes",
+  "description": "The reversing camera picture froze for about 3 s on test car 114 after a cold start at -12 °C. Happened twice in 40 starts. Logs attached.",
+  "comments": [],
+  "changes": {},
+  "ask": [],
+  "why": "Camera bug, not about any listed item."
+ },
+ {
+  "id": "B12",
+  "level": "plain",
+  "summary": "Media app hotfix 9.0.1",
+  "description": "Hotfix for the podcast crash. Please replace ivi-app 9.0.0 with 9.0.1.",
+  "comments": [],
+  "changes": {
+   "ivi-app": "9.0.1"
+  },
+  "ask": [],
+  "why": "Media app is replaced by 9.0.1."
+ },
+ {
+  "id": "B13",
+  "level": "plain",
+  "summary": "Too many false brakings behind turning cars",
+  "description": "Lower the brake threshold to 1.0 s please. Field data is in the attached sheet.",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.0
+  },
+  "ask": [],
+  "why": "Direct request for a brake threshold of 1.0 s."
+ },
+ {
+  "id": "B14",
+  "level": "plain",
+  "summary": "Roll in aeb-ctrl 4.2.0",
+  "description": "The braking controller 4.2.0 has passed the component tests. Please take it into the vehicle build of calendar week 45.",
+  "comments": [],
+  "changes": {
+   "aeb-ctrl": "4.2.0"
+  },
+  "ask": [],
+  "why": "Controller version 4.2.0 is to be integrated, 45 is a week number."
+ },
+ {
+  "id": "B15",
+  "level": "plain",
+  "summary": "Max speed for emergency braking",
+  "description": "Set aeb.max_speed_kph to 90. Sales needs this for the spring launch.",
+  "comments": [],
+  "changes": {
+   "aeb.max_speed_kph": 90
+  },
+  "ask": [],
+  "why": "Key and new value are stated."
+ },
+ {
+  "id": "B16",
+  "level": "plain",
+  "summary": "Typo in owner's manual, page 212",
+  "description": "Second paragraph says \"emergancy braking\". Should be \"emergency braking\". Text only, the software is fine.",
+  "comments": [],
+  "changes": {},
+  "ask": [],
+  "why": "Manual text only, no software change."
+ },
+ {
+  "id": "B17",
+  "level": "plain",
+  "summary": "Change warning lead time from 2.0 to 2.3 seconds",
+  "description": "*Background*\nRequested by vehicle dynamics.\n\n*Change*\nsee title\n\n*Impact*\nn/a",
+  "comments": [],
+  "changes": {
+   "aeb.warn_lead_s": 2.3
+  },
+  "ask": [],
+  "why": "The title holds the full request."
+ },
+ {
+  "id": "B18",
+  "level": "plain",
+  "summary": "Two updates for the October build",
+  "description": "1. Braking controller to 4.1.2\n2. Media app to 9.2.0",
+  "comments": [],
+  "changes": {
+   "aeb-ctrl": "4.1.2",
+   "ivi-app": "9.2.0"
+  },
+  "ask": [],
+  "why": "Two version updates in a list."
+ },
+ {
+  "id": "B19",
+  "level": "plain",
+  "summary": "Set brake threshold to 1.5 s",
+  "description": "Preparation for the rating test. We need the car to brake earlier against the stationary target. Brake threshold 1.5 s please.",
+  "comments": [
+   "Confirmed from the safety side, 1.5 s is fine."
+  ],
+  "changes": {
+   "aeb.ttc_brake_s": 1.5
+  },
+  "ask": [],
+  "why": "Request and comment both say 1.5 s."
+ },
+ {
+  "id": "B20",
+  "level": "plain",
+  "summary": "Higher speed limit for AEB",
+  "description": "The emergency braking function should work up to 100 km/h instead of 60 km/h.",
+  "comments": [
+   "Is this for all markets?",
+   "Yes, all markets. 100 km/h everywhere."
+  ],
+  "changes": {
+   "aeb.max_speed_kph": 100
+  },
+  "ask": [],
+  "why": "100 km/h is requested and confirmed for all markets."
+ },
+ {
+  "id": "B21",
+  "level": "medium",
+  "summary": "Brake trigger 1250 ms",
+  "description": "Results from the winter drive (12 to 16 January, 38 runs on ice, 4 drivers): starting to brake at 1200 ms is a little late on polished ice with the new tyres.\n\nWe want 1250 ms as brake threshold. ABS calibration is untouched.",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.25
+  },
+  "ask": [],
+  "why": "1250 ms is 1.25 s, 1200 ms is the old value."
+ },
+ {
+  "id": "B22",
+  "level": "medium",
+  "summary": "Brake a bit later",
+  "description": "Complaints from 3 dealers about the car braking for parked cars in narrow streets.\n\nPlease let emergency braking start 0.1 s later than today.",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.1
+  },
+  "ask": [],
+  "why": "Later means fewer seconds before impact: 1.2 minus 0.1 is 1.1 s."
+ },
+ {
+  "id": "B23",
+  "level": "medium",
+  "summary": "Give drivers 300 ms more",
+  "description": "Reaction study with 26 participants: median reaction time was 1.1 s, the slowest 10 % needed 1.9 s.\n\nThe driver warning should therefore come 300 ms earlier than it does today. No change to the braking itself.",
+  "comments": [],
+  "changes": {
+   "aeb.warn_lead_s": 2.3
+  },
+  "ask": [],
+  "why": "Earlier means more lead time: 2.0 plus 0.3 is 2.3 s."
+ },
+ {
+  "id": "B24",
+  "level": "medium",
+  "summary": "Extend AEB speed range",
+  "description": "The sensor team confirmed that the new radar tracks reliably up to 30 m/s closing speed. We don't need all of that yet.\n\nPlease enable emergency braking up to 25 m/s own speed.",
+  "comments": [],
+  "changes": {
+   "aeb.max_speed_kph": 90
+  },
+  "ask": [],
+  "why": "25 m/s is exactly 90 km/h, 30 m/s is a sensor capability."
+ },
+ {
+  "id": "B25",
+  "level": "medium",
+  "summary": "New calibration set 26-10B",
+  "description": "Please take over the new set:\n\n||Parameter||Old||New||\n|aeb.ttc_brake_s|1.2|1.35|\n|aeb.warn_lead_s|2.0|2.0|\n|aeb.max_speed_kph|60|75|\n\nSigned off by calibration on 19 Oct.",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.35,
+   "aeb.max_speed_kph": 75
+  },
+  "ask": [],
+  "why": "Two rows have a new value, the warning row is unchanged."
+ },
+ {
+  "id": "B26",
+  "level": "medium",
+  "summary": "Lane keeping: lower activation speed",
+  "description": "Lane keeping assist activates at 65 km/h today. Competitors go lower. Please change the activation speed to 60 km/h.\n\nOwner is the lane keeping team, I'm only filing it here because I don't have access to their board.",
+  "comments": [],
+  "changes": {},
+  "ask": [],
+  "why": "Lane keeping is not one of the listed items."
+ },
+ {
+  "id": "B27",
+  "level": "medium",
+  "summary": "New media app, leave the controller alone",
+  "description": "Please integrate ivi-app 9.3.0.\n\nThe supplier put aeb-ctrl 4.2.0 into the same drop. Do NOT take that one, the safety assessment isn't finished.",
+  "comments": [],
+  "changes": {
+   "ivi-app": "9.3.0"
+  },
+  "ask": [],
+  "why": "Only the media app is wanted, the controller update is explicitly refused."
+ },
+ {
+  "id": "B28",
+  "level": "medium",
+  "summary": "AEB up to 70 km/h for start of production",
+  "description": "For start of production we need a highest active speed of 70 km/h.\n\nLater, probably with the facelift in 2028, we want to go to 110, but that will be a separate ticket.",
+  "comments": [],
+  "changes": {
+   "aeb.max_speed_kph": 70
+  },
+  "ask": [],
+  "why": "70 is wanted now, 110 is a later idea."
+ },
+ {
+  "id": "B29",
+  "level": "medium",
+  "summary": "Warning lead time update",
+  "description": "Please raise the warning lead time to 2.6 s.",
+  "comments": [
+   "Sorry, typo on my side. It should be 2.5 s, not 2.6 s. 2.5 is what we signed off."
+  ],
+  "changes": {
+   "aeb.warn_lead_s": 2.5
+  },
+  "ask": [],
+  "why": "The author corrects 2.6 to 2.5 in the comment."
+ },
+ {
+  "id": "B30",
+  "level": "medium",
+  "summary": "Raise AEB limit to 85 km/h",
+  "description": "Please set the highest active speed to 85 km/h before the press drive.",
+  "comments": [
+   "The press drive is now on a closed handling course at 50 km/h max, so we don't need this any more. Please ignore, I'll close the ticket."
+  ],
+  "changes": {},
+  "ask": [],
+  "why": "The author withdraws the request in the comment."
+ },
+ {
+  "id": "B31",
+  "level": "medium",
+  "summary": "brk thresh + warn time",
+  "description": "hi, cal results r in.\nbrk threshhold 1.2 -> 1.3\nwarn lead time 2.0 -> 2.2\nspd limit unchanged\nrgds Tom",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.3,
+   "aeb.warn_lead_s": 2.2
+  },
+  "ask": [],
+  "why": "Two values change, the speed limit is unchanged."
+ },
+ {
+  "id": "B32",
+  "level": "medium",
+  "summary": "Config drop CAL-2291",
+  "description": "# export from calibration tool, 2026-10-07 14:32\naeb.ttc_brake_s=1.15\naeb.warn_lead_s=2.1\naeb.max_speed_kph=60\n\nPlease apply as is.",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.15,
+   "aeb.warn_lead_s": 2.1
+  },
+  "ask": [],
+  "why": "Two values differ from the approved ones, 60 km/h is already the approved value."
+ },
+ {
+  "id": "B33",
+  "level": "medium",
+  "summary": "US launch: AEB active up to 50 mph",
+  "description": "h3. Background\nThe US launch team wants emergency braking to cover typical suburban roads, where 45 mph is a common limit.\n\nh3. Request\nEmergency braking has to work up to 50 mph, so 80 km/h in our configuration. The same software goes to all regions, one value for everyone.",
+  "comments": [],
+  "changes": {
+   "aeb.max_speed_kph": 80
+  },
+  "ask": [],
+  "why": "The request itself gives 80 km/h for 50 mph, 45 mph is background."
+ },
+ {
+  "id": "B34",
+  "level": "medium",
+  "summary": "Delivery note DN-20261103 / aeb-ctrl",
+  "description": "Dear colleagues,\n\nwith this delivery we provide release 4.3.0 of the braking controller (component aeb-ctrl). Please integrate it in place of 4.1.0.\n\nRelease 4.2.0 was withdrawn by us on 28 October and must not be used.\n\nFlash size +12 kB, CPU load unchanged at 31 %.\n\nKind regards\nSupplier integration desk",
+  "comments": [],
+  "changes": {
+   "aeb-ctrl": "4.3.0"
+  },
+  "ask": [],
+  "why": "4.3.0 replaces 4.1.0, 4.2.0 was withdrawn."
+ },
+ {
+  "id": "B35",
+  "level": "medium",
+  "summary": "Which warning lead time for the new model?",
+  "description": "We have three proposals on the table:\n- 1.8 s (marketing)\n- 2.2 s (UX)\n- 2.5 s (safety)\n\nDecision in the meeting on Thursday.",
+  "comments": [],
+  "changes": {},
+  "ask": [
+   "aeb.warn_lead_s"
+  ],
+  "why": "Three options for the warning, no decision yet."
+ },
+ {
+  "id": "B36",
+  "level": "medium",
+  "summary": "Brake threshold: 1.0 or 1.1?",
+  "description": "Track tests with both values are done, see CAL-2304. 1.0 s gives fewer false brakings, 1.1 s leaves more margin on wet road. Need a decision.",
+  "comments": [
+   "I'd go for 1.0.",
+   "Safety review today: we take 1.1 s. Please implement."
+  ],
+  "changes": {
+   "aeb.ttc_brake_s": 1.1
+  },
+  "ask": [],
+  "why": "The last comment records the decision for 1.1 s."
+ },
+ {
+  "id": "B37",
+  "level": "medium",
+  "summary": "Test report: AEB in heavy rain, run 17 and 18",
+  "description": "Run 17, 60 km/h, 40 % overlap, heavy rain: car stopped 0.4 m behind the target.\nRun 18, same setup: touched the target at 8 km/h.\n\nBrake threshold was 1.2 s, warning at 2.0 s, as released. Please check whether the radar cover was dirty.",
+  "comments": [],
+  "changes": {},
+  "ask": [],
+  "why": "A test report that asks for a sensor check, no value is to be changed."
+ },
+ {
+  "id": "B38",
+  "level": "medium",
+  "summary": "Media app 9.1.0 if the audio bug is gone",
+  "description": "If the supplier confirms that the audio dropout (IVI-884) is fixed in 9.1.0, please take it. If not, we stay on 9.0.0. I haven't heard back from them yet.",
+  "comments": [],
+  "changes": {},
+  "ask": [
+   "ivi-app"
+  ],
+  "why": "The update depends on a confirmation that is still missing."
+ },
+ {
+  "id": "B39",
+  "level": "medium",
+  "summary": "Earlier and calmer AEB reaction",
+  "description": "As a driver I want to be warned and supported earlier, so that an emergency stop feels less abrupt.\n\nAcceptance criteria:\n* The warning comes 2.4 s before a collision (was 2.0)\n* Automatic braking begins 1.4 s before a collision (was 1.2)\n* Still works up to 60 km/h, as before\n* The volume of the chime is not part of this story",
+  "comments": [],
+  "changes": {
+   "aeb.warn_lead_s": 2.4,
+   "aeb.ttc_brake_s": 1.4
+  },
+  "ask": [],
+  "why": "Two acceptance criteria give new values, speed stays as before."
+ },
+ {
+  "id": "B40",
+  "level": "medium",
+  "summary": "Reduce the warning lead time by 10 %",
+  "description": "Too many early warnings in stop-and-go traffic: 9 complaints in August, 14 in September. Please shorten the lead time of the warning by 10 percent.",
+  "comments": [],
+  "changes": {
+   "aeb.warn_lead_s": 1.8
+  },
+  "ask": [],
+  "why": "10 percent less than 2.0 s is 1.8 s."
+ },
+ {
+  "id": "B41",
+  "level": "medium",
+  "summary": "AEB is too nervous",
+  "description": "The car brakes too early. I had this three times on my commute this week, always at around 45 km/h behind cars that were turning off. Please make it brake later.",
+  "comments": [],
+  "changes": {},
+  "ask": [
+   "aeb.ttc_brake_s"
+  ],
+  "why": "Later braking is wanted but no value is given."
+ },
+ {
+  "id": "B42",
+  "level": "medium",
+  "summary": "Lead time of the warning 2,2 s",
+  "description": "Hello,\nplease change the lead time of the warning from 2,0 s to 2,2 s. The brake threshold (1,2 s) is ok.\nThanks, Matthias",
+  "comments": [],
+  "changes": {
+   "aeb.warn_lead_s": 2.2
+  },
+  "ask": [],
+  "why": "Decimal comma, 2,2 s means 2.2 s, the brake threshold stays."
+ },
+ {
+  "id": "B43",
+  "level": "medium",
+  "summary": "Update media app to 9.1.1",
+  "description": "Needed for the new map tiles.",
+  "comments": [
+   "While we are at it, please also update the braking controller to 4.1.3. Both go into the same vehicle build.",
+   "Fine by me, both in this ticket."
+  ],
+  "changes": {
+   "ivi-app": "9.1.1",
+   "aeb-ctrl": "4.1.3"
+  },
+  "ask": [],
+  "why": "A comment adds the controller update and the author agrees."
+ },
+ {
+  "id": "B44",
+  "level": "medium",
+  "summary": "Update nav-core to 5.2.0",
+  "description": "Route calcuation takes 11 s for trips over 800 km. Fixed in nav-core 5.2.0, please integrate.\n\nRuns with media app 9.0.0, no update needed there.",
+  "comments": [],
+  "changes": {},
+  "ask": [],
+  "why": "The navigation component is not listed and the media app stays."
+ },
+ {
+  "id": "B45",
+  "level": "medium",
+  "summary": "Set highest active speed to 80 km/h",
+  "description": "Please raise the speed limit for emergency braking from 60 to 90 km/h, as agreed with the brake team.",
+  "comments": [],
+  "changes": {},
+  "ask": [
+   "aeb.max_speed_kph"
+  ],
+  "why": "Title says 80 and description says 90."
+ },
+ {
+  "id": "B46",
+  "level": "hard",
+  "summary": "AEB tuning round 3, results",
+  "description": "Notes from the tuning round on 22 September, proving ground, dry asphalt, 24 °C. Present: Priya, Jonas, Lea, me.\n\nWe drove at the stationary target with 30, 40, 50 and 60 km/h, five runs each, with four brake thresholds:\n\n- 1.1 s: contact in 3 of 20 runs, all at 60\n- 1.2 s (current): contact in 1 of 20\n- 1.3 s: no contact, 1 needless braking on the way back\n- 1.4 s: no contact, but 4 needless brakings, the drivers hated it\n\nWe agreed on 1.3 s, please put it in.\n\nThe warning should move as well, but there is no agreement yet. Priya wants 2.3 s, Jonas thinks 2.1 s is enough. Priya collects more data until the end of November.\n\nNobody wants to touch the 60 km/h limit now. Long term 80 would be nice.",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.3
+  },
+  "ask": [
+   "aeb.warn_lead_s"
+  ],
+  "why": "Brake threshold is agreed, the warning value is still open, the speed is not to be touched."
+ },
+ {
+  "id": "B47",
+  "level": "hard",
+  "summary": "Brake earlier, keep the gap to the warning",
+  "description": "The brake threshold goes up to 1.5 s.\n\nThe time between warning and braking must stay exactly as long as it is today, otherwise the driver has no chance to react himself. So the warning has to move by the same amount.",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.5,
+   "aeb.warn_lead_s": 2.3
+  },
+  "ask": [],
+  "why": "Threshold rises by 0.3 s, so the warning rises from 2.0 to 2.3 s."
+ },
+ {
+  "id": "B48",
+  "level": "hard",
+  "summary": "Highest active speed 100 km/h",
+  "description": "Please raise the highest active speed to 100 km/h for this release.",
+  "comments": [
+   "Brake team: front discs get too hot in repeated stops from 100. Max. 90 please.",
+   "OK, let's do 90.",
+   "Update after the call with the disc supplier: 80 is the final value for this release. 90 may come back next year."
+  ],
+  "changes": {
+   "aeb.max_speed_kph": 80
+  },
+  "ask": [],
+  "why": "The last comment sets 80 km/h for this release, 90 is only a later option."
+ },
+ {
+  "id": "B49",
+  "level": "hard",
+  "summary": "Brake threshold 1.4 s and media app 9.2.1",
+  "description": "Both for the November integration:\n- aeb.ttc_brake_s: 1.4\n- ivi-app: 9.2.1",
+  "comments": [
+   "Please take the media app out of this ticket, 9.2.1 has a problem with Bluetooth calls. The brake value is still needed."
+  ],
+  "changes": {
+   "aeb.ttc_brake_s": 1.4
+  },
+  "ask": [],
+  "why": "The media app is taken out in the comment, the brake value is still needed."
+ },
+ {
+  "id": "B50",
+  "level": "hard",
+  "summary": "Make sure track day settings don't end up in main",
+  "description": "On branch test/late-brake somebody set the brake threshold to 0.9 s, the warning lead time to 1.5 s and the speed limit to 130 km/h. That was only for the track day on 3 November.\n\nMain has to stay at the approved values. Please check that nothing of this gets merged, and delete the branch.",
+  "comments": [],
+  "changes": {},
+  "ask": [],
+  "why": "The track day values are explicitly not wanted, approved values stay."
+ },
+ {
+  "id": "B51",
+  "level": "hard",
+  "summary": "Car should brake earlier",
+  "description": "Please lower the brake threshold from 1.2 s to 1.0 s. The goal is that the car starts braking earlier and stops with more distance to the obstacle. In the last test series we had only 0.3 m left.",
+  "comments": [],
+  "changes": {},
+  "ask": [
+   "aeb.ttc_brake_s"
+  ],
+  "why": "A lower threshold makes the car brake later, which contradicts the stated goal."
+ },
+ {
+  "id": "B52",
+  "level": "hard",
+  "summary": "Raise warning lead time by 0.2 s",
+  "description": "The warning lead time is 1.8 s at the moment. Please add 0.2 s. Background is the feedback of the 12 fleet drivers.",
+  "comments": [],
+  "changes": {},
+  "ask": [
+   "aeb.warn_lead_s"
+  ],
+  "why": "The approved value is 2.0 s and not 1.8 s, so the target could be 2.0 or 2.2 s."
+ },
+ {
+  "id": "B53",
+  "level": "hard",
+  "summary": "Media app and braking controller to latest version",
+  "description": "Both components are behind. Please bring them to the latest version from the supplier portal before the code freeze on 27 November. I don't have the numbers at hand, last time I looked there was something newer for both.",
+  "comments": [],
+  "changes": {},
+  "ask": [
+   "ivi-app",
+   "aeb-ctrl"
+  ],
+  "why": "Updates are wanted but no version is named for either component."
+ },
+ {
+  "id": "B54",
+  "level": "hard",
+  "summary": "Fwd: Re: Re: values for the 19 inch tyre",
+  "description": "Can someone please put this in, see mails below. The last one counts.\n\n> Marek, 9 Oct:\n> With the 19 inch tyre I'd suggest a brake threshold of 1.35 s.\n\n> Ines, 12 Oct:\n> That is more than we need. Stopping distance from 60 km/h is only 0.6 m longer than with the 18 inch. 1.25 is enough.\n\n> Marek, 13 Oct:\n> Agreed, 1.25 s then. Warning lead time stays at 2.0.",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.25
+  },
+  "ask": [],
+  "why": "The last mail agrees on 1.25 s and leaves the warning alone."
+ },
+ {
+  "id": "B55",
+  "level": "hard",
+  "summary": "Highest active speed 120 km/h",
+  "description": "Product decision for the motorway package: emergency braking active up to 120 km/h.",
+  "comments": [
+   "Radar team here: above 100 km/h we see ghost targets under bridges in 3 of 50 runs. We can't agree to 120 at the moment.",
+   "Understood. Let me talk to product again about the value before anybody changes anything."
+  ],
+  "changes": {},
+  "ask": [
+   "aeb.max_speed_kph"
+  ],
+  "why": "The radar team objects and the author puts the change on hold until he has talked to product."
+ },
+ {
+  "id": "B56",
+  "level": "hard",
+  "summary": "Compensate for slower brake booster",
+  "description": "The new brake booster needs 210 ms to build up pressure, the old one needed 130 ms.\n\nTo compensate, emergency braking has to start 80 ms earlier than now. Same for the driver warning, it also moves 80 ms earlier.\n\nThe length of the warning chime (400 ms) stays.",
+  "comments": [],
+  "changes": {
+   "aeb.ttc_brake_s": 1.28,
+   "aeb.warn_lead_s": 2.08
+  },
+  "ask": [],
+  "why": "Both times grow by 0.08 s: 1.28 s and 2.08 s."
+ },
+ {
+  "id": "B57",
+  "level": "hard",
+  "summary": "Braking controller 4.2.1 once the tests are through",
+  "description": "Please integrate aeb-ctrl 4.2.1 as soon as the HIL run is green. The run is planned for Wednesday.",
+  "comments": [
+   "HIL run finished this morning, 412 of 412 passed. Go ahead with 4.2.1."
+  ],
+  "changes": {
+   "aeb-ctrl": "4.2.1"
+  },
+  "ask": [],
+  "why": "The condition is met according to the comment and the go is given."
+ },
+ {
+  "id": "B58",
+  "level": "hard",
+  "summary": "Release content R26.4",
+  "description": "Please prepare R26.4 with this content:\n\nItem | R26.3 | R26.4 | Remark\nHighest active speed | 60 km/h | 70 km/h | approved 21 Oct\nWarning lead time | 2.0 s | tbd | will be raised, value open until the clinic results are in\nBraking controller | 4.1.0 | 4.2.2 |\nMedia app | 9.0.0 | 9.0.0 | no change\nDoor module firmware | 3.3.1 | 3.4.0 | handled by body team\n\nBuild date is 18 November.",
+  "comments": [],
+  "changes": {
+   "aeb.max_speed_kph": 70,
+   "aeb-ctrl": "4.2.2"
+  },
+  "ask": [
+   "aeb.warn_lead_s"
+  ],
+  "why": "Speed and controller have new values, the warning value is still open, the media app does not change."
+ },
+ {
+  "id": "B59",
+  "level": "hard",
+  "summary": "Set lead time to 1.4",
+  "description": "Please change the lead time to 1.4 s. Vehicle dynamics wants the car to react earlier.",
+  "comments": [
+   "Do you mean the warning or the braking? 1.4 s for the warning would be later than today.",
+   "The braking, sorry. Brake threshold to 1.4 s, the warning isn't touched."
+  ],
+  "changes": {
+   "aeb.ttc_brake_s": 1.4
+  },
+  "ask": [],
+  "why": "The author clarifies that the brake threshold is meant, not the warning."
+ },
+ {
+  "id": "B60",
+  "level": "hard",
+  "summary": "AEB active up to 110 km/h, warning lead time 2.8 s",
+  "description": "Two changes for the motorway package:\n1) highest active speed 60 -> 110 km/h\n2) warning lead time 2.0 -> 2.8 s",
+  "comments": [
+   "Can you split this please? One topic per ticket.",
+   "Done. The speed is now in ADAS-5127 and will be handled there. This ticket is only for the warning, 2.8 s as written above."
+  ],
+  "changes": {
+   "aeb.warn_lead_s": 2.8
+  },
+  "ask": [],
+  "why": "The speed change was moved to another ticket, only the warning is left here."
+ }
+]
