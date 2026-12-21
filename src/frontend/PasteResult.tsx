@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { Button, Heading, Inline, Label, List, ListItem, SectionMessage, Stack, Text, TextArea } from '@forge/react';
 import type { ImportOutcome } from '../evidence/import';
-import { RUN_COLUMNS } from '../evidence/run-row';
+import type { TestCase } from '../engine/types';
+import { labHeader } from '../evidence/lab-table';
+import { RUN_COLUMNS, type RunColumn } from '../evidence/run-row';
 import { api, message } from './api';
+import { LabTable } from './LabTable';
 import { ResultFiles } from './ResultFiles';
 
 const CHECK_TEXT: Record<string, string> = {
@@ -17,13 +20,22 @@ const SHOWN = 12;
 export function PasteResult({
   updateId,
   example,
+  exampleTable,
   caseLabel,
+  cases,
+  known,
   onImported,
 }: {
   updateId: string;
   /** A failed run to try, for the sample only. */
   example: string | undefined;
+  /** A passing run in a lab's own columns, for the sample only. */
+  exampleTable: string | undefined;
   caseLabel: (caseId: string) => string;
+  /** The tests of the approval, to find the one a lab names in words. */
+  cases: TestCase[];
+  /** Build, variant and test plan of the update, for tables that do not repeat them. */
+  known: Partial<Record<RunColumn, string>>;
   onImported: () => Promise<void>;
 }) {
   const [text, setText] = useState('');
@@ -53,13 +65,19 @@ export function PasteResult({
       <Heading size="small">Add test results</Heading>
       <Text>
         Paste one row per run with the header row, from a spreadsheet or a CSV file; up to 100 at once. The sheet under
-        Re-test tasks has the right columns. Warrant checks every row first, and the rules decide what each run means.
+        Re-test tasks has the right columns, and a table with the lab's own columns works too. Warrant checks every row first,
+        and the rules decide what each run means.
       </Text>
       {example && (
-        <Inline>
+        <Inline space="space.100" shouldWrap>
           <Button onClick={() => setText(example)} isDisabled={busy}>
             Fill in a sample failed run
           </Button>
+          {exampleTable && (
+            <Button onClick={() => setText(exampleTable)} isDisabled={busy}>
+              Fill in a sample with the lab's own columns
+            </Button>
+          )}
         </Inline>
       )}
       <ResultFiles updateId={updateId} onText={setText} />
@@ -73,8 +91,9 @@ export function PasteResult({
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
+      <LabTable text={text} cases={cases} known={known} onConverted={(converted) => setText(converted)} />
       <Inline space="space.100" shouldWrap>
-        <Button appearance="primary" onClick={() => void submit()} isDisabled={busy || text.trim() === ''}>
+        <Button appearance="primary" onClick={() => void submit()} isDisabled={busy || text.trim() === '' || labHeader(text) !== null}>
           {busy ? 'Adding…' : 'Add results'}
         </Button>
       </Inline>

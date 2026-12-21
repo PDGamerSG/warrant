@@ -1,8 +1,10 @@
 // Turns what an agent passes in (words, issue keys, "0.9 s") into exact inputs.
 
 import { influencesGroup } from '../engine/evaluate';
-import { ALL_GROUPS, groupOfCase } from '../engine/regulation';
-import type { ParameterDef, TestCase, TestGroup } from '../engine/types';
+import { ALL_GROUPS } from '../engine/regulation';
+import type { ParameterDef, TestGroup } from '../engine/types';
+
+export { matchCases } from '../engine/case-words';
 
 export interface ActionPayload {
   update?: unknown;
@@ -86,29 +88,4 @@ export function fittingParameters<T extends Named>(text: string, parameters: rea
 export function matchParameter(text: string, parameters: readonly Named[]): string | undefined {
   const fits = fittingParameters(text, parameters);
   return fits.length === 1 ? fits[0]!.key : undefined;
-}
-
-/** Cases that fit an id or plain words such as "moving car, 60 km/h, maximum mass". */
-export function matchCases(text: string, cases: readonly TestCase[]): TestCase[] {
-  const t = text.toLowerCase();
-  // The longest id wins: "n1-stat-mm-20" also contains "stat-mm-20".
-  const exact = cases.filter((c) => t.includes(c.id)).sort((a, b) => b.id.length - a.id.length)[0];
-  if (exact) return [exact];
-
-  const stationary = /stationary|standing|stopped/.test(t);
-  const moving = /moving/.test(t);
-  const maxMass = /\b(max|maximum|laden|loaded|gross)\b/.test(t);
-  const running = /running|unladen|unloaded|empty|driver only/.test(t);
-  const pedestrian = /pedestrian|child|walk/.test(t);
-  const bicycle = /bicycle|bike|cycl/.test(t);
-  const speeds = (t.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
-  if (!stationary && !moving && !maxMass && !running && !pedestrian && !bicycle && speeds.length === 0) return [];
-
-  return cases.filter(
-    (c) =>
-      (pedestrian === bicycle || groupOfCase(c) === (pedestrian ? 'pedestrian' : 'bicycle')) &&
-      (stationary === moving || c.scenario === (stationary ? 'stationary-car' : 'moving-car')) &&
-      (maxMass === running || (c.load === 'max-mass') === maxMass) &&
-      (speeds.length === 0 || speeds.includes(c.subjectSpeed.nominal)),
-  );
 }

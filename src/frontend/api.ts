@@ -1,6 +1,7 @@
 import { invoke } from '@forge/bridge';
 import type { AssumptionOutcome } from '../approvals/assumptions';
 import type { ApprovalCheck, ApprovalDraft, CreateApprovalOutcome } from '../approvals/setup';
+import type { TestCase } from '../engine/types';
 import type { ResultFile } from '../evidence/files';
 import type { ImportOutcome } from '../evidence/import';
 import type { ResolutionKind, ResolveOutcome } from '../evidence/resolve';
@@ -77,7 +78,7 @@ export interface UpdateReview {
   assumptionsVersion?: string;
   buildId?: string;
   issueKey?: string;
-  approval: { id: string; name: string; sample: boolean; /** Runs driven with the approved software. */ runs: number };
+  approval: { id: string; name: string; sample: boolean; cases: TestCase[]; vehicleVariant: string; testPlanRevision: string; /** Runs driven with the approved software. */ runs: number };
   view: UpdateView;
   details: Record<string, CaseDetail>;
   /** One per value a reviewer can try, the changed ones first. */
@@ -98,6 +99,8 @@ export interface UpdateReview {
   records: Array<RecordView & { mine: boolean }>;
   /** A failed stationary 40 km/h run on the current build, ready to paste. */
   example?: string;
+  /** A passing run on the current build, in a lab's own columns. */
+  exampleTable?: string;
   tasks: Record<string, TaskCell>;
   taskable: string[];
 }

@@ -17,7 +17,9 @@ import {
 } from '@forge/react';
 import { SOFTWARE_COLUMNS, type ApprovalCheck, type ApprovalDraft } from '../approvals/setup';
 import type { TestGroup, VehicleCategory } from '../engine/types';
+import { casesFor } from '../engine/regulation';
 import { RUN_COLUMNS } from '../evidence/run-row';
+import { LabTable } from './LabTable';
 import { api, failed, message } from './api';
 
 const EMPTY: ApprovalDraft = {
@@ -171,6 +173,12 @@ export function SetUpApproval({
         <Text>Columns: {RUN_COLUMNS.join(', ')}</Text>
         <Label labelFor="approval-runs">Test runs</Label>
         <TextArea id="approval-runs" name="runs" isMonospaced minimumRows={8} maxLength={200000} value={draft.runs} onChange={(e) => set({ runs: e.target.value })} />
+        <LabTable
+          text={draft.runs}
+          cases={casesFor(draft.category, draft.groups)}
+          known={{ build: draft.build, variant: draft.vehicleVariant, test_plan: draft.testPlanRevision }}
+          onConverted={(runs) => set({ runs })}
+        />
       </Stack>
 
       {errors.length > 0 && (

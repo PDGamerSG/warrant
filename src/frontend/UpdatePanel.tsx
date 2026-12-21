@@ -346,7 +346,10 @@ export function UpdatePanel({
                   <PasteResult
                     updateId={selected}
                     example={review.example}
+                    exampleTable={review.exampleTable}
                     caseLabel={labelOf}
+                    cases={review.approval.cases}
+                    known={{ build: review.buildId ?? '', variant: review.approval.vehicleVariant, test_plan: review.approval.testPlanRevision }}
                     onImported={() => refresh(selected)}
                   />
                 ) : (

@@ -29,7 +29,8 @@ export const RUN_COLUMNS = [
   'source',
 ] as const;
 
-type Column = (typeof RUN_COLUMNS)[number];
+export type RunColumn = (typeof RUN_COLUMNS)[number];
+type Column = RunColumn;
 
 const BOOLEAN_CHECKS: Array<[Column, CheckId]> = [
   ['warning_timing', 'warning-timing'],

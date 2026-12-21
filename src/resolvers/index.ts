@@ -14,6 +14,7 @@ import type { UpdateResult } from '../engine/types';
 import { importRuns, updateOfBuild } from '../evidence/import';
 import { attachSheet, readResultFile, resultFiles } from '../evidence/files';
 import { recordResolution } from '../evidence/resolve';
+import { exampleLabTable } from '../evidence/lab-table';
 import { exampleFailedRow, parseRunRows } from '../evidence/run-row';
 import { ForgeJira } from '../jira/forge-jira';
 import { runPreflight } from '../jira/preflight';
@@ -170,6 +171,9 @@ function pageOf(result: UpdateResult, input: EvaluateInput, catalog: Catalog) {
       id: catalog.approval.id,
       name: catalog.approval.name,
       sample: catalog.approval.id === SAMPLE_APPROVAL_ID,
+      cases: catalog.approval.cases,
+      vehicleVariant: catalog.approval.vehicleVariant,
+      testPlanRevision: catalog.approval.testPlanRevision,
       // The first build is the one the approval was granted on.
       runs: catalog.runs.filter((r) => r.buildId === catalog.builds[0]!.id).length,
     },
@@ -248,6 +252,7 @@ resolver.define(
           vehicleVariant: catalog.approval.vehicleVariant,
           testPlanRevision: catalog.approval.testPlanRevision,
         }),
+        exampleTable: exampleLabTable({ buildId: review.revision.buildId, date: today() }),
       }),
       tasks: Object.fromEntries(
         tasks

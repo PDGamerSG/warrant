@@ -46,6 +46,21 @@ export const csvField = (v: string): string => (/[",]/.test(v) ? `"${v.replace(/
 
 export const csvLine = (values: readonly string[]): string => values.map(csvField).join(',');
 
+const linesOf = (text: string): string[] =>
+  text
+    .split(/\r?\n/)
+    // Keep tabs at the end of a line: they are empty last cells.
+    .map((l) => l.replace(/^ +| +$/g, ''))
+    .filter((l) => l.replace(/[\t;, ]/g, '').length > 0);
+
+/** The cells of a pasted table, whatever its columns are. Null when there is nothing. */
+export function splitTable(text: string): string[][] | null {
+  const lines = linesOf(text.replace(/^\uFEFF/, ''));
+  if (lines.length === 0) return null;
+  const separator = separatorOf(lines[0]!);
+  return lines.map((l) => splitLine(l, separator));
+}
+
 /**
  * Reads a pasted table. The header row is recognised by its first column name and may
  * be left out, if every column is there in the documented order.
@@ -55,11 +70,7 @@ export function parseTable<C extends string>(
   columns: readonly C[],
   options: { max: number; empty: string; optional?: readonly C[] },
 ): Table<C> {
-  const lines = text
-    .split(/\r?\n/)
-    // Keep tabs at the end of a line: they are empty last cells.
-    .map((l) => l.replace(/^ +| +$/g, ''))
-    .filter((l) => l.replace(/[\t;, ]/g, '').length > 0);
+  const lines = linesOf(text);
   if (lines.length === 0) return { ok: false, errors: [options.empty] };
 
   const separator = separatorOf(lines[0]!);
