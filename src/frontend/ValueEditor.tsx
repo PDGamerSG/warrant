@@ -1,12 +1,11 @@
 import React from 'react';
 import { Box, Button, Heading, Inline, Label, Range, Select, Stack, Strong, Text, Textfield, xcss } from '@forge/react';
 import type { MapRange, MapView } from '../view/map-view';
-import { plainChange } from '../view/value-grid';
 import { AskRovo } from './AskRovo';
 import { ValueGrid } from './ValueGrid';
 
-const left = xcss({ width: '34%', minWidth: '360px' });
-const right = xcss({ width: '63%', minWidth: '660px' });
+const left = xcss({ width: '32%', minWidth: '340px' });
+const right = xcss({ width: '65%', minWidth: '700px' });
 
 const keeps = (state: string) => state.startsWith('carried-forward');
 const tests = (n: number) => `${n} ${n === 1 ? 'test' : 'tests'}`;
@@ -53,7 +52,6 @@ export function ValueEditor({
       ? Object.keys(saved.cases).filter((id) => keeps(saved.cases[id]!.state) === from && keeps(at.cases[id]!.state) !== from).length
       : 0;
   const [lost, gained] = [crossed(true), crossed(false)];
-  const plain = isDraft ? plainChange(map, Number(text)) : null;
   const options = maps.map((m) => ({ label: m.label, value: m.parameter }));
 
   return (
@@ -68,12 +66,12 @@ export function ValueEditor({
             value={options.find((o) => o.value === map.parameter)}
             onChange={(o: { value: string } | null) => o && onParameter(o.value)}
           />
-          <Label labelFor="warrant-value">
+          <Label id="warrant-value-label" labelFor="warrant-value">
             {map.label}: {map.meaning}
           </Label>
           <Range
             id="warrant-range"
-            aria-labelledby="warrant-value"
+            aria-labelledby="warrant-value-label"
             min={map.lo}
             max={map.hi}
             step={map.step}
@@ -114,7 +112,6 @@ export function ValueEditor({
           )}
           {isDraft && (
             <Text>
-              {plain ? `${plain} ` : ''}
               {lost > 0 ? `${tests(lost)} would stop counting. ` : ''}
               {gained > 0 ? `${tests(gained)} would count again. ` : ''}
               <Strong>Nothing is saved yet.</Strong>

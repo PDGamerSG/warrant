@@ -55,6 +55,7 @@ export function LabTable({
   const table = useMemo(() => labHeader(text), [text]);
   const headerKey = table?.header.join('\t') ?? '';
   const [changed, setChanged] = useState<{ key: string; match: Match }>({ key: '', match: {} });
+  const [all, setAll] = useState(false);
   if (!table) return null;
 
   const { header, rows } = table;
@@ -62,6 +63,13 @@ export function LabTable({
   const set = (column: RunColumn, origin: Origin | undefined) =>
     setChanged({ key: headerKey, match: { ...(changed.key === headerKey ? changed.match : {}), [column]: origin } });
   const result = convertTable(text, match, cases);
+  // Found by name: said in one line. A choice only where something is missing or the same for all rows.
+  const found = RUN_COLUMNS.filter((c) => {
+    const origin = match[c];
+    return origin && 'column' in origin && !(changed.key === headerKey && c in changed.match);
+  });
+  const missing = new Set<RunColumn>(result.missing);
+  const toCheck = RUN_COLUMNS.filter((c) => all || missing.has(c) || (match[c] && !found.includes(c)));
   const options = [
     ...header.map((h, i) => ({ label: h || `Column ${i + 1}`, value: String(i) })),
     { label: 'Same for every row', value: SAME },
@@ -72,11 +80,15 @@ export function LabTable({
   return (
     <SectionMessage appearance="information" title="This table has its own columns. Check where each value comes from">
       <Text>
-        {rows.length} {rows.length === 1 ? 'row' : 'rows'}. Warrant matched the columns by name. Units such as m/s are converted, and words such as OK or
-        laden are understood.
+        {rows.length} {rows.length === 1 ? 'row' : 'rows'}. Units such as m/s are converted, and words such as OK or laden are understood.
       </Text>
+      {!all && found.length > 0 && (
+        <Text>
+          Matched by name: {found.map((c) => `${COLUMN_LABEL[c]} from "${header[(match[c] as { column: number }).column]}"`).join('; ')}.
+        </Text>
+      )}
       <Inline space="space.200" rowSpace="space.100" shouldWrap>
-        {RUN_COLUMNS.map((c) => {
+        {toCheck.map((c) => {
           const origin = match[c];
           return (
             <Box key={c} xcss={fieldWidth}>
@@ -106,10 +118,15 @@ export function LabTable({
         </List>
       )}
       {result.missing.length > 0 && <HelperMessage>Still missing: {result.missing.map((c) => COLUMN_LABEL[c]).join('; ')}. Warrant does not guess them.</HelperMessage>}
-      <Inline>
+      <Inline space="space.100">
         <Button appearance="primary" onClick={() => onConverted(result.text, result.notes)} isDisabled={result.missing.length > 0}>
           Use these columns
         </Button>
+        {!all && (
+          <Button appearance="subtle" onClick={() => setAll(true)}>
+            Change a match
+          </Button>
+        )}
       </Inline>
     </SectionMessage>
   );

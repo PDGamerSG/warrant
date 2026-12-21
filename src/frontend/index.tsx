@@ -29,7 +29,7 @@ function App() {
   const [view, setView] = useState<View>('update');
   const [chosen, setChosen] = useState<string | null>(null);
   const [asked, setAsked] = useState<string[] | null>(null);
-  const selected = chosen ?? updateFromLocation(location);
+  const selected = chosen ?? updateFromLocation(location, updates);
 
   const refresh = useCallback(async () => {
     try {
@@ -56,7 +56,7 @@ function App() {
 
   return (
     <Box xcss={pageStyle}>
-      <Stack space="space.300">
+      <Stack space="space.200">
         <Heading size="large">Which braking tests still count after this software change?</Heading>
         {context && !inSpace && <SpacePicker value={picked} issueKeys={updates.map((u) => u.issueKey)} onChange={setPicked} />}
         {context && (
@@ -69,20 +69,22 @@ function App() {
           </SectionMessage>
         )}
         {context && (
-          <ButtonGroup label="Warrant pages">
-            {VIEWS.map(([key, label]) => (
-              <Button
-                key={key}
-                isSelected={view === key}
-                onClick={() => {
-                  setAsked(null);
-                  setView(key);
-                }}
-              >
-                {label}
-              </Button>
-            ))}
-          </ButtonGroup>
+          <Inline>
+            <ButtonGroup label="Warrant pages">
+              {VIEWS.map(([key, label]) => (
+                <Button
+                  key={key}
+                  isSelected={view === key}
+                  onClick={() => {
+                    setAsked(null);
+                    setView(key);
+                  }}
+                >
+                  {label}
+                </Button>
+              ))}
+            </ButtonGroup>
+          </Inline>
         )}
         {view === 'update' && updates.length === 0 && !error && (
           <Inline space="space.100" alignBlock="center">

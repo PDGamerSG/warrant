@@ -134,7 +134,7 @@ export function Overview({
                   {
                     key: 'open',
                     content: (
-                      <Button appearance="subtle" onClick={() => onOpen(r.updateId)}>
+                      <Button aria-label={`Open ${r.updateId}`} onClick={() => onOpen(r.updateId)}>
                         Open
                       </Button>
                     ),

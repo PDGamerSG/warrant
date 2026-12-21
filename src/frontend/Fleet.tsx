@@ -51,26 +51,26 @@ export function Fleet({
           cells: [
             { key: 'vehicle', content: 'Vehicle' },
             { key: 'answer', content: 'Answer there' },
-            { key: 'state', content: '' },
+            { key: 'state', content: 'Assessed there' },
           ],
         }}
         rows={rows.map((r) => ({
           key: r.approvalId,
           cells: [
-            { key: 'vehicle', content: `${r.vehicle} (${r.approvalName})` },
+            { key: 'vehicle', content: r.vehicle },
             { key: 'answer', content: answer(r) },
             {
               key: 'state',
               content: !r.answer ? (
                 ''
               ) : r.assessedAs ? (
-                `Assessed as ${r.assessedAs}`
+                `As ${r.assessedAs}`
               ) : onCreated ? (
                 <Button onClick={() => void assess(r)} isDisabled={busy !== null}>
                   {busy === r.approvalId ? 'Creating…' : 'Assess it there too'}
                 </Button>
               ) : (
-                'Not assessed yet'
+                'Not yet'
               ),
             },
           ],

@@ -12,4 +12,15 @@ describe('the update a link asks for', () => {
       expect(updateFromLocation(location)).toBe('U-102');
     },
   );
+
+  const update = (id: string, approvalId: string, stored = true) => ({ id, approvalId, stored });
+
+  it('opens the newest own update when the sample was never loaded', () => {
+    expect(updateFromLocation(undefined, [update('U-101', 'sample-approval', false), update('U-111', 'A-2'), update('U-1002', 'A-1'), update('U-103', 'A-1')])).toBe('U-1002');
+  });
+
+  it('opens the sample when it is loaded, or when there is nothing else', () => {
+    expect(updateFromLocation(undefined, [update('U-102', 'sample-approval'), update('U-111', 'A-2')])).toBe('U-102');
+    expect(updateFromLocation(undefined, [update('U-101', 'sample-approval', false)])).toBe('U-102');
+  });
 });
