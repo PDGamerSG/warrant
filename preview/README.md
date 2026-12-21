@@ -1,6 +1,8 @@
 # Try the rule without Jira
 
-**[Open it in your browser](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html).** It is one file, [`index.html`](index.html), and also works without a network: clone the repository and open `preview/index.html`.
+**[warrant.pallabdas.me](https://warrant.pallabdas.me)** · [the same file from this repository](https://htmlpreview.github.io/?https://github.com/PDGamerSG/warrant/blob/main/preview/index.html)
+
+It is one file, [`index.html`](index.html), and also works without a network: clone the repository and open `preview/index.html`.
 
 ![The preview after three buttons: 5 and 10 of 10 tests still count alone, none in one car, and Jira refuses to close the update](../docs/images/preview.png)
 
@@ -10,6 +12,6 @@
 - **A text field** that reads a change request with the app's own reader. Try to mislead it.
 - **The grid:** every test at every value.
 
-It runs the app's own code from `src/`: the evidence rule, the reader and the grid, on the same fictional sample as in Jira. It asks for nothing from outside and stores nothing. What needs Jira is missing: the panel, the agent, releases, tasks, assessments and your own approval.
+It runs the app's own code from `src/`: the evidence rule, the reader and the grid, on the same fictional sample as in Jira. It asks for nothing from outside and stores nothing; the headers in [`vercel.json`](vercel.json) forbid it to. What needs Jira is missing: the panel, the agent, releases, tasks, assessments and your own approval.
 
-`npm run build:preview` builds the file again. A test fails when it is out of date.
+`npm run build:preview` builds the file again. A test fails when it is out of date. `vercel deploy --prod` in this folder puts it online.
