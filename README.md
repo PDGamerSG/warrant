@@ -85,12 +85,12 @@ From the running app in Jira, with the bundled sample. The approval and its runs
 <table>
   <tr>
     <td width="50%"><img src="docs/images/panel.png"
-         alt="The panel on a change request: all 10 tests still count, but in one car with another update none does"></td>
+         alt="A change request in Jira: the Warrant panel says that all 10 tests still count but none in one car with U-102, and the agent answers beside it"></td>
     <td width="50%"><img src="docs/images/assigned.png"
          alt="A change request assigned to the Rovo agent: its session beside the Warrant panel"></td>
   </tr>
   <tr>
-    <td><em>The panel answers on the change request itself. Nobody has to open anything.</em></td>
+    <td><em>The panel answers on the change request itself. One click asks the agent, which adds what Warrant does not decide.</em></td>
     <td><em>A change request assigned to the agent, with its session on the same work item.</em></td>
   </tr>
   <tr>

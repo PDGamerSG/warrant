@@ -15,7 +15,7 @@ The short version is in the [README](../README.md).
 
 ![Change requests nobody has assessed, and the releases planned in Jira, each with its answer](images/jira-work.png)
 
-![The panel on a change request: all 10 tests still count, but in one car with another update none does](images/panel.png)
+![A change request in Jira: the Warrant panel says that all 10 tests still count but none in one car with U-102, and the agent answers beside it](images/panel.png)
 
 **Finds what a single answer hides**
 
