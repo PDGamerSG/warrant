@@ -278,6 +278,5 @@ export function caseLabel(c: TestCase): string {
   const target = SCENARIO_LABEL[c.scenario];
   const load = c.load === 'max-mass' ? 'fully loaded' : 'driver only';
   const name = `${target}, ${c.subjectSpeed.nominal} km/h, ${load}`;
-  const vehicle = isHeavy(c.category) ? 'Heavy vehicle' : c.category === 'N1' ? 'Van' : null;
-  return vehicle ? `${vehicle}: ${name[0]!.toLowerCase()}${name.slice(1)}` : name;
+  return c.category === 'N1' ? `Van: ${name[0]!.toLowerCase()}${name.slice(1)}` : name;
 }

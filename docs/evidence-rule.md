@@ -63,6 +63,10 @@ The changes of all chosen updates are put on the approved software together, and
 
 A fix version in Jira is read the same way: every update whose work item carries it belongs to that release. Change requests in the release that nobody has assessed are named beside the answer and are not part of it.
 
+## The same change on other vehicles
+
+A change is decided again for every other approval that has the same value or component, with that approval's own software, runs and assumptions. A changed value is carried over only between vehicles under the same regulation, because it is tuned for them. A new version of a component is carried over to all: the same controller can be in a car and in a truck.
+
 ## After an extension
 
 Once the newest assessment of an update says that an extension was granted, its software is the approved one and new updates start from it. That changes what an update is compared with on paper. It does not change step 3: every run is still compared with the new software by the values it was driven with.

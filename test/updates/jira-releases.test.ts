@@ -76,12 +76,15 @@ describe('releases that are planned in Jira', () => {
     const [release] = await releases();
     // The one without a readable value cannot be part of any number.
     expect(release!.approvals[0]).toMatchObject({ updateIds: ['U-102'], kept: 5, runsNeeded: 9, withRequests: { issueKeys: ['KAN-3'], kept: 0, total: 10, runsNeeded: 20, conflicts: [] } });
+    // More runs take more days, so the last day to start comes earlier.
+    expect(release!.approvals[0]!.track).toMatchObject({ days: 2, startBy: '2026-12-09' });
+    expect(release!.approvals[0]!.withRequests!.track).toMatchObject({ days: 4, startBy: '2026-12-07' });
   });
 
   it('names a request that contradicts an update of the same release', async () => {
     await plan('U-102', DECEMBER);
     f.jira.write('Brake even later', 'Change the brake threshold from 1.2 s to 1.0 s.').fields.fixVersions = [DECEMBER];
-    expect((await releases())[0]!.approvals[0]!.withRequests).toEqual({ issueKeys: ['KAN-3'], kept: null, total: null, runsNeeded: null, conflicts: ['Brake threshold: 1.1 s in U-102, 1 s in KAN-3'] });
+    expect((await releases())[0]!.approvals[0]!.withRequests).toEqual({ issueKeys: ['KAN-3'], kept: null, total: null, runsNeeded: null, conflicts: ['Brake threshold: 1.1 s in U-102, 1 s in KAN-3'], track: null });
   });
 
   it('leaves out released versions, re-test tasks and work items that name no braking value', async () => {

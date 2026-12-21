@@ -62,8 +62,8 @@ describe('reading a change out of a work item', () => {
   });
 
   it('leaves out a value that stays as approved, and finds nothing in other text', () => {
-    expect(read('Brake threshold stays 1.2 s')).toEqual({ changes: [], unclear: [], warnings: [] });
-    expect(read('The new navigation map has 1.1 million roads.')).toEqual({ changes: [], unclear: [], warnings: [] });
+    expect(read('Brake threshold stays 1.2 s')).toEqual({ changes: [], unclear: [], warnings: [], startElsewhere: 0 });
+    expect(read('The new navigation map has 1.1 million roads.')).toEqual({ changes: [], unclear: [], warnings: [], startElsewhere: 0 });
   });
 
   it('tells the crossing threshold of a van from the other one', () => {

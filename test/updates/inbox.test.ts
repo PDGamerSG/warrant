@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { exampleApproval } from '../../src/approvals/example';
+import { exampleApproval, exampleTruck } from '../../src/approvals/example';
 import { createApproval } from '../../src/approvals/setup';
 import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
 import { loadSample } from '../../src/sample/loader';
@@ -68,5 +68,28 @@ describe('change requests nobody has assessed', () => {
     if (!made.ok) throw new Error('setup');
     f.jira.write('Brake earlier for cyclists', 'Change the crossing brake threshold from 1.0 s to 1.1 s.');
     expect(await found()).toMatchObject([{ names: ['Brake threshold, crossing: 1 s to 1.1 s'], answer: { kept: 10, total: 22, runsNeeded: 24 } }]);
+  });
+
+  it('are read against the approval that has the value the text starts from', async () => {
+    for (const draft of [exampleApproval(), exampleTruck()]) {
+      const made = await createApproval(f.deps, PLAN, draft, '2026-12-19', null);
+      if (!made.ok) throw new Error('setup');
+    }
+    // 2.0 s is the car's value. The van has 2.2 s and the truck 2.6 s.
+    f.jira.write('Warn earlier', 'Change the warning lead time from 2.0 s to 2.2 s.');
+    f.jira.write('Brake later', 'Change the brake threshold from 1.6 s to 1.5 s.');
+    expect(await found()).toMatchObject([
+      { names: ['Warning lead time: 2 s to 2.2 s'], answer: { approvalName: SAMPLE_CATALOG.approval.name, kept: 10, total: 10 } },
+      { names: ['Brake threshold: 1.6 s to 1.5 s'], answer: { approvalName: 'Sample N3 truck AEBS approval (fictional)', kept: 2, total: 7 } },
+    ]);
+  });
+
+  it('are read against the approval of their release, when the text fits several', async () => {
+    const made = await createApproval(f.deps, PLAN, exampleTruck(), '2026-12-19', null);
+    if (!made.ok) throw new Error('setup');
+    const version = { id: '7', name: '2027.01' };
+    f.jira.issues.find((i) => i.key === 'KAN-2')!.fields.fixVersions = [version];
+    f.jira.write('Warn earlier', 'Change the warning lead time to 2.3 s.').fields.fixVersions = [version];
+    expect(await found()).toMatchObject([{ answer: { approvalName: SAMPLE_CATALOG.approval.name } }]);
   });
 });

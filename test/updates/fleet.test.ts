@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { exampleApproval } from '../../src/approvals/example';
+import { exampleApproval, exampleTruck } from '../../src/approvals/example';
 import { createApproval } from '../../src/approvals/setup';
 import type { Catalog } from '../../src/approvals/catalog';
 import { SAMPLE_CATALOG } from '../../src/sample/aeb-sample';
@@ -69,6 +69,15 @@ describe('one change on every vehicle approval', () => {
     expect(reads).toHaveBeenCalledTimes(1);
     await saveRevision(f.deps, { updateId: wanted, baseRevision: 1, edits: { 'aeb.warn_lead_s': 2.9 } });
     expect(await fleetCheck(f.deps, SAMPLE_CATALOG, change({ 'aeb.warn_lead_s': 2.4 }))).toMatchObject([{ assessedAs: null }]);
+  });
+
+  it('carries a component to a truck, but never a value that was tuned for a car', async () => {
+    const made = await createApproval(f.deps, PLAN, exampleTruck(), '2026-12-19', null);
+    if (!made.ok) throw new Error('setup');
+    const onTruck = async (c: ReturnType<typeof change>) => (await fleetCheck(f.deps, SAMPLE_CATALOG, c)).find((r) => r.approvalId === made.approvalId)!;
+    // Both have a brake threshold, 1.2 s on the car and 1.6 s on the truck.
+    expect(await onTruck(change({ 'aeb.ttc_brake_s': 1.1 }))).toMatchObject({ found: 'not-there', missing: [], answer: null });
+    expect(await onTruck(change({ 'aeb.ttc_brake_s': 1.1 }, { 'aeb-ctrl': '7.3.0' }))).toMatchObject({ found: 'changes', missing: [], edits: {}, components: { 'aeb-ctrl': '7.3.0' }, answer: { kept: 0, total: 7, runsNeeded: 14 } });
   });
 
   it('works from the other side and leaves out approvals the viewer cannot open', async () => {

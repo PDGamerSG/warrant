@@ -32,6 +32,8 @@ export interface ReadChange {
   changes: FoundChange[];
   unclear: UnclearChange[];
   warnings: string[];
+  /** How many of the changes start, in the text, from another value than the approved one. */
+  startElsewhere: number;
 }
 
 type Names = Pick<Catalog, 'parameters' | 'components' | 'baseline'>;
@@ -194,6 +196,7 @@ export function readChange(text: string, catalog: Names): ReadChange {
 
   const changes: FoundChange[] = [];
   const warnings: string[] = [];
+  let startElsewhere = 0;
   for (const [item, uses] of seen) {
     const { kind, def } = item;
     const { key, label } = def;
@@ -215,12 +218,15 @@ export function readChange(text: string, catalog: Names): ReadChange {
       }
       changes.push({ kind, key, label, unit: unit ?? '', approved, to, quote: first.quote });
       const from = given.map((u) => u.value.from).find((v) => v !== undefined && v !== approved);
-      if (from !== undefined) warnings.push(`The request says ${label} is ${withUnit(from, unit)} today. The approved software has ${withUnit(approved, unit)}.`);
+      if (from !== undefined) {
+        startElsewhere += 1;
+        warnings.push(`The request says ${label} is ${withUnit(from, unit)} today. The approved software has ${withUnit(approved, unit)}.`);
+      }
     }
   }
   // A title such as "Lower the brake threshold" is settled by the sentence that says which one, and to what.
   const settled = new Set(changes.map((c) => c.key));
   const open = fitsSeveral.filter((f) => f.valued || !f.items.some((x) => settled.has(x.def.key))).map((f) => f.unclear);
   unclear.unshift(...new Map(open.map((u) => [`${u.label.toLowerCase()} ${u.why}`, u])).values());
-  return { changes, unclear, warnings };
+  return { changes, unclear, warnings, startElsewhere };
 }
