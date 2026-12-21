@@ -2,7 +2,7 @@
 // AEB values compared with the new build, the assumption used and the resolution
 // history. Built from the engine result, so a restricted case reveals nothing.
 
-import { checkResults, type EvaluateInput } from '../engine/evaluate';
+import { checkResults, evaluateUpdate, type EvaluateInput } from '../engine/evaluate';
 import { GROUP_LABEL, caseLabel, failedShareLimit, groupOfCase, regulationOf, type Regulation } from '../engine/regulation';
 import type {
   CaseResult,
@@ -74,6 +74,8 @@ export interface CaseDetail {
   thirdAttempt: { rule: string; sameInputFailed: number; sameInputPassed: number } | null;
   /** Failed runs holding the case that a reviewer can resolve. */
   resolvable: Array<{ runId: string; ref: string }>;
+  /** True when the test stays on hold even with every cause recorded, because two runs that count together failed. */
+  holdStays: boolean;
 }
 
 /** What each check asks for; timing and speed range differ between car and crossing targets (5.2.1 to 5.2.3). */
@@ -130,7 +132,7 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
     targetBuildId: target.id,
   };
   if (c.state === 'evidence-restricted') {
-    return { ...base, restricted: true, evidence: [], resolutions: [], thirdAttempt: null, resolvable: [] };
+    return { ...base, restricted: true, evidence: [], resolutions: [], thirdAttempt: null, resolvable: [], holdStays: false };
   }
 
   const units = new Map(input.parameters.map((p) => [p.key, p.unit]));
@@ -244,6 +246,11 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
         })
       : [];
 
+  const recorded = resolvable.map(({ runId }): Resolution => ({ id: `then-${runId}`, evidenceId: runId, kind: 'setup-fault', technicalServiceRef: '', note: '', reviewer: '', resolvedAt: '' }));
+  const holdStays =
+    resolvable.length > 0 &&
+    evaluateUpdate({ ...input, evidence: { ...input.evidence, resolutions: [...input.evidence.resolutions, ...recorded] } }).cases.find((x) => x.caseId === c.caseId)?.state === 'on-hold';
+
   const a = c.assumptionId ? input.evidence.assumptions.find((x) => x.id === c.assumptionId) : undefined;
   const unit = a ? units.get(a.parameter) : undefined;
 
@@ -266,6 +273,7 @@ function caseDetail(c: CaseResult, input: EvaluateInput): CaseDetail {
     resolutions,
     thirdAttempt,
     resolvable,
+    holdStays,
   };
 }
 

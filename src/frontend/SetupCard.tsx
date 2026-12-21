@@ -83,7 +83,7 @@ export function SetupCard({
   if (schema.state === 'ready' && space === 'none') {
     return updates.some((u) => u.stored) ? null : (
       <SectionMessage appearance="information" title="First, load the sample">
-        <Text>Choose a Jira space above. Warrant then offers to create two work items there, with a finished sample to try everything on.</Text>
+        <Text>Choose a Jira space above. Warrant then offers to create three work items there: two updates of a sample car, and a change request to try.</Text>
       </SectionMessage>
     );
   }

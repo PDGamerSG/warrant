@@ -74,6 +74,8 @@ export function UpdatePanel({
   const [review, setReview] = useState<UpdateReview | null>(null);
   /** Read after the answer, because it goes through every other update and vehicle. */
   const [around, setAround] = useState<Surroundings | null>(null);
+  /** Without that answer, the page must not look as if there were no conflict. */
+  const [aroundFailed, setAroundFailed] = useState(false);
   const [parameter, setParameter] = useState<string | null>(null);
   const [value, setValue] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -103,13 +105,14 @@ export function UpdatePanel({
         setReview(result);
         setReads((n) => n + 1);
         setValue(null);
+        setAroundFailed(false);
         // After starting over, the other updates are gone too.
         if (!result.stored) setAround(null);
         else {
           api
             .getSurroundings(updateId)
-            .then((r) => mine === latest.current && !failed(r) && setAround(r))
-            .catch(() => undefined);
+            .then((r) => mine === latest.current && (failed(r) ? setAroundFailed(true) : setAround(r)))
+            .catch(() => mine === latest.current && setAroundFailed(true));
         }
       }
     } catch (e) {
@@ -227,7 +230,7 @@ export function UpdatePanel({
             <Stack space="space.050">
               <Heading size="medium">
                 {trying && at
-                  ? `With ${trying}: ${at.supported} of ${total} tests still count, ${at.runsNeeded} new runs`
+                  ? `With ${trying}: ${at.supported} of ${total} tests still count, ${at.runsNeeded} new ${at.runsNeeded === 1 ? 'run' : 'runs'}`
                   : review.view.headline}
               </Heading>
               <Text>
@@ -264,7 +267,7 @@ export function UpdatePanel({
                   ? [
                       {
                         value: `${track.days} ${track.days === 1 ? 'day' : 'days'}`,
-                        label: `on the test track${track.days < track.all ? `, instead of ${track.all}` : ''}, at ${perDay} runs a day`,
+                        label: `on the test track${track.days < track.all ? `, instead of ${track.all}` : ''}, at ${perDay} ${perDay === 1 ? 'run' : 'runs'} a day`,
                       },
                     ]
                   : []),
@@ -280,6 +283,11 @@ export function UpdatePanel({
                 before it.
               </Text>
               {review.canEdit && <SectionMessageAction onClick={() => void rebase()}>Put this change on the newest software</SectionMessageAction>}
+            </SectionMessage>
+          )}
+          {aroundFailed && (
+            <SectionMessage appearance="warning" title="Other updates and vehicles could not be checked">
+              <Text>Whether this update fits into one release with the others is not known right now. Reload the page to check again.</Text>
             </SectionMessage>
           )}
           <ReleaseRisks risks={around?.risks ?? []} name={selected} onCheck={(other) => onRelease([selected, other])} />

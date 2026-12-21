@@ -62,7 +62,12 @@ export function Overview({
     );
   }
   if (rows.length === 0) {
-    return <Text>No update is loaded yet. Open Warrant and load the sample, or set up an approval.</Text>;
+    return (
+      <Stack space="space.200">
+        <Text>No update is tracked yet. Load the sample, or set up an approval and assess a change.</Text>
+        {release && <JiraWork spaceId={release.spaceId} onLook={setLook} />}
+      </Stack>
+    );
   }
 
   const open = rows.filter((r) => !r.settled).length;

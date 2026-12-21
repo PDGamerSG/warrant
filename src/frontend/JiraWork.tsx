@@ -3,11 +3,17 @@ import { Button, DynamicTable, Heading, Inline, Link, Lozenge, SectionMessage, S
 import type { ChangeRequest, JiraWork as Work, PlannedApproval } from '../updates/jira-work';
 import { api, failed, message } from './api';
 
+const runs = (n: number) => `${n} new ${n === 1 ? 'run' : 'runs'}`;
+
+/** Green when every test counts, yellow when some need runs, red when tests are lost only because updates ship together. */
 const counts = (kept: number, total: number, bad = false) => (
-  <Lozenge appearance={kept === total ? 'success' : bad ? 'removed' : 'inprogress'}>{`${kept} of ${total} still count`}</Lozenge>
+  <Lozenge appearance={kept === total ? 'success' : bad ? 'removed' : 'moved'}>{`${kept} of ${total} still count`}</Lozenge>
 );
 
-const together = (a: PlannedApproval) => (a.kept === null || a.total === null ? <Lozenge appearance="removed">No answer</Lozenge> : counts(a.kept, a.total, a.lost > 0));
+function Together({ a }: { a: PlannedApproval }) {
+  if (a.updateIds.length === 0) return <Text>Not assessed yet</Text>;
+  return a.kept === null || a.total === null ? <Lozenge appearance="removed">No answer</Lozenge> : counts(a.kept, a.total, a.lost > 0);
+}
 
 /** Days on the track, and the last day on which they can start. */
 function Track({ track }: { track: PlannedApproval['track'] }) {
@@ -21,16 +27,6 @@ function Track({ track }: { track: PlannedApproval['track'] }) {
       {track.startBy && (track.late ? <Lozenge appearance="removed">{`Too late: last start ${track.startBy}`}</Lozenge> : <Text>Start by {track.startBy}</Text>)}
     </Stack>
   );
-}
-
-/** What a release comes to with the changes nobody has assessed in the same car. */
-function inTheCarToo(w: NonNullable<PlannedApproval['withRequests']>, a: PlannedApproval, several: boolean): string {
-  const start = `${several ? `${a.approvalName}: ` : ''}With ${w.issueKeys.join(', ')} in the same car`;
-  if (w.kept === null) return `${start}, there is no answer. They contradict each other. ${w.conflicts.join('; ')}.`;
-  const left = w.kept === 0 ? `none of the ${w.total} tests still counts` : `${w.kept} of ${w.total} tests still count`;
-  const { track } = w;
-  const days = track && track.days > 0 ? ` That is ${track.days} ${track.days === 1 ? 'day' : 'days'} on the track${track.startBy ? (track.late ? `, and ${track.startBy}, the last day to start, has passed` : `, so driving has to start by ${track.startBy}`) : ''}.` : '';
-  return `${start}, ${left}: ${w.runsNeeded} new runs${a.runsNeeded === null ? '' : ` instead of ${a.runsNeeded}`}.${days}`;
 }
 
 /** What Jira knows and nobody told Warrant: change requests never assessed, and releases decided as one car would get them. */
@@ -86,8 +82,8 @@ function Requests({ requests }: { requests: ChangeRequest[] }) {
         <Heading size="medium">{requests.length > 0 ? `Change requests nobody has assessed (${requests.length})` : 'Change requests nobody has assessed'}</Heading>
         <Text>
           {requests.length > 0
-            ? 'Open work items that name a value or component of an approval. The answer is for each change alone. To track one, open it and choose Assess braking tests in its ••• menu.'
-            : 'None. No open work item names a braking value that Warrant does not know.'}
+            ? 'Work items that are open or planned for a release, and name a value or component of an approval. The answer is for each change alone. To track one, open it and choose Assess braking tests in its ••• menu.'
+            : 'None. No work item names a braking value that Warrant does not know.'}
         </Text>
       </Stack>
       {requests.length > 0 && (
@@ -130,7 +126,7 @@ function Requests({ requests }: { requests: ChangeRequest[] }) {
 
 function Releases({ work: { releases }, onLook }: { work: Work; onLook: (updateIds: string[]) => void }) {
   const rows = releases.flatMap((r) => r.approvals.map((a) => ({ release: r, a })));
-  const waiting = releases.filter((r) => r.notAssessed.length > 0);
+  const waiting = releases.filter((r) => r.notAssessed.some((n) => !n.answer));
   return (
     <Stack space="space.150">
       <Stack space="space.050">
@@ -151,59 +147,82 @@ function Releases({ work: { releases }, onLook }: { work: Work; onLook: (updateI
               { key: 'kept', content: 'Together' },
               { key: 'runs', content: 'New runs' },
               { key: 'track', content: 'On the track' },
-              { key: 'lost', content: 'Lost only together' },
+              { key: 'note', content: 'What to know' },
               { key: 'look', content: '' },
             ],
           }}
-          rows={rows.map(({ release, a }) => ({
-            key: `${release.id} ${a.approvalId}`,
-            cells: [
+          rows={rows.flatMap(({ release, a }) => {
+            const w = a.withRequests;
+            const all = w && `With ${w.issueKeys.join(', ')} in it`;
+            return [
               {
-                key: 'release',
-                content: (
-                  <Stack>
-                    <Text weight="medium">{release.name}</Text>
-                    <Text>{release.date ?? 'No date'}</Text>
-                  </Stack>
-                ),
+                key: `${release.id} ${a.approvalId}`,
+                cells: [
+                  {
+                    key: 'release',
+                    content: (
+                      <Stack>
+                        <Text weight="medium">{release.name}</Text>
+                        <Text>{release.date ?? 'No date'}</Text>
+                      </Stack>
+                    ),
+                  },
+                  {
+                    key: 'updates',
+                    content: (
+                      <Stack>
+                        <Text>{a.updateIds.join(', ') || 'None yet'}</Text>
+                        {release.approvals.length > 1 && <Text>{a.approvalName}</Text>}
+                      </Stack>
+                    ),
+                  },
+                  { key: 'kept', content: <Together a={a} /> },
+                  { key: 'runs', content: a.runsNeeded === null ? '—' : String(a.runsNeeded) },
+                  { key: 'track', content: <Track track={a.track} /> },
+                  { key: 'note', content: a.kept === null ? a.conflicts.join('; ') : a.lost > 0 ? `${a.lost} ${a.lost === 1 ? 'test counts' : 'tests count'} only while the updates ship apart` : '' },
+                  {
+                    key: 'look',
+                    content:
+                      a.updateIds.length > 1 ? (
+                        <Button appearance="subtle" onClick={() => onLook(a.updateIds)}>
+                          Show the tests
+                        </Button>
+                      ) : (
+                        ''
+                      ),
+                  },
+                ],
               },
-              {
-                key: 'updates',
-                content: (
-                  <Stack>
-                    <Text>{a.updateIds.join(', ')}</Text>
-                    {release.approvals.length > 1 && <Text>{a.approvalName}</Text>}
-                  </Stack>
-                ),
-              },
-              { key: 'kept', content: together(a) },
-              { key: 'runs', content: a.runsNeeded === null ? '—' : String(a.runsNeeded) },
-              { key: 'track', content: <Track track={a.track} /> },
-              { key: 'lost', content: a.kept === null ? a.conflicts.join('; ') : `${a.lost} ${a.lost === 1 ? 'test' : 'tests'}` },
-              {
-                key: 'look',
-                content:
-                  a.updateIds.length > 1 ? (
-                    <Button appearance="subtle" onClick={() => onLook(a.updateIds)}>
-                      Show the tests
-                    </Button>
-                  ) : (
-                    ''
-                  ),
-              },
-            ],
-          }))}
+              // The same car once the requests nobody has assessed are in it: a line of its own, because it is often the one that matters.
+              ...(w
+                ? [
+                    {
+                      key: `${release.id} ${a.approvalId} all`,
+                      cells: [
+                        { key: 'release', content: '' },
+                        { key: 'updates', content: <Text weight="medium">{all}</Text> },
+                        { key: 'kept', content: w.kept === null || w.total === null ? <Lozenge appearance="removed">No answer</Lozenge> : counts(w.kept, w.total, a.kept !== null && w.kept < a.kept) },
+                        { key: 'runs', content: w.runsNeeded === null ? '—' : <Text weight="medium">{String(w.runsNeeded)}</Text> },
+                        { key: 'track', content: <Track track={w.track} /> },
+                        {
+                          key: 'note',
+                          content: w.kept === null ? `They contradict each other. ${w.conflicts.join('; ')}` : a.runsNeeded !== null && w.runsNeeded !== null && w.runsNeeded > a.runsNeeded ? `${runs(w.runsNeeded)} instead of ${a.runsNeeded}` : 'Nobody has assessed it yet',
+                        },
+                        { key: 'look', content: '' },
+                      ],
+                    },
+                  ]
+                : []),
+            ];
+          })}
         />
       )}
       {waiting.length > 0 && (
-        <SectionMessage appearance="warning" title="These numbers leave out change requests nobody has assessed">
+        <SectionMessage appearance="warning" title="Some change requests in these releases cannot be decided yet">
           {waiting.map((r) => (
-            <Stack key={r.id}>
-              <Text>
-                {r.name} leaves out {r.notAssessed.map((n) => n.issueKey).join(', ')}.
-              </Text>
-              {r.approvals.map((a) => a.withRequests && <Text key={a.approvalId}>{inTheCarToo(a.withRequests, a, r.approvals.length > 1)}</Text>)}
-            </Stack>
+            <Text key={r.id}>
+              {r.name}: {r.notAssessed.filter((n) => !n.answer).map((n) => n.issueKey).join(', ')}. The new value is not clear from the text, so no number above includes it.
+            </Text>
           ))}
         </SectionMessage>
       )}

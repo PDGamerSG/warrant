@@ -1,11 +1,13 @@
 // Warrant as a step in a Jira automation rule: when a work item is created or its text
 // changes, read the change out of it and answer in a comment. No model reads anything here.
-// It says nothing on work items that name no braking value, so a rule can run on all of them.
+// It says nothing on work items that have nothing to do with braking, so a rule can run on all of
+// them. Where a text is close to emergency braking but names no value, it asks a person to look:
+// silence would read as "no test is affected".
 //
 // Everyone who can open the work item can read the comment. It therefore names tests and
 // numbers only: no lab report, and no other update the reader may not be allowed to see.
 
-import type { Catalog } from '../approvals/catalog';
+import type { Catalog, CatalogParameter } from '../approvals/catalog';
 import { applyChange } from '../engine/revision';
 import { digestOf } from '../records/digest';
 import { writtenByWarrant } from '../jira/issues';
@@ -19,7 +21,7 @@ import { restsOnAssumptions, type TrialView } from './trial';
 import { catalogsInUse, changeIn, readWorkItem, tryChange } from './work-item';
 
 export interface RuleStepAnswer {
-  status: 'answered' | 'value-needed' | 'no-braking-change' | 'tracked';
+  status: 'answered' | 'value-needed' | 'look-needed' | 'no-braking-change' | 'tracked';
   /** One sentence, for a later step of the rule. */
   headline: string;
   newRuns: number;
@@ -61,21 +63,52 @@ function answerLines({ catalog, read }: Fit, trial: TrialView): string[] {
 const whyUnclear = ({ read }: Fit): string =>
   read.unclear.map(({ label, why }) => (why.startsWith('This fits ') ? `“${label.toLowerCase()}” fits ${why.slice('This fits '.length)}` : `${label}: ${why}`)).join(' ');
 
+/** A change that would be read: the approved value and one a little lower. */
+function exampleChange({ label, unit, tryable }: CatalogParameter, approved: number): string {
+  const step = tryable?.step ?? 0.1;
+  const next = Number((approved - step * (step < 0.1 ? 2 : 1)).toFixed(3));
+  return `${label.toLowerCase()} from ${withUnit(approved, unit)} to ${withUnit(next, unit)}`;
+}
+
 /** What to write so that the value can be read, with the first unclear value as the example. */
 function valueNeeded(fits: Fit[]): string[] {
   const named = (label: string, words: string) => [label, label.split(',')[0]!].some((l) => l.toLowerCase() === words.toLowerCase());
   const [example] = fits.flatMap(({ catalog, read }) =>
     catalog.parameters.flatMap((p) => {
       const approved = catalog.baseline.parameters[p.key];
-      if (!p.tryable || typeof approved !== 'number' || !read.unclear.some((u) => named(p.label, u.label))) return [];
-      const next = Number((approved - p.tryable.step * (p.tryable.step < 0.1 ? 2 : 1)).toFixed(3));
-      return [`${p.label.toLowerCase()} from ${withUnit(approved, p.unit)} to ${withUnit(next, p.unit)}`];
+      return p.tryable && typeof approved === 'number' && read.unclear.some((u) => named(p.label, u.label)) ? [exampleChange(p, approved)] : [];
     }),
   );
   return [
     'Warrant: this text names a braking value, but no new value that can be read with certainty.',
     ...fits.map((f) => `${f.catalog.approval.name}: ${whyUnclear(f)}`),
     ...(example ? [`Write the new value, such as “${example}”, and Warrant can say which braking tests still count.`] : []),
+  ];
+}
+
+const BRAKING = /\b(AEBS?|emergency[- ]brak(?:ing|es?)|(?:autonomous|automatic) braking)\b/i;
+const SENSOR = /\b((?:camera|radar|lidar)(?:\s+(?:software|firmware))?)\b/i;
+const SOFTWARE = /\b(?:software|firmware|calibrat\w*|over[- ]the[- ]air)\b/i;
+
+/** The words that bring a text close to emergency braking, or null. A sensor counts only together with its software. */
+function closeToBraking(text: string): string | null {
+  const word = BRAKING.exec(text)?.[1] ?? (SOFTWARE.test(text) ? SENSOR.exec(text)?.[1] : undefined);
+  return word ? (/^aeb/i.test(word) ? word.toUpperCase() : word.toLowerCase()) : null;
+}
+
+const nextMinor = (version: string) => version.replace(/^(\D*\d+\.)(\d+)/, (_, major: string, minor: string) => `${major}${Number(minor) + 1}`);
+
+/** Asks a person to look, with a value and a component of the approval as examples of what can be read. */
+function lookNeeded(word: string, { parameters, components, baseline }: Catalog): string[] {
+  const value = parameters.find((p) => p.tryable && typeof baseline.parameters[p.key] === 'number');
+  const part = components.find((c) => c.influences === null || c.influences.length > 0);
+  const examples = [
+    value ? exampleChange(value, baseline.parameters[value.key] as number) : null,
+    part ? `${part.label.toLowerCase()} from ${baseline.components[part.key]} to ${nextMinor(baseline.components[part.key]!)}` : null,
+  ].flatMap((e) => (e ? [`“${e}”`] : []));
+  return [
+    `Warrant: this text speaks of ${word}, and braking tests can depend on that. It names no value or component of an approval, so Warrant cannot say which tests still count.`,
+    `If braking software changes, write what changes, such as ${examples.join(' or ')}. If not, nothing is needed.`,
   ];
 }
 
@@ -101,7 +134,8 @@ export async function ruleStep(deps: AccessDeps, issueIdOrKey: string): Promise<
 
   const text = await deps.jira.readText(item.issue.id);
   const words = `${text?.summary ?? ''}\n${text?.text ?? ''}`;
-  const fits = (await catalogsInUse(deps)).map((catalog): Fit => ({ catalog, read: readForBraking(words, catalog) }));
+  const catalogs = await catalogsInUse(deps);
+  const fits = catalogs.map((catalog): Fit => ({ catalog, read: readForBraking(words, catalog) }));
   const readable = fits.filter((f) => f.read.changes.length > 0 && f.read.unclear.length === 0);
   // A text that says where the value starts is about the vehicles that have that value.
   const meant = readable.filter((f) => f.read.startElsewhere === 0);
@@ -122,6 +156,11 @@ export async function ruleStep(deps: AccessDeps, issueIdOrKey: string): Promise<
   if (unclear.length > 0) {
     const lines = valueNeeded(unclear);
     return { status: 'value-needed', headline: 'This work item names a braking value, but not its new value.', newRuns: 0, commented: await commentOnce(deps, item.issue.id, lines) };
+  }
+  const word = closeToBraking(words);
+  if (word && catalogs[0]) {
+    const headline = 'This work item can touch emergency braking, but names no value or component of an approval.';
+    return { status: 'look-needed', headline, newRuns: 0, commented: await commentOnce(deps, item.issue.id, lookNeeded(word, catalogs[0])) };
   }
   return { status: 'no-braking-change', headline: 'This work item names no braking value of an approval.', newRuns: 0, commented: false };
 }

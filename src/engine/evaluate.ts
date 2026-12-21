@@ -356,9 +356,10 @@ function decide(
     }
     return 'assumption-baseline-mismatch';
   };
-  const reasons = entries.filter((e) => e.passed && !e.resolution).map(reasonFor);
-  const reason = REASON_ORDER.find((r) => reasons.includes(r)) ?? 'no-compatible-evidence';
-  return { state: 'needs-evidence', reason, citedEvidence: [] };
+  const reasons = entries.filter((e) => e.passed && !e.resolution).map((e) => ({ id: e.id, reason: reasonFor(e) }));
+  const reason = REASON_ORDER.find((r) => reasons.some((x) => x.reason === r)) ?? 'no-compatible-evidence';
+  // One run is there already. Naming it says why one more is enough.
+  return { state: 'needs-evidence', reason, citedEvidence: reason === 'second-run-needed' ? reasons.filter((x) => x.reason === reason).slice(0, 1).map((x) => x.id) : [] };
 }
 
 function evaluateCase(c: TestCase, input: EvaluateInput, influences: Influences): CaseResult {
