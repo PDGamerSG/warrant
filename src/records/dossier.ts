@@ -132,10 +132,10 @@ export function toDossier({ record, catalog, issueKey, summary, assumptions, sig
     { kind: 'text', text: `Reason given: ${answers.rationale}` },
 
     heading('Hardware and software that influence braking'),
-    { kind: 'text', text: `What the approval runs were driven with, and what the new software has. The UN's Consolidated Resolution R.E.3 (Annex 7, paragraph 3) describes such a list for test reports.` },
+    { kind: 'text', text: `Every value and version, also those that stay the same. The UN's Consolidated Resolution R.E.3 (Annex 7, paragraph 3) describes such a list for test reports.` },
     {
       kind: 'table',
-      head: ['Value or component', 'Approval runs', 'New software', 'Matters to'],
+      head: ['Value or component', 'Approved', 'New', 'Matters to'],
       widths: [0.36, 0.16, 0.2, 0.28],
       rows: software.filter(({ def }) => matters(def)).map(({ def, was, is }) => [def.label, was, is === was ? 'the same' : is, affectsWhat(groups, def)]),
     },
