@@ -396,7 +396,8 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
         cases: together.total,
         newRunsNeeded: together.runsNeeded,
         casesOnHold: together.onHold,
-        casesThatLoseEvidenceOnlyTogether: parts.length > 1 ? together.lost.map((c) => ({ case: c.caseLabel, why: c.why })) : [],
+        // One update alone loses nothing by shipping together, and saying so only confuses.
+        ...(parts.length > 1 && { casesThatLoseEvidenceOnlyTogether: together.lost.map((c) => ({ case: c.caseLabel, why: c.why })) }),
       },
     }),
     ...(release && notAssessedIn(release)),

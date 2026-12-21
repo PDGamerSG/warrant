@@ -220,6 +220,7 @@ export function readChange(text: string, catalog: Names): ReadChange {
   }
   // A title such as "Lower the brake threshold" is settled by the sentence that says which one, and to what.
   const settled = new Set(changes.map((c) => c.key));
-  unclear.unshift(...fitsSeveral.filter((f) => f.valued || !f.items.some((x) => settled.has(x.def.key))).map((f) => f.unclear));
+  const open = fitsSeveral.filter((f) => f.valued || !f.items.some((x) => settled.has(x.def.key))).map((f) => f.unclear);
+  unclear.unshift(...new Map(open.map((u) => [`${u.label.toLowerCase()} ${u.why}`, u])).values());
   return { changes, unclear, warnings };
 }

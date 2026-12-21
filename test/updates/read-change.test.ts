@@ -89,6 +89,10 @@ describe('a name that fits two values', () => {
     expect(van('Lower the brake threshold\nChange the brake threshold, cars from 1.3 s to 1.2 s.')).toMatchObject({ changes: [{ key: 'aeb.car_ttc_s', to: 1.2 }], unclear: [] });
   });
 
+  it('is asked about once, however often the text says it', () => {
+    expect(van('The brake threshold needs a new value.\nThe team will say which brake threshold.').unclear).toHaveLength(1);
+  });
+
   it('stays unclear when it comes with a value of its own, or when nothing settles it', () => {
     expect(van('Set the brake threshold to 1.1 s.\nChange the brake threshold, cars from 1.3 s to 1.2 s.').unclear).toHaveLength(1);
     expect(van('Lower the brake threshold\nWarning lead time 2.4 s.').unclear).toHaveLength(1);
