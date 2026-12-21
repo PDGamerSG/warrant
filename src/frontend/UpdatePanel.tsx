@@ -406,7 +406,7 @@ export function UpdatePanel({
             </TabPanel>
             <TabPanel>
               <Box xcss={panel}>
-                <ModeledCases caseIds={review.view.rows.map((row) => row.caseId)} />
+                <ModeledCases cases={review.approval.cases} />
               </Box>
             </TabPanel>
           </Tabs>
@@ -418,7 +418,7 @@ export function UpdatePanel({
             </Text>
           ) : (
             <Text>
-              Assessed against {review.approval.name}. The tests and the limits come from UN R152. Warrant supports the reviewer's
+              Assessed against {review.approval.name}. The tests and the limits come from {review.approval.regulation}. Warrant supports the reviewer's
               decision; it does not approve anything.
             </Text>
           )}

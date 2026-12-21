@@ -50,7 +50,7 @@ modules:
     - key: warrant-evidence-gate
       name: Braking-test evidence is complete (Warrant)
       description: >-
-        Lets a software update move on only when every UN R152 test still counts and its UN R156 assessment is
+        Lets a software update move on only when every braking test still counts and its UN R156 assessment is
         current, and a re-test task only when its test is closed. Other work items always pass.
       function: evidence-gate
       projectTypes:
@@ -74,7 +74,7 @@ modules:
       name: Warrant
       icon: resource:icons;warrant.svg
       description: >-
-        Answers which UN R152 braking tests still count after a vehicle software change, tries other values, and creates
+        Answers which braking approval tests still count after a vehicle software change, tries other values, and creates
         the re-test tasks in Jira once you confirm.
       prompt: resource:agent;prompt.txt
       conversationStarters:
@@ -137,7 +137,7 @@ modules:
       function: fn-rule-step
       actionVerb: CREATE
       description: >-
-        Reads the software change in a work item and comments which UN R152 braking tests still count. Writes nothing when no
+        Reads the software change in a work item and comments which braking approval tests still count. Writes nothing when no
         braking value is named.
       config:
         resource: rule-step
@@ -174,7 +174,7 @@ modules:
       function: fn-list-updates
       actionVerb: GET
       description: >-
-        Lists the vehicle software updates the user can open, with the Jira issue, changed values, UN R152 tests that still
+        Lists the vehicle software updates the user can open, with the Jira issue, changed values, braking tests that still
         count and new runs needed, and the change requests in Jira that nobody has assessed. Use it first when no update is named.
       inputs: {}
     - key: get-update-evidence
@@ -182,7 +182,7 @@ modules:
       function: fn-update-evidence
       actionVerb: GET
       description: >-
-        Returns the state of every UN R152 braking test of an update's current revision: still counts, needs new
+        Returns the state of every UN R152 or R131 braking test of an update's current revision: still counts, needs new
         runs or on hold, with the reason, lab reports, assumption and re-test task.
       inputs:
         update:
@@ -195,7 +195,7 @@ modules:
       function: fn-explain-case
       actionVerb: GET
       description: >-
-        Explains one UN R152 test for an update: every run considered, how its calibration differs from the new build,
+        Explains one braking test for an update: every run considered, how its calibration differs from the new build,
         failed checks with measured values, the assumption and any resolutions.
       inputs:
         update:
@@ -296,7 +296,7 @@ modules:
       actionVerb: GET
       description: >-
         Answers for a software change that is not tracked yet. Reads it from the text of a Jira work item, the open one by
-        default, or from the user's words, and returns which UN R152 tests still count. Saves nothing.
+        default, or from the user's words, and returns which braking tests still count. Saves nothing.
       inputs:
         workItem:
           title: Work item
@@ -508,10 +508,11 @@ app:
   id: ari:cloud:ecosystem::app/c8ac5a78-a821-4dc5-b195-cfe1f26e3856
   rovo:
     tag: warrant
-    description: Says which UN R152 braking tests still count after a vehicle software update
+    description: Says which UN R152 and R131 braking tests still count after a vehicle software update
     keywords:
       - braking-tests
       - un-r152
+      - un-r131
       - un-r156
       - software-update
 permissions:

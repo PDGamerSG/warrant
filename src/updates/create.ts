@@ -53,6 +53,7 @@ export async function createUpdate(
         updateId,
         summary: request.title,
         approvalName: catalog.approval.name,
+        regulation: catalog.approval.regulation,
         changes: changeLines(catalog, change),
         ...(request.combines && { combines: request.combines }),
         sample: approvalId === SAMPLE_APPROVAL_ID,

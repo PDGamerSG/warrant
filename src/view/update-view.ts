@@ -3,7 +3,7 @@
 
 import { influencesGroup, type EvaluateInput } from '../engine/evaluate';
 import { failedShares, runsNeeded } from '../engine/effort';
-import { ALL_GROUPS, GROUP_LABEL, caseLabel } from '../engine/regulation';
+import { GROUP_LABEL, REGULATIONS, caseLabel, type Regulation } from '../engine/regulation';
 import { type CaseResult, type CaseState, type NeedsEvidenceReason, type UpdateResult } from '../engine/types';
 import { withUnit } from './format';
 
@@ -16,8 +16,7 @@ export const STATE_LABEL: Record<CaseState, string> = {
   'unable-to-verify': 'Unable to verify',
 };
 
-const REASON_TEXT: Record<NeedsEvidenceReason, string> = {
-  'second-run-needed': 'Only one passing run matches the new build; R152 6.10 needs two.',
+const REASON_TEXT: Record<Exclude<NeedsEvidenceReason, 'second-run-needed'>, string> = {
   'passes-before-failure': 'The passing runs were driven before a failure that was not a test-setup fault.',
   'failed-on-new-values': 'A run on the new values failed, so the assumption no longer covers this test.',
   'assumption-has-failures': "The assumption's range also contains failed runs.",
@@ -64,7 +63,7 @@ export interface UpdateView {
   rows: UpdateViewRow[];
 }
 
-function why(c: CaseResult, assumptionParam?: string): string {
+function why(c: CaseResult, regulation: Regulation, assumptionParam?: string): string {
   switch (c.state) {
     case 'carried-forward':
       return c.citedEvidence.length === 1
@@ -73,10 +72,12 @@ function why(c: CaseResult, assumptionParam?: string): string {
     case 'carried-forward-under-assumption':
       return `Two passing runs; the change to ${assumptionParam ?? 'one value'} is covered by assumption ${c.assumptionId}.`;
     case 'needs-evidence':
-      return REASON_TEXT[c.reason ?? 'no-compatible-evidence'];
+      return c.reason === 'second-run-needed'
+        ? `Only one passing run matches the new build; ${regulation.short} ${regulation.twoRuns} needs two.`
+        : REASON_TEXT[c.reason ?? 'no-compatible-evidence'];
     case 'on-hold':
       return c.holdReason === 'failed-twice'
-        ? 'Two runs that count for this test failed; R152 6.10.1 allows one repeat.'
+        ? `Two runs that count for this test failed; ${regulation.short} ${regulation.share} allows one repeat.`
         : 'A run that counts for this test failed and its cause is not documented.';
     case 'evidence-restricted':
       return "You can't open some of the evidence for this test.";
@@ -112,30 +113,28 @@ function headline(result: UpdateResult, supported: number): string {
   return `${supported} of ${total} tests still count: ${work}${held > 0 ? `; ${held} on hold` : ''}`;
 }
 
-/** Failed runs against the share R152 6.10.1 allows in each test group, once there are any. */
-function failedRuns(result: UpdateResult): UpdateView['failedRuns'] {
+/** Failed runs against the share the regulation allows in each test group, once there are any. */
+function failedRuns(result: UpdateResult, { short, share, moreRuns }: Regulation): UpdateView['failedRuns'] {
   const shares = failedShares(result.runCounts ?? {});
   if (shares.length === 0) return null;
   return {
     text: shares
       .map(
         (s) =>
-          `${s.failed} of ${s.performed} ${GROUP_LABEL[s.group]} runs failed (${s.percent.toFixed(1)}%). R152 6.10.1 allows at most ${s.limit}%, resolved failures included.`,
+          `${s.failed} of ${s.performed} ${GROUP_LABEL[s.group]} runs failed (${s.percent.toFixed(1)}%). ${short} ${share} allows at most ${s.limit}%, resolved failures included.${moreRuns && s.group === 'pedestrian' && s.performed < 10 ? ` With fewer than 10 runs in this group, more may be driven to reach 10 (${moreRuns}).` : ''}`,
       )
       .join(' '),
     aboveLimit: shares.some((s) => s.aboveLimit),
   };
 }
 
-/** For each test group of the regulation: whether an item influences it. */
-const affected = (influences: string[] | null) => ALL_GROUPS.map((g) => influencesGroup(influences, g));
-
-function declaredScope(influences: string[] | null): string {
-  const groups = ALL_GROUPS.filter((_, i) => affected(influences)[i]).map((g) => GROUP_LABEL[g]);
+function declaredScope(influences: string[] | null, { groups: all }: Regulation): string {
+  const groups = all.filter((g) => influencesGroup(influences, g)).map((g) => GROUP_LABEL[g]);
   return groups.length === 0 ? 'declared not to affect braking' : `declared to affect only ${groups.join(' and ')} tests`;
 }
 
 export function toUpdateView(result: UpdateResult, input: EvaluateInput): UpdateView {
+  const regulation = REGULATIONS[input.approval.regulation];
   const units = new Map(input.parameters.map((p) => [p.key, p.unit]));
   const labels = new Map([...input.parameters, ...input.components].map((d) => [d.key, d.label]));
   const changed = new Set([...result.changedParameters, ...result.changedComponents]);
@@ -161,7 +160,7 @@ export function toUpdateView(result: UpdateResult, input: EvaluateInput): Update
       caseLabel: tc ? caseLabel(tc) : c.caseId,
       state: c.state,
       stateLabel: STATE_LABEL[c.state],
-      why: why(c, a ? (labels.get(a.parameter) ?? a.parameter).toLowerCase() : undefined),
+      why: why(c, regulation, a ? (labels.get(a.parameter) ?? a.parameter).toLowerCase() : undefined),
       nextAction: nextAction(c),
       cited,
       ...(a && {
@@ -189,12 +188,12 @@ export function toUpdateView(result: UpdateResult, input: EvaluateInput): Update
     summary: parts.join(' · '),
     noImpactIdentified: result.noImpactIdentified,
     activationRangeChanged: result.activationRangeChanged,
-    failedRuns: failedRuns(result),
+    failedRuns: failedRuns(result, regulation),
     declarations: [...input.parameters, ...input.components]
-      .filter((d) => changed.has(d.key) && !affected(d.influences).every(Boolean))
+      .filter((d) => changed.has(d.key) && !regulation.groups.every((g) => influencesGroup(d.influences, g)))
       .map((d) => ({
         item: d.label,
-        says: declaredScope(d.influences),
+        says: declaredScope(d.influences, regulation),
         by: d.declaration?.by ?? 'nobody on record',
         date: d.declaration?.date ?? '—',
         basis: d.declaration?.basis ?? 'No basis recorded.',

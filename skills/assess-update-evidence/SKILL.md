@@ -1,12 +1,12 @@
 ---
 name: assess-update-evidence
-description: Assess which UN R152 emergency-braking approval tests still support a vehicle software update, which tests need new runs, and how another calibration value would change that. Use when someone asks about an AEB calibration change, carried-forward braking tests, re-tests for an update such as U-102, or the evidence behind a UN R156 update assessment.
+description: Assess which emergency-braking approval tests (UN R152 for cars and vans, UN R131 for trucks and buses) still support a vehicle software update, which tests need new runs, and how another calibration value would change that. Use when someone asks about an AEB calibration change, carried-forward braking tests, re-tests for an update such as U-102, or the evidence behind a UN R156 update assessment.
 allowed-tools: list-updates get-update-evidence explain-case preview-parameter-change map-parameter-evidence get-test-plan compare-ways check-release assess-change
 ---
 
 # Assess update evidence
 
-Warrant decides, per UN R152 test, whether existing approval runs still support a new software build. The tools are read-only and compute every state. Report what they return.
+Warrant decides, per test of UN R152 or UN R131, whether existing approval runs still support a new software build. The tools are read-only and compute every state. Report what they return.
 
 ## Steps
 

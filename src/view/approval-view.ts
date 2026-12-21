@@ -3,16 +3,19 @@
 import type { ApprovedSoftware } from '../approvals/approved';
 import type { Catalog, Tryable } from '../approvals/catalog';
 import { influencesGroup } from '../engine/evaluate';
-import { ALL_GROUPS, GROUP_LABEL, groupOfCase } from '../engine/regulation';
+import { ALL_GROUPS, GROUP_LABEL, REGULATIONS, groupOfCase } from '../engine/regulation';
 import { changeOf } from '../updates/change-of';
 import { changeText } from '../updates/describe';
-import type { ComponentDef } from '../engine/types';
+import type { ComponentDef, RegulationName, TestGroup, VehicleCategory } from '../engine/types';
 import { listed, withUnit } from './format';
 
 export interface ApprovalView {
   id: string;
   name: string;
-  category: 'M1' | 'N1';
+  regulation: RegulationName;
+  category: VehicleCategory;
+  /** The highest speed of the vehicle, km/h, where the tests depend on it. */
+  maxDesignSpeed: number | null;
   groups: string[];
   vehicleVariant: string;
   testPlanRevision: string;
@@ -28,19 +31,22 @@ export interface ApprovalView {
   others: Array<{ label: string; approved: string; affects: string }>;
 }
 
-function affects({ influences, regulations = [] }: Pick<ComponentDef, 'influences' | 'regulations'>): string {
-  const groups = ALL_GROUPS.filter((g) => influencesGroup(influences, g));
-  const tests = groups.length === ALL_GROUPS.length ? 'every braking test' : groups.length === 0 ? 'no braking test' : `${groups.map((g) => GROUP_LABEL[g]).join(' and ')} tests`;
+function affectsWhat(all: readonly TestGroup[], { influences, regulations = [] }: Pick<ComponentDef, 'influences' | 'regulations'>): string {
+  const groups = all.filter((g) => influencesGroup(influences, g));
+  const tests = groups.length === all.length ? 'every braking test' : groups.length === 0 ? 'no braking test' : `${groups.map((g) => GROUP_LABEL[g]).join(' and ')} tests`;
   return regulations.length > 0 ? `${tests}; also serves ${listed(regulations)}` : tests;
 }
 
 export function toApprovalView(catalog: Catalog): ApprovalView {
   const { approval, baseline, parameters, components, runs } = catalog;
   const used = new Set(approval.cases.map(groupOfCase));
+  const affects = (item: Pick<ComponentDef, 'influences' | 'regulations'>) => affectsWhat(REGULATIONS[approval.regulation].groups, item);
   return {
     id: approval.id,
     name: approval.name,
+    regulation: approval.regulation,
     category: approval.cases[0]?.category ?? 'M1',
+    maxDesignSpeed: approval.maxDesignSpeed ?? null,
     groups: ALL_GROUPS.filter((g) => used.has(g)).map((g) => GROUP_LABEL[g]),
     vehicleVariant: approval.vehicleVariant,
     testPlanRevision: approval.testPlanRevision,

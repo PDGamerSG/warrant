@@ -3,7 +3,7 @@
 // before anything is stored, and a stored approval never changes.
 
 import { evaluateUpdate } from '../engine/evaluate';
-import { ALL_GROUPS, caseLabel, casesFor } from '../engine/regulation';
+import { caseLabel, casesFor, regulationOf, type Regulation } from '../engine/regulation';
 import { AEB, type Build, type ComponentDef, type MeasuredAs, type ParamValue, type TestGroup, type VehicleCategory } from '../engine/types';
 import { parseRunRows } from '../evidence/run-row';
 import { isRealDate, parseTable, type TableRow } from '../evidence/table';
@@ -39,6 +39,10 @@ export interface ApprovalDraft {
   /** The approval number on the certificate, if it may be stored here. */
   approvalNumber: string;
   category: VehicleCategory;
+  /** The highest speed the vehicle can go, km/h. Only trucks and buses need it. */
+  maxSpeed?: string;
+  /** Whether a truck or bus was tested with the driver only as well. */
+  runningOrder?: boolean;
   groups: TestGroup[];
   vehicleVariant: string;
   testPlanRevision: string;
@@ -62,6 +66,8 @@ export type CheckedApproval = { ok: true; catalog: Catalog; check: ApprovalCheck
 
 const MEASURED: Record<string, MeasuredAs | undefined> = { brake_start: 'brake-start', warning: 'warning' };
 
+export const CATEGORIES: VehicleCategory[] = ['M1', 'N1', 'heavy', 'light-other', 'light-hydraulic', 'light-derived'];
+
 const KEY = /^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/;
 const BUILD = /^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$/;
 export const VERSION = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$/;
@@ -78,28 +84,28 @@ export function roundStep(lo: number, hi: number): number {
 }
 
 /** "yes", "no", or the test groups an item affects, such as "pedestrian; bicycle". */
-function influencesOf(text: string): string[] | null {
+function influencesOf(text: string, all: readonly TestGroup[]): string[] | null {
   const t = text.toLowerCase();
   if (t === 'yes') return [AEB];
   if (t === 'no') return [];
   const named = t.split(/[;/+ ]+/).filter(Boolean);
-  const groups = ALL_GROUPS.filter((g) => named.includes(g) || named.includes(`${g}s`));
+  const groups = all.filter((g) => named.includes(g) || named.includes(`${g}s`));
   if (named.length === 0 || groups.length !== named.length) return null;
-  return groups.length === ALL_GROUPS.length ? [AEB] : groups.map((g) => `${AEB}.${g}`);
+  return groups.length === all.length ? [AEB] : groups.map((g) => `${AEB}.${g}`);
 }
 
 /** "R79; UN R13-H" as names in one spelling. Null when a part does not look like a regulation. */
-function regulationsOf(text: string): string[] | null {
+function regulationsOf(text: string, own: string): string[] | null {
   const names = text.split(/[;|]+/).map((n) => n.trim().replace(/\s+/g, ' ')).filter(Boolean);
   if (names.length > 12 || names.some((n) => !/^[A-Za-z0-9][A-Za-z0-9 ./()-]{1,39}$/.test(n))) return null;
-  return [...new Set(names.map((n) => n.replace(/^(?:UN(?:ECE)?\s*)?(?:R|Regulation No\.?)\s*(\d+(?:-[A-Z])?)$/i, (_, no: string) => `UN R${no.toUpperCase()}`)))].filter((n) => n !== 'UN R152');
+  return [...new Set(names.map((n) => n.replace(/^(?:UN(?:ECE)?\s*)?(?:R|Regulation No\.?)\s*(\d+(?:-[A-Z])?)$/i, (_, no: string) => `UN R${no.toUpperCase()}`)))].filter((n) => n !== own);
 }
 
 type Item =
   | { kind: 'value'; def: CatalogParameter; value: ParamValue }
   | { kind: 'component'; def: ComponentDef; value: string };
 
-function parseItem(row: TableRow<Column>, today: string): { ok: true; item: Item } | { ok: false; errors: string[] } {
+function parseItem(row: TableRow<Column>, today: string, regulation: Regulation): { ok: true; item: Item } | { ok: false; errors: string[] } {
   const v = row.value;
   const errors: string[] = [];
   const number = (c: Column): number | null => {
@@ -117,8 +123,8 @@ function parseItem(row: TableRow<Column>, today: string): { ok: true; item: Item
   if (!label || label.length > 60) errors.push('label: required, at most 60 characters.');
   const unit = v('unit').slice(0, 12);
 
-  const influences = influencesOf(v('affects'));
-  if (!influences) errors.push(`affects: expected yes, no, or the test groups car, pedestrian, bicycle, got "${v('affects')}".`);
+  const influences = influencesOf(v('affects'), regulation.groups);
+  if (!influences) errors.push(`affects: expected yes, no, or the test groups ${regulation.groups.join(', ')}, got "${v('affects')}".`);
   const everything = influences?.includes(AEB) ?? true;
   // Saying that something does not matter hides an impact if it is wrong, so it needs a name behind it.
   const by = v('declared_by').slice(0, 120);
@@ -129,7 +135,7 @@ function parseItem(row: TableRow<Column>, today: string): { ok: true; item: Item
     if (!isRealDate(date) || date > today) errors.push('declared_on: give the date of that declaration as YYYY-MM-DD, not in the future.');
     if (basis.length < 5) errors.push('basis: say what that declaration rests on.');
   }
-  const regulations = regulationsOf(v('also_serves'));
+  const regulations = regulationsOf(v('also_serves'), regulation.name);
   if (!regulations) errors.push(`also_serves: expected regulations such as "R79; R13-H", got "${v('also_serves')}".`);
   const common = {
     key,
@@ -190,9 +196,15 @@ export function checkApproval(input: unknown, today: string, id = 'A-0'): Checke
 
   const name = words(d.name, 120);
   if (name.length < 3) errors.push('Give the approval a name of at least 3 characters.');
-  const category = d.category === 'M1' || d.category === 'N1' ? d.category : null;
+  const category = CATEGORIES.find((c) => c === d.category) ?? null;
   if (!category) errors.push('Choose the vehicle category.');
-  const groups = ALL_GROUPS.filter((g) => Array.isArray(d.groups) && d.groups.includes(g));
+  const regulation = regulationOf(category ?? 'M1');
+  const heavy = regulation.name === 'UN R131';
+  const maxSpeed = heavy ? Number(words(d.maxSpeed, 5) || NaN) : undefined;
+  if (maxSpeed !== undefined && !(Number.isInteger(maxSpeed) && maxSpeed >= 50 && maxSpeed <= 130)) {
+    errors.push('Give the highest speed of the vehicle in km/h, a whole number from 50 to 130. The tests of UN R131 end there.');
+  }
+  const groups = regulation.groups.filter((g) => Array.isArray(d.groups) && d.groups.includes(g));
   if (groups.length === 0) errors.push('Choose at least one test group.');
   const vehicleVariant = words(d.vehicleVariant, 128);
   if (!vehicleVariant) errors.push('Give the vehicle variant, as the test runs name it.');
@@ -215,7 +227,7 @@ export function checkApproval(input: unknown, today: string, id = 'A-0'): Checke
   else {
     const keys = new Set<string>();
     for (const row of table.rows) {
-      const parsed = parseItem(row, today);
+      const parsed = parseItem(row, today, regulation);
       if (!parsed.ok) {
         errors.push(...parsed.errors.map((e) => `Software values, row ${row.line}, ${e}`));
         continue;
@@ -241,7 +253,7 @@ export function checkApproval(input: unknown, today: string, id = 'A-0'): Checke
     parameters: Object.fromEntries(values.map((i) => [i.def.key, i.value])),
     components: Object.fromEntries(components.map((i) => [i.def.key, i.value])),
   };
-  const cases = casesFor(category, groups);
+  const cases = casesFor(category, groups, { maxSpeed, runningOrder: d.runningOrder === true });
   const parsed = parseRunRows(words(d.runs, 200_000), { cases, builds: [baseline], today });
   if (!parsed.ok) return { ok: false, errors: parsed.errors.map((e) => `Test runs: ${e}`) };
 
@@ -249,15 +261,16 @@ export function checkApproval(input: unknown, today: string, id = 'A-0'): Checke
     approval: {
       id,
       name,
-      regulation: 'UN R152',
-      series: '02',
-      supplement: 3,
-      sourceRef: 'OJ L 2024/2497',
+      regulation: regulation.name,
+      series: regulation.series,
+      supplement: regulation.supplement,
+      sourceRef: regulation.sourceRef,
       vehicleVariant,
       testPlanRevision,
       baselineLineage: id,
       rxswin,
       cases,
+      ...(maxSpeed !== undefined && { maxDesignSpeed: maxSpeed }),
       ...(words(d.approvalNumber, 64) && { approvalNumber: words(d.approvalNumber, 64) }),
     },
     parameters: values.map((i) => i.def),

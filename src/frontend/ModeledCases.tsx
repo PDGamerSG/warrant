@@ -1,6 +1,6 @@
 import React from 'react';
 import { DynamicTable, Heading, Stack, Strong, Text } from '@forge/react';
-import { R152_SOURCE, SCENARIO_LABEL, casesFor, limitFor } from '../engine/regulation';
+import { SCENARIO_LABEL, limitFor, regulationOf, sourceOf } from '../engine/regulation';
 import type { TestCase } from '../engine/types';
 
 const speed = (s: { nominal: number; plus: number; minus: number }) =>
@@ -12,8 +12,8 @@ function limitAtNominal(c: TestCase): string {
 }
 
 /** The words on the page, and the cases of the approval on it. */
-export function ModeledCases({ caseIds }: { caseIds: string[] }) {
-  const cases = [...casesFor('M1', ['car', 'pedestrian', 'bicycle']), ...casesFor('N1', ['car', 'pedestrian', 'bicycle'])].filter((c) => caseIds.includes(c.id));
+export function ModeledCases({ cases }: { cases: TestCase[] }) {
+  const source = sourceOf(regulationOf(cases[0]?.category ?? 'M1'));
   const head = {
     cells: [
       { key: 'scenario', content: 'Scenario' },
@@ -44,7 +44,7 @@ export function ModeledCases({ caseIds }: { caseIds: string[] }) {
           drive. Each test needs two passing runs.
         </Text>
         <Text>
-          <Strong>Fully loaded and driver only:</Strong> the car at its maximum mass, and the car in what the regulation calls
+          <Strong>Fully loaded and driver only:</Strong> the vehicle at its maximum mass, and the vehicle in what the regulation calls
           running order: ready to drive with almost nothing in it.
         </Text>
         <Text>
@@ -64,9 +64,9 @@ export function ModeledCases({ caseIds }: { caseIds: string[] }) {
       <Stack space="space.050">
         <Heading size="small">The {cases.length} tests of this approval</Heading>
         <Text>
-          From {R152_SOURCE}. A run passes only if every check does: impact speed, warning timing, warning modes, braking
-          demand and activation. Warrant also models the pedestrian and bicycle tests and the tests for vans, 44 tests in all,
-          for approvals you set up yourself.
+          From {source}. A run passes only if every check does: impact speed, warning timing, warning modes, braking demand and
+          activation. For approvals you set up yourself, Warrant has every performance test of UN R152 for cars and vans, and of
+          UN R131 for trucks and buses.
         </Text>
       </Stack>
       <DynamicTable label="Tests of this approval" head={head} rows={rows} />

@@ -21,7 +21,7 @@ Built on Atlassian Forge for Codegeist 2026, Apps for Specialized Industries. Ju
 - **Reads a change request you already have.** On any Jira work item, *Assess braking tests* finds "change the warning lead time from 2.0 s to 2.2 s" in its text, quotes the sentence and shows the answer. It never guesses a value: what it cannot read for certain, it asks for. One more press makes that work item the tracked update.
 - **Finds the ones nobody assessed.** Warrant looks through the open work items for texts that name a value of your approval, and lists each with its answer.
 - **Answers by itself.** As a step in a Jira automation rule, it comments on a new change request: which tests still count, what it read, or which value is missing. Work items that name no braking value get no comment.
-- **Works out every UN R152 performance test:** still counts, still counts by a named assumption, needs new runs, or on hold. Each row names the lab reports and the reason. All 44 are modeled: cars, pedestrians and bicycles as targets, passenger cars and vans as vehicles.
+- **Works out every performance test:** still counts, still counts by a named assumption, needs new runs, or on hold. Each row names the lab reports and the reason. All 44 tests of UN R152 are modeled, for passenger cars and vans, and all of UN R131, for trucks and buses. One rule decides both.
 - **Shows every test at every value.** A grid with the tests down and the values across, and the runs each cell would cost. Drag the value or press a column. The grid covers the whole range exactly, not by sampling.
 
 ![Change requests nobody has assessed, and the releases planned in Jira, each with its answer](docs/images/jira-work.png)
@@ -67,12 +67,12 @@ Warrant supports the reviewer's decision. It does not certify or approve anythin
 |---|---|---|
 | Automated tests | 608 pass | `npm test` |
 | Database code and all migrations on an empty TiDB, the database behind Forge SQL | pass, with the same tests as the in-memory store | `npm run test:sql` (needs Docker) |
-| Second implementation of the rule, compared on 10,000 random scenarios (220,000 decisions) | 0 disagreements | `npx vitest run test/reference` |
-| Mistakes planted in the engine, one at a time | 23 of 23 caught by that comparison | `npm run check:mistakes` |
+| Second implementation of the rule, compared on 20,000 random scenarios, half for each regulation (339,000 decisions) | 0 disagreements | `npx vitest run test/reference` |
+| Mistakes planted in the engine, one at a time | 28 of 28 caught by that comparison | `npm run check:mistakes` |
 | Size: 40 approvals, 2,000 updates, 24,500 runs | opening an update takes 16 database queries; [measured, not on Forge](docs/scale.md) | |
-| Speeds, tolerances, conditions and impact limits | checked against OJ L 2024/2497 on 19 December 2026 | [`regulation.ts`](src/engine/regulation.ts) |
+| Speeds, tolerances, conditions and impact limits | checked against OJ L 2024/2497 (R152) on 19 December and OJ L 2025/1329 (R131) on 21 December 2026 | [`regulation.ts`](src/engine/regulation.ts), [`r131.ts`](src/engine/r131.ts) |
 
-About 95% of the random decisions are tests without usable evidence. The other 10,500 or so cover every state and every reason. Both implementations come from the same author and the same [written rule](docs/evidence-rule.md), so this shows that the code follows the rule. It does not show that the rule is right. No homologation engineer has reviewed it yet.
+Most of the random decisions are tests without usable evidence. The others, more than 20,000, cover every state and every reason under both regulations. Both implementations come from the same author and the same [written rule](docs/evidence-rule.md), so this shows that the code follows the rule. It does not show that the rule is right. No homologation engineer has reviewed it yet.
 
 The sample approval, lab reports and runs are fictional and labelled SAMPLE.
 
@@ -111,7 +111,7 @@ flowchart LR
 
 | Path | What it holds |
 |---|---|
-| `src/engine/` | The evidence rule, the R152 tests, run counting, the value map, merging a release. No Forge imports |
+| `src/engine/` | The evidence rule, the tests of R152 and R131, run counting, the value map, merging a release. No Forge imports |
 | `src/records/` | The R156 assessment: snapshot, digest, the dossier and its PDF, the file to verify, the RXSWIN register |
 | `src/rovo/` | Answers for the agent, the skill and MCP, and the agent prompt |
 | `src/approvals/` | The approval as data: the catalog, setting one up, assumptions, the approved software over time |
@@ -138,8 +138,9 @@ Decisions worth knowing:
 ## Limits
 
 - An approval is set up by pasting tables, up to 100 runs and 80 software values; results can be added after that. After that only a granted extension moves its software. A table in the lab's own columns is matched by name; there is no direct connection to a test-management system.
-- Only UN R152 is modeled, and of it the performance tests. False reactions, failure warning, switching off, the electronic-systems assessment and other regulations are named, and a person answers them; Warrant does not decide them. See [what the rule leaves out](docs/evidence-rule.md#what-it-leaves-out).
-- Every approval is assessed against R152 02 series, Supplement 3. Supplements 4 and 5, in force since September 2025 and January 2026, change no speed or limit. Supplement 4 allows validated simulation for some tests, and for an extension the share of driven tests is agreed with the authority (6.11.3.1), so it may accept fewer driven runs than Warrant counts.
+- Only UN R152 and UN R131 are modeled, and of them the performance tests. False reactions, failure warning, switching off, the electronic-systems assessment and other regulations are named, and a person answers them; Warrant does not decide them. See [what the rule leaves out](docs/evidence-rule.md#what-it-leaves-out).
+- Trucks and buses are assessed against R131 02 series, as published in OJ L 2025/1329. Where the target meets the front of the vehicle (6.6.1) has no column in the results, so the lab has to confirm it.
+- Cars and vans are assessed against R152 02 series, Supplement 3. Supplements 4 and 5, in force since September 2025 and January 2026, change no speed or limit. Supplement 4 allows validated simulation for some tests, and for an extension the share of driven tests is agreed with the authority (6.11.3.1), so it may accept fewer driven runs than Warrant counts.
 - The assessment covers what UN R156 asks about evidence, notification and approval. Target vehicles, safe execution of the update and informing the driver are not part of it.
 - A change is read from a work item by fixed rules, in English, for the values and components of your approval.
 - A second person's signature was tested automatically only, because our test sites have one user. That the author is refused was seen in Jira.

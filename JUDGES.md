@@ -76,6 +76,8 @@ The sample is one approval. Any other is set up from two tables.
 3. Press **Create approval**, then **Assess a change**. Set *Brake threshold, crossing* to **1.1**. The answer appears before you save: **10 of 22 tests still count: drive 24 new runs, not 44.** The car-to-car tests stay, because an engineer declared that this value is only read for crossing targets. The page names that engineer.
 4. Now the same change on two vehicles: press **Assess another change**, choose the sample approval and set *Warning lead time* to **2.4**. On the car all 10 tests still count. On the van the same value costs **44** runs.
 
+A truck works the same way, under UN R131 instead of UN R152: **Set up your own approval**, **Fill in an example truck**, **Check**, **Create approval**. It has 7 tests: the truck is limited to 89 km/h, so its two fastest tests are one. Braking for cars at **1.5** s instead of 1.6 s leaves **2 of 7** tests and costs **10** new runs.
+
 Under **Approvals**, the **RXSWIN register** lists the software behind every RXSWIN before and after each update. Once an assessment says **Extension granted**, new updates start from that software.
 
 **All updates** shows every update and its state. On sites that already have Jira's new dashboards, the same table is a widget.

@@ -6,14 +6,14 @@ import { scenario } from './scenarios';
 const SCENARIOS = 10_000;
 
 describe('the engine against a second implementation of the rule', () => {
-  it(`agrees on every case of ${SCENARIOS} random scenarios`, () => {
+  it.each(['UN R152', 'UN R131'] as const)(`agrees on every case of ${SCENARIOS} random scenarios under %s`, (regulation) => {
     const disagreements: string[] = [];
     const seen = new Map<string, number>();
     let decisions = 0;
     let falseCarryForwards = 0;
 
     for (let seed = 1; seed <= SCENARIOS; seed++) {
-      const input = scenario(seed);
+      const input = scenario(seed, regulation);
       for (const actual of evaluateUpdate(input).cases) {
         const expected = referenceCase(input, actual.caseId);
         decisions += 1;
@@ -27,7 +27,7 @@ describe('the engine against a second implementation of the rule', () => {
       }
     }
 
-    console.log(`differential: ${decisions} decisions, ${disagreements.length} disagreements`, Object.fromEntries([...seen].sort()));
+    console.log(`differential, ${regulation}: ${decisions} decisions, ${disagreements.length} disagreements`, Object.fromEntries([...seen].sort()));
     expect(disagreements.slice(0, 10)).toEqual([]);
     expect(falseCarryForwards).toBe(0);
     // Every state and every reason must actually come up, or the agreement says little.

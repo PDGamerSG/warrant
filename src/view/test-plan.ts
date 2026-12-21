@@ -87,7 +87,7 @@ export function toTestPlan(result: UpdateResult, { approval, revision }: Pick<Ev
           };
         });
       if (items.length === 0) return [];
-      const { maxOffsetM, aboveLux } = conditionsFor({ scenario: approval.cases.find((c) => c.id === items[0]!.caseId)!.scenario });
+      const { maxOffsetM, aboveLux } = conditionsFor(approval.cases.find((c) => c.id === items[0]!.caseId)!);
       return [
         {
           load,

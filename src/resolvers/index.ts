@@ -3,7 +3,7 @@ import Resolver from '@forge/resolver';
 import { appDeps, schemaReady } from '../app/deps';
 import { addAssumption, withdrawAssumption } from '../approvals/assumptions';
 import { NO_STORED_EVIDENCE, today, type Catalog } from '../approvals/catalog';
-import { exampleApproval } from '../approvals/example';
+import { exampleApproval, exampleTruck } from '../approvals/example';
 import { SAMPLE_PACE, paceOf, setPace } from '../approvals/pace';
 import { approvedSoftware } from '../approvals/approved';
 import { loadCatalog, originalCatalog } from '../approvals/load';
@@ -171,6 +171,7 @@ function pageOf(result: UpdateResult, input: EvaluateInput, catalog: Catalog) {
     approval: {
       id: catalog.approval.id,
       name: catalog.approval.name,
+      regulation: catalog.approval.regulation,
       sample: catalog.approval.id === SAMPLE_APPROVAL_ID,
       cases: catalog.approval.cases,
       vehicleVariant: catalog.approval.vehicleVariant,
@@ -353,7 +354,7 @@ resolver.define(
   }),
 );
 
-resolver.define('getExampleApproval', async () => ({ draft: exampleApproval() }));
+resolver.define('getExampleApproval', async ({ payload }) => ({ draft: field(payload, 'vehicle') === 'truck' ? exampleTruck() : exampleApproval() }));
 
 resolver.define(
   'checkApproval',

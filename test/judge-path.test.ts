@@ -5,7 +5,7 @@ import { attachSheet, readResultFile, resultFiles } from '../src/evidence/files'
 import { attachAssessment, attachDossier } from '../src/records/post';
 import { approvalRegister } from '../src/view/register-view';
 import { toWaysView } from '../src/view/ways-view';
-import { exampleApproval } from '../src/approvals/example';
+import { exampleApproval, exampleTruck } from '../src/approvals/example';
 import { createApproval } from '../src/approvals/setup';
 import { runsNeeded } from '../src/engine/effort';
 import { importRuns } from '../src/evidence/import';
@@ -167,5 +167,11 @@ describe('the judge path', () => {
       { approvalId: van.approvalId, answer: { kept: 0, total: 22, runsNeeded: 44 } },
     ]);
     expect((await tryChange(deps, SAMPLE_CATALOG, { parameters: { 'aeb.warn_lead_s': 2.4 }, components: {} })).kept).toBe(10);
+
+    const truck = await createApproval(deps, PLAN, exampleTruck(), '2026-12-19', null);
+    if (!truck.ok) throw new Error(truck.errors.join(' '));
+    expect(truck.check).toMatchObject({ cases: 7, complete: 7 });
+    const heavy = (await store.getApproval(truck.approvalId))!.catalog;
+    expect(await tryChange(deps, heavy, { parameters: { 'aeb.ttc_brake_s': 1.5 }, components: {} })).toMatchObject({ kept: 2, total: 7, runsNeeded: 10 });
   });
 });

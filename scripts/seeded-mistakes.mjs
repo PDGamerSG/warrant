@@ -10,7 +10,8 @@ import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const ENGINE = 'src/engine/evaluate.ts';
 const REGULATION = 'src/engine/regulation.ts';
-const sources = Object.fromEntries([ENGINE, REGULATION].map((file) => [file, readFileSync(join(root, file), 'utf8')]));
+const HEAVY = 'src/engine/r131.ts';
+const sources = Object.fromEntries([ENGINE, REGULATION, HEAVY].map((file) => [file, readFileSync(join(root, file), 'utf8')]));
 
 const MISTAKES = [
   ['one run closes a case', 'return first && second ? [first.id, second.id] : null;', 'return first ? [first.id] : null;'],
@@ -36,6 +37,11 @@ const MISTAKES = [
   ["a crossing target's speed lowers the closing speed", "group === 'car' ? closingSpeed(", "group !== 'none' ? closingSpeed(", REGULATION],
   ['a value declared for one group is ignored there', ' || list.includes(`${AEB}.${group}`)', ''],
   ['one bicycle limit is mistyped', '[60, 40, 40]', '[60, 35, 40]', REGULATION],
+  ['one truck limit is mistyped', '  heavy: [[70, 0], [80, 28],', '  heavy: [[70, 0], [80, 18],', HEAVY],
+  ['trucks with hydraulic brakes get the limits of the others', "'light-hydraulic': [[35, 0], [40, 15], [50, 28],", "'light-hydraulic': [[70, 0], [80, 28],", HEAVY],
+  ['a pedestrian limit starts one row late', "heavy: [[20, 0], [26, 13], [30, 18],", 'heavy: [[26, 0], [30, 18],', HEAVY],
+  ['truck limits for pedestrians are read from the car table', "(group === 'pedestrian' ? HEAVY_PEDESTRIAN : HEAVY_CAR)", '(HEAVY_CAR)', REGULATION],
+  ['the offset for cars holds a truck to 0.1 m', '? { maxOffsetM: 0.2, aboveLux: 2000 }', '? { maxOffsetM: 0.1, aboveLux: 2000 }', REGULATION],
 ];
 
 function caught([name, from, to, file = ENGINE]) {
@@ -50,7 +56,7 @@ function caught([name, from, to, file = ENGINE]) {
     execFile(process.execPath, [vitest, 'run', 'test/reference'], { cwd: dir }, (error, stdout) => {
       rmSync(dir, { recursive: true, force: true });
       // A crash is not a catch: the test itself must have run and failed.
-      done(Boolean(error) && /1 failed/.test(stdout));
+      done(Boolean(error) && /Tests\s+[1-9]\d* failed/.test(stdout));
     });
   });
 }

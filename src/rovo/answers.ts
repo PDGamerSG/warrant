@@ -185,7 +185,7 @@ export async function explainCase(deps: AnswerDeps, payload: ActionPayload) {
     build: review.revision.buildId,
     caseId: match.id,
     case: detail.caseLabel,
-    paragraphs: `UN R152 ${detail.paragraphs.join(', ')}`,
+    paragraphs: `${detail.regulation} ${detail.paragraphs.join(', ')}`,
     state: detail.stateLabel,
     why: row.why,
     ...(row.nextAction && { next: row.nextAction }),

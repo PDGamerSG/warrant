@@ -37,7 +37,7 @@ export interface Fit {
 
 /** The answer for one or more approvals, as a comment that everyone on the work item may read. */
 export const answerComment = (answers: ReadonlyArray<Fit & { trial: TrialView }>, without: Fit[] = []): string[] => [
-  'Warrant: which UN R152 braking tests still count after this change?',
+  'Warrant: which braking tests still count after this change?',
   ...answers.flatMap((a) => answerLines(a, a.trial)),
   ...without.map((f) => `${f.catalog.approval.name}: no answer. ${whyUnclear(f)}`),
   'Nothing is saved yet. To track this change, choose Assess braking tests in the ••• menu of this work item. There Warrant also shows other vehicles and the updates it cannot ship with. This is not an approval.',

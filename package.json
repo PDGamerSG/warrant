@@ -2,7 +2,7 @@
   "name": "warrant",
   "version": "0.1.0",
   "private": true,
-  "description": "Which braking tests still count after this software change? A Jira and Rovo app for UN R156 update assessments against UN R152 approval evidence.",
+  "description": "Which braking tests still count after this software change? A Jira and Rovo app for UN R156 update assessments against UN R152 and UN R131 approval evidence.",
   "license": "UNLICENSED",
   "scripts": {
     "test": "vitest run",

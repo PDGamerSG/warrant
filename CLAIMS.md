@@ -6,14 +6,17 @@ One line for each number or promise in the submission. Commands run in this repo
 |---|---|
 | U-102: 5 of 10 tests still count, 9 new runs instead of 20 | [`test/judge-path.test.ts`](test/judge-path.test.ts), which walks through the whole guide |
 | All 44 UN R152 performance tests, with their speeds and limits | [`src/engine/regulation.ts`](src/engine/regulation.ts), against paragraphs 6.4 to 6.7 and 5.2.1.4, 5.2.2.4, 5.2.3.4 of [OJ L 2024/2497](https://eur-lex.europa.eu/eli/reg/2024/2497/oj) |
-| Two runs for each test, one repeat | paragraph 6.10.1; [`docs/evidence-rule.md`](docs/evidence-rule.md) |
+| Every UN R131 performance test for trucks and buses | [`src/engine/r131.ts`](src/engine/r131.ts), against paragraphs 6.4 to 6.6, 5.2.1.4 and 5.2.2.4 of [OJ L 2025/1329](https://eur-lex.europa.eu/eli/reg/2025/1329/oj); written out a second time in [`test/engine/r131.test.ts`](test/engine/r131.test.ts) |
+| Two runs for each test, one repeat | R152 6.10.1, R131 6.9.1; [`docs/evidence-rule.md`](docs/evidence-rule.md) |
 | A failed run is never outvoted | [`test/engine/failures.test.ts`](test/engine/failures.test.ts) |
-| A second implementation agrees on 10,000 random scenarios | `npx vitest run test/reference` |
-| 23 of 23 planted mistakes are caught | `npm run check:mistakes` |
+| A second implementation agrees on 20,000 random scenarios, half for each regulation | `npx vitest run test/reference` |
+| 28 of 28 planted mistakes are caught | `npm run check:mistakes` |
 | The grid of values is exact, not sampled | [`test/engine/evidence-map.test.ts`](test/engine/evidence-map.test.ts) |
 | A value that cannot be read for certain is asked for, never guessed | [`test/updates/read-change.test.ts`](test/updates/read-change.test.ts) |
 | Two updates can lose every test only together; planned Jira releases are decided this way | [`test/updates/release.test.ts`](test/updates/release.test.ts), [`test/updates/jira-releases.test.ts`](test/updates/jira-releases.test.ts) |
 | Change requests nobody assessed are found | [`test/updates/inbox.test.ts`](test/updates/inbox.test.ts) |
+| Days on the track come from the team's own pace, never from a figure of ours | [`test/approvals/pace.test.ts`](test/approvals/pace.test.ts), [`test/engine/track.test.ts`](test/engine/track.test.ts) |
+| A run whose timing fits other software is not stored until a person confirms it | [`test/evidence/software-doubt.test.ts`](test/evidence/software-doubt.test.ts) |
 | The automation step stays silent on other work items and never repeats itself | [`test/updates/rule-step.test.ts`](test/updates/rule-step.test.ts) |
 | The agent writes nothing without the code of its own preview | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts), "tracking" and "leaving the answer" |
 | A hidden update reads the same as one that does not exist | [`test/rovo/answers.test.ts`](test/rovo/answers.test.ts), [`test/updates/permissions.test.ts`](test/updates/permissions.test.ts) |

@@ -88,7 +88,7 @@ export interface UpdateReview {
   assumptionsVersion?: string;
   buildId?: string;
   issueKey?: string;
-  approval: { id: string; name: string; sample: boolean; cases: TestCase[]; vehicleVariant: string; testPlanRevision: string; /** Runs driven with the approved software. */ runs: number };
+  approval: { id: string; name: string; regulation: string; sample: boolean; cases: TestCase[]; vehicleVariant: string; testPlanRevision: string; /** Runs driven with the approved software. */ runs: number };
   view: UpdateView;
   details: Record<string, CaseDetail>;
   /** One per value a reviewer can try, the changed ones first. */
@@ -131,7 +131,7 @@ export const api = {
   getHistory: (updateId: string) => call<{ entries: HistoryLine[] } | Failure>('getHistory', { updateId }),
   listApprovals: () => call<{ approvals: ApprovalSummary[] } | Failure>('listApprovals'),
   getApproval: (approvalId: string) => call<{ approval: ApprovalView & { history: ApprovedHistoryRow[] } } | Failure>('getApproval', { approvalId }),
-  getExampleApproval: () => call<{ draft: ApprovalDraft }>('getExampleApproval'),
+  getExampleApproval: (vehicle: 'van' | 'truck') => call<{ draft: ApprovalDraft }>('getExampleApproval', { vehicle }),
   checkApproval: (draft: ApprovalDraft) => call<{ ok: true; check: ApprovalCheck } | { ok: false; errors: string[] } | Failure>('checkApproval', { draft }),
   createApproval: (draft: ApprovalDraft, retryOf: string | null, spaceId: string | null) =>
     call<CreateApprovalOutcome | Failure>('createApproval', { draft, retryOf, spaceId }),
