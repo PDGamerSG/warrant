@@ -82,13 +82,28 @@ export async function renderPdf(dossier: Dossier, savedAt: string): Promise<Uint
     y -= after;
   };
 
+  const [size, pad] = [8.5, 4];
+  const leading = size * 1.3;
+  const measure = (cells: string[], font: PDFFont, widths: number[]) => {
+    const lines = cells.map((c, i) => wrap(clean(c, font), font, size, widths[i]! * WIDTH - 2 * pad));
+    return { lines, height: Math.max(...lines.map((l) => l.length)) * leading + 2 * pad };
+  };
+  /** The head of a table and its first row, which stay together. */
+  const startOfTable = (head: string[], widths: number[], rows: string[][]) =>
+    (head.some(Boolean) ? measure(head, bold, widths).height : 0) + (rows[0] ? measure(rows[0], regular, widths).height : 0);
+  /** What has to fit below a heading, so that it never stands alone at the foot of a page. */
+  const below = (i: number): number => {
+    const next = dossier.blocks[i + 1];
+    if (next?.kind === 'table') return startOfTable(next.head, next.widths, next.rows);
+    if (next?.kind !== 'text') return 0;
+    const lines = wrap(clean(next.text), regular, 9.5, WIDTH).length;
+    return lines > 3 ? 3 * 9.5 * 1.35 : lines * 9.5 * 1.35 + 5 + (dossier.blocks[i + 2]?.kind === 'table' ? below(i + 1) : 0);
+  };
+
   const table = (head: string[], widths: number[], rows: string[][]) => {
-    const [size, pad] = [8.5, 4];
-    const leading = size * 1.3;
     const columns = widths.map((w) => w * WIDTH);
     const row = (cells: string[], font: PDFFont, shaded: boolean) => {
-      const lines = cells.map((c, i) => wrap(clean(c, font), font, size, columns[i]! - 2 * pad));
-      const height = Math.max(...lines.map((l) => l.length)) * leading + 2 * pad;
+      const { lines, height } = measure(cells, font, widths);
       const before = page;
       room(height);
       if (before !== page && !shaded && head.some(Boolean)) row(head, bold, true);
@@ -101,16 +116,16 @@ export async function renderPdf(dossier: Dossier, savedAt: string): Promise<Uint
       y -= height;
       page.drawLine({ start: { x: PAGE.margin, y }, end: { x: PAGE.margin + WIDTH, y }, thickness: 0.5, color: LINE });
     };
+    room(startOfTable(head, widths, rows));
     if (head.some(Boolean)) row(head, bold, true);
     for (const cells of rows) row(cells, regular, false);
     y -= 9;
   };
 
-  for (const b of dossier.blocks) {
+  for (const [index, b] of dossier.blocks.entries()) {
     if (b.kind === 'title') write(b.text, { size: 17, font: bold, after: 6 });
     else if (b.kind === 'heading') {
-      // A heading never stands alone at the foot of a page.
-      room(70);
+      room(Math.max(70, 7 + 12 * 1.35 + 4 + below(index)));
       y -= 7;
       write(b.text, { size: 12, font: bold, after: 4 });
     } else if (b.kind === 'text') write(b.text, { font: b.strong ? bold : regular });
