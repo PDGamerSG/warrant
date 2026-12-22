@@ -152,9 +152,20 @@ describe('creating re-test tasks from chat', () => {
     expect(plan.ask).toContain('nothing was written to Jira');
     expect(plan).not.toHaveProperty('written');
     ok(await createRetestTasks(f.deps, { update: 'U-102', confirmationCode: plan.confirmationCode, whatHappens: plan.whatHappens }));
+    const nothing = { error: 'Every test asked about has its re-test task already, up to date with U-102 revision 2. There is nothing to write to Jira.' };
+    expect(await planRetestTasks(f.deps, { update: 'U-102' })).toEqual(nothing);
+    expect(await createRetestTasks(f.deps, { update: 'U-102', confirmationCode: plan.confirmationCode, whatHappens: plan.whatHappens })).toEqual(nothing);
+  });
+
+  it('counts on the review card only the tasks it writes, and a deleted one as new', async () => {
+    const f = await loaded();
+    const plan = ok(await planRetestTasks(f.deps, { update: 'U-102' }));
+    ok(await createRetestTasks(f.deps, { update: 'U-102', confirmationCode: plan.confirmationCode, whatHappens: plan.whatHappens }));
+    f.jira.deleted.add(f.jira.byKey('KAN-3').id);
     const again = ok(await planRetestTasks(f.deps, { update: 'U-102' }));
+    expect(again).toMatchObject({ tasksToCreate: 1, tasksToUpdate: 0, whatHappens: 'Create 1 re-test task in space KAN: stationary car, driver only: 60 km/h' });
     const done = ok(await createRetestTasks(f.deps, { update: 'U-102', confirmationCode: again.confirmationCode, whatHappens: again.whatHappens }));
-    expect(done.written).toBe('Re-test tasks for U-102 revision 2: 5 already up to date.');
+    expect(done.written).toBe('Re-test tasks for U-102 revision 2: 1 created, 4 already up to date.');
   });
 
   it('creates nothing when the review card says something else than what happens', async () => {

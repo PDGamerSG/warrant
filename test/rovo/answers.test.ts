@@ -147,7 +147,7 @@ describe('several updates in one release', () => {
     const f = await withWarning();
     // Seen live: "Yes, U-102 and U-101 can ship in one release."
     expect(await checkReleaseAnswer(f.deps, { updates: 'U-101, U-102' })).toMatchObject({
-      canItShip: 'Not on these tests: 5 of 10 no longer count, and 9 new runs have to be driven first. A person decides on the release.',
+      canItShip: 'Not yet: 5 of 10 tests no longer count, and 9 new runs have to be driven first. A person decides on the release.',
     });
     const answer = await checkReleaseAnswer(f.deps, { updates: 'U-102 and 103' });
     expect(answer).toMatchObject({
@@ -210,6 +210,7 @@ describe('several updates in one release', () => {
       }
       expect(await checkReleaseAnswer(f.deps, { updates: '2027.01' })).toMatchObject({
         release: '2027.01',
+        canItShip: expect.stringMatching(/^Not yet\. Nobody has assessed the changes in it\. With KAN-3 and KAN-4 in one car, 0 of 10 tests count and 20 new runs are needed\. A person decides on the release\.$/) as string,
         updates: [],
         notAssessedInThisRelease: { length: 2 },
         withThoseChangesInTheSameCar: { supportedCases: 0, cases: 10, newRunsNeeded: 20, daysOnTheTrack: 4, startBy: '2027-01-04' },
@@ -219,6 +220,28 @@ describe('several updates in one release', () => {
     it('names the revision each update was answered for', async () => {
       const f = await versioned('2027.01');
       expect(await checkReleaseAnswer(f.deps, { updates: '2027.01' })).toMatchObject({ alone: [{ update: 'U-102', revision: 2 }, { update: 'U-103', revision: 1 }] });
+    });
+
+    // The numbers without the open request are right, and answer for a car that nobody builds.
+    it('says first what a change nobody has assessed costs', async () => {
+      const f = await loaded();
+      const version = { id: '7', name: '2027.01', releaseDate: '2027-01-15' };
+      f.jira.byKey((await issueOf(f, 'U-102')).issueKey).fields.fixVersions = [version];
+      const request = f.jira.write('Warn the driver earlier', 'Change the warning lead time from 2.0 s to 2.2 s.');
+      request.fields.fixVersions = [version];
+      expect(await checkReleaseAnswer(f.deps, { updates: '2027.01' })).toMatchObject({
+        canItShip: `Not yet. With ${request.key}, which nobody has assessed, 0 of 10 tests count and 20 new runs are needed. Without it, 5 of 10 tests count and 9 new runs are needed. A person decides on the release.`,
+      });
+      const vague = f.jira.write('Brake a bit later', 'Lower the brake threshold a little.');
+      vague.fields.fixVersions = [version];
+      expect(((await checkReleaseAnswer(f.deps, { updates: '2027.01' })) as { canItShip: string }).canItShip).toMatch(/ This leaves out 1 change in it that nobody has assessed\.$/);
+    });
+
+    it('finds an update under the key its work item has after a move to another space', async () => {
+      const f = await loaded();
+      const { issueKey } = await issueOf(f, 'U-102');
+      f.jira.byKey(issueKey).key = 'NEW-7';
+      expect(await getUpdateEvidence(f.deps, { update: 'NEW-7' })).toMatchObject({ update: 'U-102', issue: 'NEW-7' });
     });
 
     const planned = async () => {

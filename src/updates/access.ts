@@ -42,14 +42,15 @@ async function approvalIssue(store: Store, approvalId: string) {
   return approvalId === SAMPLE_APPROVAL_ID ? null : ((await store.listApprovals()).find((a) => a.id === approvalId) ?? null);
 }
 
-/** The updates among these that the signed-in user can open. */
+/** The updates among these that the signed-in user can open, with the key their work item has now: it changes when the item moves to another space. */
 export async function visibleUpdates(deps: AccessDeps, updates: StoredUpdate[]): Promise<StoredUpdate[]> {
   if (updates.length === 0) return [];
   const approvals = new Map((await deps.store.listApprovals()).map((a) => [a.id, a.issueId]));
   const visible = await deps.jira.readIssues([...new Set([...updates.map((u) => u.issueId), ...approvals.values()])]);
-  return updates.filter((u) => {
+  return updates.flatMap((u) => {
     const approval = approvals.get(u.approvalId);
-    return visible.has(u.issueId) && (approval === undefined || visible.has(approval));
+    const issue = visible.get(u.issueId);
+    return issue && (approval === undefined || visible.has(approval)) ? [{ ...u, issueKey: issue.key }] : [];
   });
 }
 
