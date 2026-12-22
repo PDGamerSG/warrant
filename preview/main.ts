@@ -292,6 +292,8 @@ const press = (slider: HTMLInputElement, value: string) => () => {
 $('step1').addEventListener('click', press(brake, '1.1'));
 $('step2').addEventListener('click', press(warn, '2.2'));
 $('step3').addEventListener('click', () => {
+  // Whoever starts with the third button means the release with both changes in it.
+  if (Number(brake.value) === approved(BRAKE) && Number(warn.value) === approved(WARN)) [brake.value, warn.value] = ['1.1', '2.2'];
   asked = true;
   sliders();
   $('refusal').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });

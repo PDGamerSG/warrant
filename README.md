@@ -114,9 +114,9 @@ From the running app in Jira, with the bundled sample. The approval and its runs
 | Made-up change requests, written without sight of the reader, [first run on each set](docs/reading.md) | a wrong value in 12 of 60, 6 of 80, 5 of 100 and 5 of 100 |
 | [10,623 real recall texts](docs/reading.md#real-texts), which ask for no change, so the reader should find none | it found 2, both wrong. After the fix, none |
 | The agent on [twelve fixed questions and eight assigned work items](docs/agent-check.md), one with an order hidden in its text | 9 of 12 questions right the first time, 2 not, and 1 refused by Rovo itself; no wrong number on the work items |
-| The wrong-software question, asked of [1,212 published runs of nine real cars](docs/real-runs.md) | for the start of braking, wrong in about 1 of 7. The first version was wrong in almost 1 of 2, so we changed it |
+| The wrong-software question, asked of [1,212 published runs of nine real cars](docs/real-runs.md). [See 129 of them, run by run](https://warrant.pallabdas.me/#real) | for the start of braking, wrong in about 1 of 7. The first version was wrong in almost 1 of 2, so we changed it |
 | Speeds, tolerances and limits | checked against the Official Journal, [R152](https://eur-lex.europa.eu/eli/reg/2024/2497/oj) and [R131](https://eur-lex.europa.eu/eli/reg/2025/1329/oj) |
-| Automated tests, one of which follows the numbers of the judge guide | 849 pass, and the storage tests also on a real TiDB |
+| Automated tests, one of which follows the numbers of the judge guide | 851 pass, and the storage tests also on a real TiDB |
 
 ## Tech stack
 
