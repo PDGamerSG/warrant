@@ -98,6 +98,18 @@ describe('the dossier for the Technical Service', () => {
     }
   });
 
+  it('never asks for signatures on an empty page', async () => {
+    const d = await (await assessed()).dossier();
+    const filler = { kind: 'text', text: 'One line.' } as const;
+    for (let lines = 20; lines < 45; lines++) {
+      const pdf = await PDFDocument.load(await renderPdf({ ...d, blocks: [...Array.from({ length: lines }, () => filler), ...d.blocks.slice(-2)] }, '2026-12-01T09:00:00.000Z'));
+      const last = textOf(pdf, pdf.getPageCount() - 1);
+      expect(last).toContain('Prepared by: name, date, signature');
+      expect(last).toContain('No second person has signed');
+    }
+    expect((await PDFDocument.load(await renderPdf(d, '2026-12-01T09:00:00.000Z'))).getPageCount()).toBe(2);
+  });
+
   it('never leaves out a failed run, with or without its cause', async () => {
     const f = await assessed();
     const row = exampleFailedRow({ buildId: (await f.review()).revision.buildId, date: '2026-12-01', vehicleVariant: SAMPLE_APPROVAL.vehicleVariant, testPlanRevision: SAMPLE_APPROVAL.testPlanRevision });

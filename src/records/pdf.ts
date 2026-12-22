@@ -3,6 +3,8 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import type { Dossier } from './dossier';
 
+/** Height of the lines to sign on, with room for the pen and the words below. */
+const SIGNATURES = 50;
 const PAGE = { width: 595.28, height: 841.89, margin: 48, bottom: 56 };
 const WIDTH = PAGE.width - 2 * PAGE.margin;
 const INK = rgb(0.09, 0.13, 0.2);
@@ -126,19 +128,23 @@ export async function renderPdf(dossier: Dossier, savedAt: string): Promise<Uint
     if (b.kind === 'title') write(b.text, { size: 17, font: bold, after: 6 });
     else if (b.kind === 'heading') {
       room(Math.max(70, 7 + 12 * 1.35 + 4 + below(index)));
-      y -= 7;
+      if (y < PAGE.height - PAGE.margin) y -= 7;
       write(b.text, { size: 12, font: bold, after: 4 });
-    } else if (b.kind === 'text') write(b.text, { font: b.strong ? bold : regular });
+    } else if (b.kind === 'text') {
+      // Nobody signs an empty page: the last sentence goes along with the signatures.
+      if (dossier.blocks[index + 1]?.kind === 'signatures') room(wrap(clean(b.text), regular, 9.5, WIDTH).length * 9.5 * 1.35 + 5 + SIGNATURES);
+      write(b.text, { font: b.strong ? bold : regular });
+    }
     else if (b.kind === 'table') table(b.head, b.widths, b.rows);
     else {
-      room(70);
-      y -= 48;
+      room(SIGNATURES);
+      y -= SIGNATURES - 11;
       b.lines.forEach((label, i) => {
         const x = PAGE.margin + i * (WIDTH / b.lines.length);
         page.drawLine({ start: { x, y }, end: { x: x + WIDTH / b.lines.length - 24, y }, thickness: 0.7, color: GREY });
         page.drawText(clean(`${label}: name, date, signature`), { x, y: y - 11, size: 8, font: regular, color: GREY });
       });
-      y -= 24;
+      y -= 11;
     }
   }
   if (lost) write('Some characters could not be printed and stand as "?". The record in Warrant has them.', { size: 8 });
