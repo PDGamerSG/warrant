@@ -2,7 +2,7 @@
 
 **One minute, nothing to install:** [open the preview in your browser](https://warrant.pallabdas.me). Press its three buttons. One change costs half the tests, another costs none, in one car they cost all of them, and Jira refuses to close the update.
 
-**Four minutes:** parts 1 to 4, in your own Jira Cloud site. **The rest,** parts 5 to 8, follows what a team does next. The installation link is in the Devpost submission. All test results in the app are fictional and labelled SAMPLE. [`test/judge-path.test.ts`](test/judge-path.test.ts) follows the numbers below.
+**Four minutes:** parts 1 to 4, in your own Jira Cloud site. **The rest,** parts 5 to 8, follows what a team does next. [Install it from the website](https://warrant.pallabdas.me/#install); the link is in the Devpost submission too. All test results in the app are fictional and labelled SAMPLE. [`test/judge-path.test.ts`](test/judge-path.test.ts) follows the numbers below.
 
 | Criterion | Look here in the app | Evidence in this repository |
 |---|---|---|

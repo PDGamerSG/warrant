@@ -11,7 +11,7 @@
 
 Live link: [warrant.pallabdas.me](https://warrant.pallabdas.me)
 
-Press three buttons in your browser, nothing to install. For judges: the [judge guide](JUDGES.md), four minutes for the main idea, and [every claim with its check](CLAIMS.md). The installation link is in the Devpost submission.
+Press three buttons in your browser, nothing to install. For judges: the [judge guide](JUDGES.md), four minutes for the main idea, and [every claim with its check](CLAIMS.md). To run the app itself, [install it in your Jira](https://warrant.pallabdas.me/#install).
 
 <p align="center">
   <a href="https://warrant.pallabdas.me"><img src="docs/images/three-buttons.gif" width="860"
@@ -131,7 +131,7 @@ From the running app in Jira, with the bundled sample. The approval and its runs
 
 ## Quick start
 
-To use Warrant, open the installation link in the Devpost submission and press **Load sample**. To see the rule without Jira, open the live link above or [`preview/index.html`](preview/README.md).
+To use Warrant, [install it from the website](https://warrant.pallabdas.me/#install) and press **Load sample**. To see the rule without Jira, open the live link above or [`preview/index.html`](preview/README.md).
 
 To work on the code you need Node.js 22.23+ or 24.22+ (see `.nvmrc`).
 
@@ -165,7 +165,7 @@ npx forge install
 | `src/frontend/`, `src/view/` | UI Kit screens and what they show |
 | `src/db/`, `src/jira/` | Forge SQL storage and the Jira client |
 | `test/reference/` | The second implementation of the rule and the scenario generator |
-| `preview/` | The rule in one file for any browser |
+| `preview/` | The website, with the app's own rule running in the browser |
 
 ## Documentation
 

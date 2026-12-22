@@ -3,3 +3,5 @@
 !cover.png
 !favicon.ico
 !vercel.json
+!assets
+!assets/**

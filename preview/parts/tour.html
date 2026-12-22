@@ -1,0 +1,93 @@
+<section class="band" id="jira" aria-labelledby="tour-title">
+  <div class="wrap">
+    <h2 id="tour-title">It starts on the work item you already have</h2>
+    <p class="lead">Warrant reads the change request, answers beside it and helps with the work that follows. Here are six screens from the app in Jira, in the order a team meets them.</p>
+
+    <div class="tour" id="tour">
+      <div class="tour-side">
+        <div class="tour-list" role="tablist" aria-orientation="vertical" aria-labelledby="tour-title" hidden>
+          <button class="tour-tab" type="button" role="tab" id="tour-tab-panel" aria-controls="tour-panel" aria-selected="true">The answer is already there</button>
+          <button class="tour-tab" type="button" role="tab" id="tour-tab-agent" aria-controls="tour-agent" aria-selected="false" tabindex="-1">Assign it to the agent</button>
+          <button class="tour-tab" type="button" role="tab" id="tour-tab-grid" aria-controls="tour-grid" aria-selected="false" tabindex="-1">See every value before you choose one</button>
+          <button class="tour-tab" type="button" role="tab" id="tour-tab-release" aria-controls="tour-release" aria-selected="false" tabindex="-1">Decide the release as one car gets it</button>
+          <button class="tour-tab" type="button" role="tab" id="tour-tab-wrong" aria-controls="tour-wrong" aria-selected="false" tabindex="-1">Catch a run on the wrong software</button>
+          <button class="tour-tab" type="button" role="tab" id="tour-tab-tasks" aria-controls="tour-tasks" aria-selected="false" tabindex="-1">Turn the answer into tasks and a dossier</button>
+        </div>
+        <p class="small tour-note">All approval data in these pictures is sample data.</p>
+      </div>
+
+      <div class="tour-stage">
+        <div class="tour-stop" id="tour-panel">
+          <div class="tour-text">
+            <h3>The answer is already there</h3>
+            <p>The Warrant panel quotes the sentence it read and answers: alone, this change keeps all 10 tests. In one car with U-102, another planned update, none of them counts.</p>
+          </div>
+          <picture class="tour-pic">
+            <source media="(max-width:600px)" srcset="assets/tour-panel-s.webp" width="362" height="392">
+            <img src="assets/tour-panel.webp" width="879" height="586" loading="lazy" decoding="async" alt="The Warrant panel on a Jira work item: all 10 tests still count, but in one car with U-102 no test still counts and 20 new runs are needed. Below, the quoted sentence: Change the warning lead time from 2.0 s to 2.2 s.">
+          </picture>
+        </div>
+
+        <div class="tour-stop" id="tour-agent">
+          <div class="tour-text">
+            <h3>Assign it to the agent</h3>
+            <p>Make the Rovo agent the assignee, and its answer waits on the same work item. Rules compute, the agent explains, and it writes nothing without your yes.</p>
+          </div>
+          <picture class="tour-pic">
+            <source media="(max-width:600px)" srcset="assets/tour-agent-s.webp" width="440" height="486">
+            <img src="assets/tour-agent.webp" width="1065" height="710" loading="lazy" decoding="async" alt="A change request in Jira, Brake later in stop-and-go traffic, assigned to the Warrant agent. The answer: 5 of 10 tests still count, 9 new runs are needed.">
+          </picture>
+        </div>
+
+        <div class="tour-stop" id="tour-grid">
+          <div class="tour-text">
+            <h3>See every value before you choose one</h3>
+            <p>Braking 1.1 s before impact instead of 1.2 s keeps 5 of 10 tests and costs 9 new runs instead of 20. The grid shows what every other value would cost.</p>
+          </div>
+          <picture class="tour-pic">
+            <source media="(max-width:600px)" srcset="assets/tour-grid-s.webp" width="554" height="390">
+            <img src="assets/tour-grid.webp" width="969" height="646" loading="lazy" decoding="async" alt="A grid with ten braking tests down and values of the brake threshold across. Each cell says whether the test still counts or how many runs to drive. The column 1.1 s adds up to 9 new runs, a value below 1 s to 20.">
+          </picture>
+        </div>
+
+        <div class="tour-stop" id="tour-release">
+          <div class="tour-text">
+            <h3>Decide the release as one car gets it</h3>
+            <p>Warrant takes the fix versions from Jira and decides all updates of a release together. It counts the days on the test track and names the last day to start.</p>
+          </div>
+          <picture class="tour-pic">
+            <source media="(max-width:600px)" srcset="assets/tour-release-s.webp" width="506" height="200">
+            <img src="assets/tour-release.webp" width="900" height="600" loading="lazy" decoding="async" alt="Releases planned in Jira. Release 2027.01 keeps 5 of 10 tests with U-102 and needs 9 new runs. With TD-38 in it, 0 of 10 tests count and 20 new runs are needed.">
+          </picture>
+        </div>
+
+        <div class="tour-stop" id="tour-wrong">
+          <div class="tour-text">
+            <h3>Catch a run on the wrong software</h3>
+            <p>The lab’s row names the new software, but the car braked 1.21 s before impact, as the approved software would. Warrant adds nothing until a person confirms what was on the car.</p>
+          </div>
+          <picture class="tour-pic">
+            <source media="(max-width:600px)" srcset="assets/tour-wrong-s.webp" width="544" height="224">
+            <img src="assets/tour-wrong.webp" width="975" height="650" loading="lazy" decoding="async" alt="The page for adding test results, with one pasted row and a warning below it: Was this software on the car? Nothing was added yet.">
+          </picture>
+        </div>
+
+        <div class="tour-stop" id="tour-tasks">
+          <div class="tour-text">
+            <h3>Turn the answer into tasks and a dossier</h3>
+            <p>Here the agent asks before it creates <span class="tour-keep">12 re-test tasks</span> for a van. Later, Warrant asks a second person to sign the assessment and makes the PDF dossier for the technical service.</p>
+          </div>
+          <div class="tour-pic tour-pair">
+            <img src="assets/tour-tasks.webp" width="654" height="760" loading="lazy" decoding="async" alt="The Warrant page for a van: 10 of 22 tests still count, drive 24 new runs, not 44.">
+            <picture>
+              <source media="(max-width:600px)" srcset="assets/tour-card-s.webp" width="440" height="418">
+              <img src="assets/tour-card.webp" width="484" height="760" loading="lazy" decoding="async" alt="The agent’s review card: Create 12 re-test tasks, 6 for a crossing pedestrian and 6 for a crossing bicycle, with the buttons Confirm selected and Cancel.">
+            </picture>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="tour-more">A workflow rule lets Jira refuse to close an update with open tests. An automation step comments on new change requests, and a dashboard gadget lists the releases. Other agents get nine reading tools through MCP, once an admin switches them on. <a href="https://github.com/PDGamerSG/warrant/blob/main/docs/features.md">Everything it does</a></p>
+  </div>
+</section>

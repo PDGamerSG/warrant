@@ -62,6 +62,14 @@ const warn = $<HTMLInputElement>('warn');
 const direction = (value: number, from: number, what: string) =>
   value === from ? `${what} as approved, ${from.toFixed(1)} s before impact` : `${what} ${Number(value.toFixed(2))} s before impact instead of ${from.toFixed(1)} s`;
 
+/** The values the two buttons set, and their words. A slider can choose any other value. */
+const LATER = 1.1;
+const EARLIER = 2.2;
+const stepText = (n: 1 | 2, value: number) => {
+  const [text, own, key, team] = n === 1 ? ['Team 1: brake 0.1 s later', LATER, BRAKE, 'Team 1: brake'] as const : ['Team 2: warn 0.2 s earlier', EARLIER, WARN, 'Team 2: warn'] as const;
+  return value === own || value === approved(key) ? text : `${team} at ${secondsText(value)} s`;
+};
+
 /** Set once somebody tried to close the update; the sentence then follows the sliders. */
 let asked = false;
 
@@ -71,6 +79,8 @@ function sliders() {
   $('brake-text').textContent = direction(b, approved(BRAKE), 'The car brakes');
   $('warn-text').textContent = direction(w, approved(WARN), 'The driver is warned');
   const [first, second] = [b !== approved(BRAKE), w !== approved(WARN)];
+  // The refusal is about a release with both changes. Without one of them it is over.
+  if (!first || !second) asked = false;
   const one = card('one', { parameters: changed(BRAKE, b), components: {} }).kept;
   const two = card('two', { parameters: changed(WARN, w), components: {} }).kept;
   const { kept: both, runs } = card('both', { parameters: { ...changed(BRAKE, b), ...changed(WARN, w) }, components: {} });
@@ -89,6 +99,7 @@ function sliders() {
   for (const [n, done, kept] of [[1, first, one], [2, second, two], [3, asked, both]] as const) {
     const button = $(`step${n}`);
     button.className = done ? (n === 3 ? 'refused' : 'done') : n === next ? 'next' : '';
+    if (n !== 3) button.querySelector('span')!.textContent = stepText(n, n === 1 ? b : w);
     const count = button.querySelector('em')!;
     count.className = kept === 0 ? 'none' : '';
     count.replaceChildren(String(kept), el('small', {}, ' of 10'));
@@ -115,6 +126,8 @@ function grid(value: number) {
     pick.addEventListener('click', () => {
       brake.value = String(s.from === s.to ? s.from : Math.round(((s.from + s.to) / 2) * 20) / 20);
       sliders();
+      // The table is new now. The keyboard stays on the same column.
+      $('grid').querySelector<HTMLElement>('button.here')?.focus({ preventScroll: true });
     });
     head.append(el('th', { scope: 'col' }, pick));
   }
@@ -221,9 +234,12 @@ function gapAt(t: number, brakeAt: number): { gap: number; braking: boolean; don
 
 const put = (gap: number, braking: boolean, text: string) => {
   const car = $('car');
-  car.style.left = `calc(${percent(gap)} - 11.4%)`;
+  car.style.left = percent(gap); // its front; the style moves the car to the left of it
   car.classList.toggle('brakes', braking);
-  $('now').textContent = text;
+  const now = $('now');
+  now.textContent = text;
+  // Near the left edge the text would leave the window, so it moves to the right of the front.
+  if (text) now.style.right = `${Math.min(0, (parseFloat(percent(gap)) / 100) * $('track').clientWidth - now.offsetWidth - 8)}px`;
 };
 
 /** The still picture: both numbers as lines, and the car where the drawing ends. */
@@ -255,12 +271,14 @@ function road(b: number, w: number) {
 /** 2.0 and 1.15, never 2. */
 const secondsText = (s: number) => (Math.abs(s * 10 - Math.round(s * 10)) < 0.001 ? s.toFixed(1) : s.toFixed(2));
 
+const MARGIN = 18; // pixels between a text and the edge of the window
+
 /** Starts at its line, or further left where the text would not fit. */
 function tag(id: string, what: string, seconds: number, from: number) {
   const box = $(id);
   box.replaceChildren(el('b', {}, `${what} ${secondsText(seconds)} s before impact`), seconds === from ? '' : `, approved ${from.toFixed(1)} s`);
   const width = $('track').clientWidth;
-  box.style.left = `${Math.max(0, Math.min(((FROM - seconds * SPEED) / SHOWN) * width, width - box.offsetWidth))}px`;
+  box.style.left = `${Math.max(MARGIN, Math.min(((FROM - seconds * SPEED) / SHOWN) * width, width - box.offsetWidth - MARGIN))}px`;
 }
 
 /** Once, in real time: about four seconds. */
@@ -289,11 +307,12 @@ const press = (slider: HTMLInputElement, value: string) => () => {
   sliders();
   if (!calm.matches) play();
 };
-$('step1').addEventListener('click', press(brake, '1.1'));
-$('step2').addEventListener('click', press(warn, '2.2'));
+$('step1').addEventListener('click', press(brake, String(LATER)));
+$('step2').addEventListener('click', press(warn, String(EARLIER)));
 $('step3').addEventListener('click', () => {
-  // Whoever starts with the third button means the release with both changes in it.
-  if (Number(brake.value) === approved(BRAKE) && Number(warn.value) === approved(WARN)) [brake.value, warn.value] = ['1.1', '2.2'];
+  // The third button means the release with both changes in it, also before the other two are pressed.
+  if (Number(brake.value) === approved(BRAKE)) brake.value = String(LATER);
+  if (Number(warn.value) === approved(WARN)) warn.value = String(EARLIER);
   asked = true;
   sliders();
   $('refusal').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
@@ -304,6 +323,22 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-t
     $<HTMLTextAreaElement>('request').value = b.dataset.text!;
     read();
   });
+for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-copy]')))
+  b.addEventListener('click', async () => {
+    const copied = await navigator.clipboard.writeText(b.dataset.copy!).then(() => true, () => false);
+    $('copied').textContent = copied ? 'Copied. Paste it into Rovo.' : 'Your browser did not allow copying. Select the text instead.';
+  });
+// The menu of narrow windows closes after a choice, beside it, and with Escape.
+const menu = document.querySelector<HTMLDetailsElement>('.menu')!;
+addEventListener('click', (e) => {
+  const at = e.target as HTMLElement;
+  if (!menu.contains(at) || at.closest('a')) menu.open = false;
+});
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !menu.open) return;
+  menu.open = false;
+  menu.querySelector('summary')!.focus();
+});
 sliders();
 read();
 if (calm.matches) $('play').textContent = 'Play';
