@@ -11,7 +11,8 @@ It is one file, [`index.html`](index.html), and also works without a network: cl
 - **Two sliders,** one for each update, and what is left when both ship in one car.
 - **A text field** that reads a change request with the app's own reader. Try to mislead it.
 - **The grid:** every test at every value.
+- **Real cars.** 129 runs from US government reports, and whether Warrant would have asked if this software was on the car. It shows the runs it would have missed, too.
 
-It runs the app's own code from `src/`: the evidence rule, the reader and the grid, on the same fictional sample as in Jira. It asks for nothing from outside and stores nothing; the headers in [`vercel.json`](vercel.json) forbid it to. What needs Jira is missing: the panel, the agent, releases, tasks, assessments and your own approval.
+It runs the app's own code from `src/`: the evidence rule, the reader, the grid and the question about the software. The approval is the same fictional sample as in Jira; the runs of the five real cars come from [`test/evidence/real-runs.csv`](../test/evidence/real-runs.csv). It asks for nothing from outside and stores nothing; the headers in [`vercel.json`](vercel.json) forbid it to. What needs Jira is missing: the panel, the agent, releases, tasks, assessments and your own approval.
 
 `npm run build:preview` builds the file again. A test fails when it is out of date. `vercel deploy --prod` in this folder puts it online.

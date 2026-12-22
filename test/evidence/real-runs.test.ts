@@ -8,6 +8,7 @@ import { softwareDoubts } from '../../src/evidence/software-doubt';
 import { MODELED_CASES } from '../../src/engine/regulation';
 import type { ParameterDef, TestRun } from '../../src/engine/types';
 import { SAMPLE_RUNS } from '../../src/sample/aeb-sample';
+import { asks, REAL_TESTS } from '../../preview/real-runs';
 import { build } from '../helpers';
 
 interface Row {
@@ -98,5 +99,20 @@ describe('1,212 real test runs of nine cars', () => {
   it('the warning tells less', () => {
     expect(wrongAnswers('warn', true, 'the same test')).toEqual({ runs: 129, asked: 23, missed: 26 });
     expect(wrongAnswers('warn', false, 'the same test')).toEqual({ runs: 983, asked: 25, missed: 26 });
+  });
+
+  it('stand on the preview page as in the reports, for the five cars with a car as the target', () => {
+    const times = rows.flatMap((r) => (r.car && r.brake !== null ? [`${r.vehicle} ${r.brake}`] : []));
+    expect(REAL_TESTS.flatMap((t) => t.brakeStart.map((s) => `${t.car} ${s}`))).toEqual(times);
+    expect(new Set(REAL_TESTS.map((t) => t.car))).toEqual(new Set(['A', 'B', 'C', 'D', 'E']));
+  });
+
+  it('on the preview page, Warrant asks in 105 of the 129 runs', () => {
+    const of = (cars: string) => {
+      const answers = REAL_TESTS.filter((t) => cars.includes(t.car)).flatMap((t) => t.brakeStart.map((_, i) => asks(t, i)));
+      return [answers.filter(Boolean).length, answers.length];
+    };
+    expect(of('D')).toEqual([21, 28]);
+    expect(of('ABCDE')).toEqual([105, 129]);
   });
 });
