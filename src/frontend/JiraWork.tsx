@@ -7,17 +7,17 @@ import { Line } from './Line';
 const runs = (n: number) => `${n} new ${n === 1 ? 'run' : 'runs'}`;
 
 /** Green when every test counts, yellow when some need runs, red when tests are lost only because updates ship together. */
-const counts = (kept: number, total: number, bad = false) => (
+export const counts = (kept: number, total: number, bad = false) => (
   <Lozenge appearance={kept === total ? 'success' : bad ? 'removed' : 'moved'}>{`${kept} of ${total} still count`}</Lozenge>
 );
 
-function Together({ a }: { a: PlannedApproval }) {
+export function Together({ a }: { a: PlannedApproval }) {
   if (a.updateIds.length === 0) return <Text>Not assessed yet</Text>;
   return a.kept === null || a.total === null ? <Lozenge appearance="removed">No answer</Lozenge> : counts(a.kept, a.total, a.lost > 0);
 }
 
 /** Days on the track, and the last day on which they can start. */
-function Track({ track }: { track: PlannedApproval['track'] }) {
+export function Track({ track }: { track: PlannedApproval['track'] }) {
   if (!track) return <Text>—</Text>;
   if (track.days === 0) return <Text>None</Text>;
   return (

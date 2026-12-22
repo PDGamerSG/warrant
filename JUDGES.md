@@ -106,4 +106,4 @@ A truck works the same way, under UN R131 instead of UN R152: **Set up your own 
 
 Under **Approvals**, the **RXSWIN register** lists the software behind every RXSWIN before and after each update. Once an assessment says **Extension granted**, new updates start from that software.
 
-**All updates** shows every update and its state. On sites that already have Jira's new dashboards, the same table is a widget.
+**All updates** shows every update and its state. For a Jira dashboard, choose **Add gadget** and look for *Warrant*: it lists the planned releases and every update. The new dashboards have the same as a widget.

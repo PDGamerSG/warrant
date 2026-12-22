@@ -12,14 +12,17 @@ const ASSESSMENT = {
   superseded: { label: 'Superseded', appearance: 'neutral' },
 } as const;
 
-/** Every update the viewer can open, with its answer. Also the dashboard widget. */
+export function AssessmentState({ assessment }: { assessment: OverviewRow['assessment'] }) {
+  if (!assessment) return <>None yet</>;
+  return <Lozenge appearance={ASSESSMENT[assessment.status].appearance}>{ASSESSMENT[assessment.status].label}</Lozenge>;
+}
+
+/** Every update the viewer can open, with its answer. */
 export function Overview({
   onOpen,
-  compact = false,
   release,
 }: {
   onOpen?: (updateId: string) => void;
-  compact?: boolean;
   /** Shows the release check below the table. */
   release?: { asked: string[] | null; spaceId: string | null; spaceMissing: boolean; onCreated: (updateId: string) => void };
 }) {
@@ -76,7 +79,7 @@ export function Overview({
     cells: [
       { key: 'update', content: 'Update', isSortable: true },
       { key: 'change', content: 'Change' },
-      ...(several && !compact ? [{ key: 'approval', content: 'Approval' }] : []),
+      ...(several ? [{ key: 'approval', content: 'Approval' }] : []),
       { key: 'kept', content: 'Still counts', isSortable: true },
       { key: 'runs', content: 'New runs', isSortable: true },
       { key: 'hold', content: 'On hold', isSortable: true },
@@ -88,7 +91,7 @@ export function Overview({
     <Stack space="space.200">
       {/* Asked for from an update: the answer comes first, the table after it. */}
       {release?.asked && <Release rows={rows} {...release} />}
-      {!compact && <Heading size="medium">All software updates</Heading>}
+      <Heading size="medium">All software updates</Heading>
       <Stats
         items={[
           { value: String(total), label: total === 1 ? 'update' : 'updates' },
@@ -99,7 +102,7 @@ export function Overview({
       />
       <DynamicTable
         head={head}
-        rowsPerPage={compact ? 8 : 20}
+        rowsPerPage={20}
         rows={rows.map((r) => ({
           key: r.updateId,
           cells: [
@@ -117,18 +120,11 @@ export function Overview({
               ),
             },
             { key: 'change', content: r.change },
-            ...(several && !compact ? [{ key: r.approvalName, content: r.approvalName }] : []),
+            ...(several ? [{ key: r.approvalName, content: r.approvalName }] : []),
             { key: r.kept / r.total, content: `${r.kept} of ${r.total}` },
             { key: r.runsNeeded, content: String(r.runsNeeded) },
             { key: r.onHold, content: r.onHold > 0 ? <Lozenge appearance="removed">{String(r.onHold)}</Lozenge> : '0' },
-            {
-              key: 'assessment',
-              content: r.assessment ? (
-                <Lozenge appearance={ASSESSMENT[r.assessment.status].appearance}>{ASSESSMENT[r.assessment.status].label}</Lozenge>
-              ) : (
-                'None yet'
-              ),
-            },
+            { key: 'assessment', content: <AssessmentState assessment={r.assessment} /> },
             ...(onOpen
               ? [
                   {

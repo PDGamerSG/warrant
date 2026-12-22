@@ -14,7 +14,7 @@ flowchart LR
   end
   Page --> Resolvers
   Action --> Resolvers
-  Widget[Dashboard widget] --> Resolvers
+  Widget[Gadget and widget on dashboards] --> Resolvers
   Rule[Workflow rules] --> Engine
   Auto[Step in automation rules] --> Engine
   Auto -- comments --> Issues
