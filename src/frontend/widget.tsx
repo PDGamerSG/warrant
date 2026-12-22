@@ -1,9 +1,9 @@
 import React from 'react';
 import ForgeReconciler from '@forge/react';
-import { Overview } from './Overview';
+import { Dashboard } from './Dashboard';
 
 ForgeReconciler.render(
   <React.StrictMode>
-    <Overview compact />
+    <Dashboard />
   </React.StrictMode>,
 );

@@ -55,6 +55,6 @@ The short version is in the [README](../README.md).
 
 ![The agent names the last day to start driving, and what an unassessed change does to it](images/agent-release.png)
 
-- **Watches the work:** an overview, also as a dashboard widget; a history; workflow rules that stop Jira from closing an update with open tests or without a second signature; and a daily check that comments when an assumption is about to end, or when a release in Jira is running out of time for its runs.
+- **Watches the work:** an overview; the planned releases and every update on a Jira dashboard, classic or new; a history; workflow rules that stop Jira from closing an update with open tests or without a second signature; and a daily check that comments when an assumption is about to end, or when a release in Jira is running out of time for its runs.
 
 Warrant supports the reviewer's decision. It does not certify or approve anything, and the approval authority may ask for more tests (R152 7.1.2).

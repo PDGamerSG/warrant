@@ -1,4 +1,4 @@
-// Every update at a glance, for the overview and the dashboard gadget.
+// Every update at a glance, for the overview and the dashboards.
 
 import { runsNeeded } from '../engine/effort';
 import type { RecordView } from '../records/record-labels';

@@ -40,7 +40,17 @@ modules:
         function: resolver
       render: native
       title: "Warrant: software updates and their evidence"
-      description: Which software updates still need braking tests, which tests are on hold, and whether their assessments are current.
+      description: Which planned releases and software updates still need braking tests, and by when driving has to start.
+      thumbnail: resource:icons;warrant.svg
+  # The same view for Jira's classic dashboards, which many sites still have. Atlassian deprecates this module by 17 May 2027.
+  jira:dashboardGadget:
+    - key: warrant-updates-gadget
+      resource: widget
+      resolver:
+        function: resolver
+      render: native
+      title: "Warrant: software updates and their evidence"
+      description: Which planned releases and software updates still need braking tests, and by when driving has to start.
       thumbnail: resource:icons;warrant.svg
   jira:workflowValidator:
     - key: warrant-evidence-gate
