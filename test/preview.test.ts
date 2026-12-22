@@ -16,14 +16,14 @@ it('asks for nothing from outside, and links to parts of the page that exist', (
   const [page, script] = built.split('<script>');
   expect(page).not.toMatch(/@import|<link|<iframe/);
   // Pictures and the typeface lie beside the page, in the same repository.
-  const files = [...page!.matchAll(/\b(?:src|srcset)="?([^"\s>]+)|url\(([^)]+)\)/g)].map((m) => m[1] ?? m[2]!);
+  const files = [...page!.matchAll(/\b(?:src|srcset)="?([^"\s>]+)|url\(([^)]+)\)/g)].map((m) => m[1] ?? m[2]!).filter((file) => !file.startsWith('#'));
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) {
     expect(file).toMatch(/^assets\/[\w-]+\.(?:webp|woff2)$/);
     expect(existsSync(new URL(`../preview/${file}`, import.meta.url))).toBe(true);
   }
   const ids = new Set([...built.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
-  for (const [, id] of built.matchAll(/href="#([^"]+)"/g)) expect(ids).toContain(id);
+  for (const [, id] of built.matchAll(/(?:href="|url\()#([^")]+)/g)) expect(ids).toContain(id);
   expect(script).not.toMatch(/\b(?:fetch\(|XMLHttpRequest|WebSocket|sendBeacon|import\()/);
 });
 

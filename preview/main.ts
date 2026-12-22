@@ -342,4 +342,12 @@ addEventListener('keydown', (e) => {
 sliders();
 read();
 if (calm.matches) $('play').textContent = 'Play';
-else play();
+else {
+  // The drawing plays once by itself, when it comes into view.
+  const seen = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    seen.disconnect();
+    play();
+  }, { threshold: 0.6 });
+  seen.observe($('track'));
+}
