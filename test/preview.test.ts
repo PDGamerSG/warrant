@@ -17,3 +17,10 @@ it('asks for nothing from outside', () => {
   expect(page).not.toMatch(/\b(?:src|srcset)=|@import|url\(|<link/);
   expect(script).not.toMatch(/\b(?:fetch\(|XMLHttpRequest|WebSocket|sendBeacon|import\()/);
 });
+
+// A dot's larger press area needs a dot that is positioned. The dots of the legend are not, and
+// without this rule one of them covered the whole window: no button could be pressed.
+it('gives the dots of the legend no press area', () => {
+  expect(built).toMatch(/\.dot::after\{content:"";position:absolute/);
+  expect(built).toContain('.real .key .dot::after{content:none}');
+});
