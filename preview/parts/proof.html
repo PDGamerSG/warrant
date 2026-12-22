@@ -1,0 +1,69 @@
+<section class="band" id="proof" aria-labelledby="proof-title">
+  <div class="wrap">
+    <h2 id="proof-title">What we checked, and where it was wrong</h2>
+    <p class="lead">You should not have to believe us. Each result links to the file behind it, and the source is public, so you can repeat most of them.</p>
+
+    <div class="proof-top">
+      <div class="proof-main">
+        <p class="num">20,000</p>
+        <h3>random scenarios, 0 disagreements</h3>
+        <p>We wrote the rule a second time, as a separate program, and gave both the same made-up cars, changes and test results. They agreed on every one.</p>
+        <a href="https://github.com/PDGamerSG/warrant/blob/main/test/reference/differential.test.ts">See the comparison</a>
+      </div>
+      <div class="proof-side">
+        <div>
+          <p class="num">31 of 31</p>
+          <h3>planted mistakes caught</h3>
+          <p>We broke the rule on purpose, one mistake at a time. The tests noticed each of them.</p>
+          <a href="https://github.com/PDGamerSG/warrant/blob/main/scripts/seeded-mistakes.mjs">See the mistakes</a>
+        </div>
+        <div>
+          <p class="num">5 of 100</p>
+          <h3>made-up change requests gave a wrong value</h3>
+          <p>In the first set of texts it had never seen, it was 12 of 60. We fixed what each set showed and tried again with new ones. In the last set it also missed a value or a question in 10.</p>
+          <a href="https://github.com/PDGamerSG/warrant/blob/main/docs/reading.md">See all four sets</a>
+        </div>
+      </div>
+    </div>
+
+    <table class="proof-table">
+      <caption>The other checks</caption>
+      <thead><tr><th scope="col">What we did</th><th scope="col">What came out</th><th scope="col">File</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">Ran every automated test</th>
+          <td>867 pass. One of them follows the numbers of the judge guide.</td>
+          <td><a href="https://github.com/PDGamerSG/warrant/blob/main/test/judge-path.test.ts">judge-path.test.ts</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Asked the agent twelve fixed questions</th>
+          <td>9 right the first time and 2 not. Rovo itself refused the last one. We changed the app, and the 2 were right as well.</td>
+          <td><a href="https://github.com/PDGamerSG/warrant/blob/main/docs/agent-check.md">agent-check.md</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Took 1,212 published test runs of nine real cars and asked: was the new software on the car?</th>
+          <td>Wrong in about 1 of 7 for the start of braking, and 1 of 4 for the warning. The first version was wrong in almost 1 of 2, so we changed it.</td>
+          <td><a href="https://github.com/PDGamerSG/warrant/blob/main/docs/real-runs.md">real-runs.md</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Read 10,623 real recall texts, which ask for no change</th>
+          <td>It found a change in 2, both wrong. After the fix, in none.</td>
+          <td><a href="https://github.com/PDGamerSG/warrant/blob/main/docs/reading.md#real-texts">reading.md</a></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="proof-limits">
+      <div>
+        <h2>What it does not do</h2>
+        <p class="proof-links"><a href="https://github.com/PDGamerSG/warrant/blob/main/docs/limits.md">All limits</a> <a href="https://github.com/PDGamerSG/warrant/blob/main/CLAIMS.md">Every claim with its check</a></p>
+      </div>
+      <ul>
+        <li><strong>It approves nothing.</strong> It shows which tests still count and why. A person decides.</li>
+        <li><strong>No homologation engineer, the specialist for approvals, has reviewed the rule yet.</strong> Both programs come from the same author and the same written rule, so they could share a mistake.</li>
+        <li><strong>It still misreads about one change request in twenty.</strong> The sentence it read always stands beside the answer, and a person confirms it.</li>
+        <li><strong>It decides only the braking performance tests</strong> of UN R152 for cars and vans, and UN R131 for trucks and buses. It names the other checks, and a person answers them.</li>
+      </ul>
+    </div>
+  </div>
+</section>

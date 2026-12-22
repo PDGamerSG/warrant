@@ -1,0 +1,107 @@
+<section class="band dark" id="how" aria-labelledby="how-title">
+  <div class="wrap">
+    <h2 id="how-title">Why 5 plus 10 makes 0</h2>
+    <p class="lead">A test result belongs to the software that was in the car on that day. Change one number and the result may still count. Change two, and it is a car that nobody has tested or accepted.</p>
+
+    <div class="how-rule">
+      <figure class="how-map">
+        <svg class="how-plot" viewBox="0 0 460 404" role="img" aria-label="Map of two software values for one test. The approved car brakes 1.2 seconds and warns 2.0 seconds before impact. One road leads from it to later braking, down to 1.0 seconds. A second road leads from it to an earlier warning, up to 2.4 seconds. A car with one value changed stands on a road, so its test still counts by assumption. The car with both values changed, 1.1 and 2.2 seconds, stands on neither road and needs two new runs.">
+          <path class="how-road" d="M74 22H130V274H438V330H74Z"/>
+          <path class="how-edge" d="M74 22V330H438M130 22V274H438"/>
+          <path class="how-stop" d="M74 22H130M438 274V330"/>
+          <path class="how-lane" d="M102 38V270M134 302H430"/>
+          <path class="how-guide" d="M130 162H244M270 274V188"/>
+
+          <g class="how-tile how-tile-yes"><rect x="78" y="278" width="48" height="48" rx="6"/><text x="102" y="311">✓</text></g>
+          <g class="how-tile how-tile-assumed"><rect x="246" y="278" width="48" height="48" rx="6"/><text x="270" y="311">≈</text></g>
+          <g class="how-tile how-tile-assumed"><rect x="78" y="138" width="48" height="48" rx="6"/><text x="102" y="171">≈</text></g>
+          <g class="how-tile how-tile-again"><rect x="244" y="136" width="52" height="52" rx="6"/><text x="270" y="171">+2</text></g>
+
+          <text class="how-say" x="308" y="157">Both changed:</text>
+          <text class="how-say" x="308" y="179">on neither road</text>
+
+          <g class="how-tick">
+            <text x="64" y="308" text-anchor="end">2.0 s</text>
+            <text x="64" y="168" text-anchor="end">2.2 s</text>
+            <text x="64" y="38" text-anchor="end">2.4 s</text>
+            <text x="102" y="354" text-anchor="middle">1.2 s</text>
+            <text x="270" y="354" text-anchor="middle">1.1 s</text>
+            <text x="438" y="354" text-anchor="end">1.0 s</text>
+          </g>
+          <text class="how-axis" x="146" y="38">Warn the driver earlier</text>
+          <text class="how-axis" x="438" y="386" text-anchor="end">Brake later</text>
+        </svg>
+        <figcaption class="small">Each road is a range that a named engineer accepted for this test. Both start at the approved car. The test: a standing car ahead, 40 km/h, fully loaded. Times are seconds before impact, sample data.</figcaption>
+      </figure>
+
+      <ul class="how-cases">
+        <li>
+          <span class="how-mark yes" aria-hidden="true">✓</span>
+          <div><h3>Driven with these exact values</h3><p>With two passed runs, the test counts.</p></div>
+        </li>
+        <li>
+          <span class="how-mark assumed" aria-hidden="true">≈</span>
+          <div><h3>One value differs</h3><p>A named engineer accepted that range, with everything else unchanged. The test counts, by assumption. Without such a range, it is driven again.</p></div>
+        </li>
+        <li>
+          <span class="how-mark again" aria-hidden="true">+2</span>
+          <div><h3>Two values differ</h3><p>Each range holds only while the other value stays as it was. Assumptions never combine, so the test needs two new runs.</p></div>
+        </li>
+      </ul>
+    </div>
+
+    <div class="how-total">
+    <div>
+      <h3 id="how-sum-title">The same rule over all ten tests of the sample car</h3>
+      <p>The engineer accepted later braking for only five of the tests, and an earlier warning for all ten. No range covers both changes.</p>
+    </div>
+    <table class="how-sum" aria-labelledby="how-sum-title">
+      <thead><tr><th scope="col">Change</th><th scope="col">Range accepted for</th><th scope="col">Still count</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Brake 0.1 s later</th><td>5 tests</td><td class="num">5</td></tr>
+        <tr><th scope="row">Warn 0.2 s earlier</th><td>10 tests</td><td class="num">10</td></tr>
+        <tr class="how-both"><th scope="row">Both in one car</th><td>No test</td><td class="num">0</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <div class="how-build">
+      <h2>Every screen asks the same function</h2>
+      <p class="lead">Wherever the question comes up in Jira, one piece of code answers it. So the panel, the agent and the workflow rule cannot disagree with each other.</p>
+
+      <div class="how-flow">
+        <div class="how-ask">
+          <h3>Who asks</h3>
+          <ul>
+            <li>Panel on a change request</li>
+            <li>Project page</li>
+            <li>Rovo agent</li>
+            <li>Automation step</li>
+            <li>Workflow rules</li>
+            <li>Dashboard gadget</li>
+            <li>Other agents, through MCP</li>
+          </ul>
+        </div>
+        <div class="how-core">
+          <h3>The evidence rule</h3>
+          <p>One pure TypeScript function. The same input always gives the same answer, test by test.</p>
+          <a href="https://github.com/PDGamerSG/warrant/blob/main/src/engine/evaluate.ts">Read the function</a>
+        </div>
+        <div class="how-read">
+          <h3>Where the facts are</h3>
+          <ul>
+            <li><strong>Forge SQL</strong> holds approvals, test runs and updates.</li>
+            <li><strong>Jira</strong> holds change requests and releases. Your questions are answered with your own Jira rights.</li>
+          </ul>
+        </div>
+      </div>
+
+      <ul class="how-facts">
+        <li><strong>The rules compute, the agent explains.</strong> The agent gets its numbers from the function and writes nothing without a yes.</li>
+        <li><strong>No model call in the app's own code.</strong> Even a change request is read by fixed rules.</li>
+        <li><strong>The app sends nothing outside Atlassian.</strong> Agents from outside can read answers only after your admin switches on the MCP tools.</li>
+      </ul>
+      <p class="how-more"><a href="https://github.com/PDGamerSG/warrant/blob/main/docs/evidence-rule.md">The full rule in words</a> <a href="https://github.com/PDGamerSG/warrant/blob/main/docs/architecture.md">How the app is built</a></p>
+    </div>
+  </div>
+</section>

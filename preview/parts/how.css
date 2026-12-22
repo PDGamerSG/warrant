@@ -1,0 +1,80 @@
+.how-rule{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:clamp(32px,5vw,72px);align-items:center;margin-top:clamp(36px,5vw,60px)}
+.how-map{margin:0}
+.how-plot{display:block;width:100%;height:auto;font-family:inherit}
+.how-road{fill:var(--tar-3)}
+.how-edge{fill:none;stroke:var(--paint);stroke-width:2}
+.how-stop{fill:none;stroke:var(--paint);stroke-width:6}
+.how-lane{fill:none;stroke:var(--paint);stroke-width:2.5;stroke-dasharray:14 12;opacity:.55}
+.how-guide{fill:none;stroke:var(--signal-hi);stroke-width:1.5;stroke-dasharray:3 5}
+.how-tile text{font-size:26px;font-weight:700;text-anchor:middle}
+.how-tile-yes rect{fill:var(--yes)}.how-tile-yes text{fill:var(--yes-ink)}
+.how-tile-assumed rect{fill:var(--assumed)}.how-tile-assumed text{fill:var(--assumed-ink);font-size:32px}
+.how-tile-again rect{fill:var(--signal-hi)}.how-tile-again text{fill:#15191c;font-size:24px}
+.how-say{fill:var(--signal-hi);font-size:16px;font-weight:650}
+.how-tick text{fill:var(--paint-soft);font-size:14px}
+.how-axis{fill:var(--paint);font-size:15px;font-weight:650}
+.how-map figcaption{margin-top:14px;max-width:44em}
+.how-cases,.how-ask ul,.how-read ul,.how-facts{list-style:none;padding:0}
+.how-cases li{display:grid;grid-template-columns:52px 1fr;gap:18px;padding-block:22px;border-top:1px solid var(--tar-line)}
+.how-cases li:last-child{border-bottom:1px solid var(--tar-line)}
+.how-cases p{margin-top:6px;color:var(--paint-soft);text-wrap:pretty}
+.how-mark{display:grid;place-items:center;width:52px;height:52px;border-radius:6px;font-size:25px;font-weight:700;line-height:1}
+.how-mark.yes{color:var(--yes-ink)}.how-mark.assumed{color:var(--assumed-ink);font-size:32px}
+.how-mark.again{background:var(--signal-hi);color:#15191c}
+
+.how-total{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(24px,5vw,72px);margin-top:clamp(48px,6vw,80px)}
+.how-total h3{font-size:clamp(21px,2.2vw,26px);letter-spacing:-.02em}
+.how-total p{margin-top:12px;color:var(--paint-soft);text-wrap:pretty}
+.how-sum{width:100%;border-collapse:collapse}
+.how-sum th,.how-sum td{text-align:left;padding:14px 16px 14px 0;border-top:1px solid var(--tar-line);vertical-align:middle}
+.how-sum thead th{border-top:0;padding-block:0 10px;font-size:15px;font-weight:500;color:var(--paint-soft)}
+.how-sum tbody th{font-size:20px;font-weight:650}
+.how-sum td{color:var(--paint-soft)}
+.how-sum :is(th,td):last-child{text-align:right;padding-right:0}
+.how-sum td.num{font-size:clamp(40px,5vw,60px);color:var(--paint)}
+.how-sum .how-both :is(th,td){border-top:3px solid var(--paint)}
+.how-sum .how-both td.num{color:var(--signal-hi)}
+
+.how-build{margin-top:clamp(72px,9vw,120px)}
+.how-flow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr) minmax(0,1fr);margin-top:clamp(36px,5vw,56px)}
+.how-flow h3{font-size:19px}
+.how-ask h3,.how-read h3{height:44px}
+.how-ask li{height:50px;display:flex;align-items:center;gap:16px;white-space:nowrap}
+.how-ask li::after,.how-read li::before{content:"";flex:1;min-width:24px;border-top:2px dashed var(--paint-soft)}
+.how-core{margin-top:44px;background:var(--paint);color:var(--ink);border-radius:8px;padding:28px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.how-core h3{font-size:28px;line-height:1.1;letter-spacing:-.025em}
+.how-core p{color:var(--soft)}
+.dark .how-core a{color:var(--assumed-ink)}
+.dark .how-core :focus-visible{outline-color:var(--assumed-ink)}
+.how-read{display:flex;flex-direction:column}
+.how-read h3{padding-left:72px}
+.how-read ul{flex:1;display:grid;grid-template-rows:1fr 1fr}
+.how-read li{display:grid;grid-template-columns:56px 1fr;column-gap:16px;align-content:center;align-items:center;color:var(--paint-soft)}
+.how-read li::before{grid-row:1/3}
+.how-read li strong{align-self:end}
+.how-read strong,.how-facts strong{color:var(--paint);font-weight:650}
+.how-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px);margin-top:clamp(36px,4vw,52px);padding-top:24px;border-top:1px solid var(--tar-line);color:var(--paint-soft)}
+.how-facts strong{display:block}
+.how-more{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:28px}
+@media(max-width:860px){
+  .how-rule,.how-total{grid-template-columns:1fr}
+  .how-plot{max-width:600px}
+  .how-flow{grid-template-columns:1fr}
+  .how-ask h3,.how-read h3{height:auto;padding:0 0 8px}
+  .how-ask ul{border-top:1px solid var(--tar-line)}
+  .how-ask li{height:44px;border-bottom:1px solid var(--tar-line)}
+  .how-ask li::after{display:none}
+  .how-core{margin:0;position:relative;margin-block:52px}
+  .how-core::before,.how-core::after{content:"";position:absolute;left:36px;height:52px;border-left:2px dashed var(--paint-soft)}
+  .how-core::before{bottom:100%}.how-core::after{top:100%}
+  .how-read ul{display:block}
+  .how-read li{display:block;padding-block:12px;border-top:1px solid var(--tar-line)}
+  .how-read li::before{display:none}
+  .how-facts{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  .how-tick text{font-size:16.5px}.how-axis{font-size:18px}.how-say{font-size:18px}
+  .how-cases li{grid-template-columns:44px 1fr;gap:14px}
+  .how-mark{width:44px;height:44px;font-size:22px}
+  .how-sum tbody th{font-size:17px}
+}

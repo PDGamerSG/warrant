@@ -1,0 +1,43 @@
+/* The look of the whole page: asphalt, road paint and one signal orange. State colours are the app's own. */
+@font-face{font-family:"Schibsted Grotesk";src:url(assets/schibsted-grotesk.woff2) format("woff2");font-weight:400 900;font-display:swap}
+:root{
+  --tar:#17191b;--tar-2:#202326;--tar-3:#2b3034;--tar-line:#3a4045;--paint:#eef0ee;--paint-soft:#b3babd;
+  --paper:#f1f3f2;--sheet:#fff;--ink:#15191c;--soft:#434b51;--faint:#5f686e;--line:#d6dbda;--edge:#aab2b4;
+  --signal:#c9410c;--signal-hi:#ff8a4c;
+  --yes:#dcfff1;--yes-ink:#1a5f43;--assumed:#e4efff;--assumed-ink:#0b4aa8;--again:#fff3c4;--again-ink:#6b5200;--stop:#ae2e24;--stop-bg:#ffeceb;
+  --wide:1180px;--gut:clamp(18px,4vw,40px);
+  color-scheme:light}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100%}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{background:var(--paper);color:var(--ink);font:17px/1.55 "Schibsted Grotesk","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:calc(var(--wide) + 2*var(--gut));margin-inline:auto;padding-inline:var(--gut)}
+.band{padding-block:clamp(64px,9vw,112px)}
+.band.dark{background:var(--tar);color:var(--paint)}
+.band.sheet{background:var(--sheet)}
+h1,h2,h3{font-weight:700;text-wrap:balance}
+h1{font-size:clamp(38px,6vw,76px);line-height:1;letter-spacing:-.035em}
+h2{font-size:clamp(30px,4.2vw,50px);line-height:1.06;letter-spacing:-.03em;max-width:20em}
+h3{font-size:21px;line-height:1.25;letter-spacing:-.015em}
+.lead{color:var(--soft);font-size:clamp(17px,1.6vw,20px);line-height:1.5;max-width:38em;margin-top:16px;text-wrap:pretty}
+.dark .lead{color:var(--paint-soft)}
+.small{font-size:15px;color:var(--faint)}
+.dark .small{color:var(--paint-soft)}
+a{color:var(--assumed-ink);text-underline-offset:.18em;text-decoration-thickness:1px}
+.dark a{color:var(--paint)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:10px 22px;border-radius:8px;border:1px solid transparent;font:inherit;font-weight:650;text-decoration:none;cursor:pointer;transition:background-color .15s}
+.btn.go,.dark .btn.go{background:var(--signal-hi);color:#15191c}
+.btn.go:hover{background:#ff9d68}
+.btn.ink{background:var(--ink);color:var(--paint)}
+.btn.ink:hover{background:#31393e}
+.btn.line{border-color:var(--edge);color:var(--ink);background:transparent}
+.btn.line:hover{background:rgba(21,25,28,.06)}
+.dark .btn.line{border-color:#6b7479;color:var(--paint)}
+.dark .btn.line:hover{background:rgba(238,240,238,.09)}
+.btns{display:flex;flex-wrap:wrap;gap:12px}
+/* Numbers that carry a claim. */
+.num{font-weight:750;letter-spacing:-.045em;line-height:.95;font-variant-numeric:tabular-nums}
+.yes{background:var(--yes)}.assumed{background:var(--assumed)}.again{background:var(--again)}
+:focus-visible{outline:3px solid var(--assumed-ink);outline-offset:3px;border-radius:4px}
+.dark :focus-visible{outline-color:var(--signal-hi)}
+[hidden]{display:none!important}

@@ -1,0 +1,37 @@
+.proof-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(32px,6vw,88px);margin-top:clamp(40px,5vw,64px);padding-top:clamp(28px,3vw,40px);border-top:3px solid var(--ink)}
+.proof-top p:not(.num){margin:8px 0 12px;max-width:34em;color:var(--soft);text-wrap:pretty}
+.proof-top h3{margin-top:12px}
+.proof-main .num{font-size:clamp(84px,15vw,188px);margin-left:-.04em;font-variant-numeric:normal}
+.proof-main h3{font-size:clamp(23px,2.4vw,30px);margin-top:22px;letter-spacing:-.025em}
+.proof-side{display:grid;gap:28px;align-content:start}
+.proof-side>div+div{padding-top:28px;border-top:1px solid var(--edge)}
+.proof-side .num{font-size:clamp(44px,5vw,60px)}
+.proof-table{width:100%;border-collapse:collapse;margin-top:clamp(48px,6vw,80px)}
+.proof-table caption{text-align:left;font-size:21px;font-weight:700;letter-spacing:-.015em;padding-bottom:14px}
+.proof-table th,.proof-table td{text-align:left;vertical-align:top;padding:18px 32px 18px 0;border-top:1px solid var(--line)}
+.proof-table thead th{border-top:0;padding-block:0 10px;font-size:15px;font-weight:500;color:var(--faint)}
+.proof-table tbody tr:first-child>*{border-top-color:var(--ink)}
+.proof-table tbody th{width:36%;font-weight:650;text-wrap:pretty}
+.proof-table td{color:var(--soft);text-wrap:pretty}
+.proof-table :is(th,td):last-child{padding-right:0;white-space:nowrap}
+.proof-limits{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr);gap:clamp(24px,5vw,72px);margin-top:clamp(64px,8vw,104px)}
+.proof-limits h2{font-size:clamp(28px,3.2vw,38px)}
+.proof-links{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:20px}
+.proof-limits ul{list-style:none;padding:0}
+.proof-limits li{padding-block:18px;border-top:1px solid var(--edge);color:var(--soft);text-wrap:pretty}
+.proof-limits li:last-child{border-bottom:1px solid var(--edge)}
+.proof-limits strong{color:var(--ink);font-weight:650}
+@media(max-width:860px){
+  .proof-top,.proof-limits{grid-template-columns:1fr}
+  .proof-main .num{font-size:clamp(84px,27vw,188px)}
+  .proof-side{padding-top:28px;border-top:1px solid var(--edge)}
+}
+@media(max-width:640px){
+  .proof-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .proof-table,.proof-table caption,.proof-table tbody,.proof-table tr,.proof-table tbody :is(th,td){display:block;width:auto}
+  .proof-table tr{padding-block:16px;border-top:1px solid var(--line)}
+  .proof-table tbody tr:first-child{border-top-color:var(--ink)}
+  .proof-table tbody :is(th,td){border:0;padding:0 0 6px}
+}
+
+.proof-links a,.proof-main a,.proof-side a{display:inline-block;padding-block:8px}
