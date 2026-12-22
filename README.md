@@ -23,7 +23,7 @@ Late on a Saturday in October 2021, a software update went out to cars on the ro
 
 In Europe and many other countries, a car needs an approval before it may be sold. For that it has to brake for obstacles on a test track, in front of a technical service that the authority appoints. Our sample car passed ten such tests.
 
-Now two teams each change one number in its emergency braking. With the first change alone, 5 of the 10 tests still count; with the second alone, all 10. Put both changes into the same car, and none does: each new value was accepted only with the other number unchanged.
+Now two teams each change one number in its emergency braking. With the first change alone, 5 of the 10 tests still count. That leaves 9 new runs instead of 20: two days on the test track instead of four, at the sample's six runs a day. With the second change alone, all 10 count. Put both into the same car, and none does. Both numbers are still inside ranges that an engineer accepted, so no limit warns anybody. But each range was accepted only with the other number unchanged, and what is lost is the evidence.
 
 Warrant finds this in Jira, before the car ships. It says for every software change which approval tests still count, which must be driven again, and why. With its workflow rule, Jira refuses to close the update until they are. It builds on the context a team already has in Jira, so that a release ships with evidence and not with a guess. It is a Forge app for Jira and Rovo, built for Codegeist 2026, Apps for Specialized Industries.
 
@@ -46,7 +46,7 @@ The homologation engineer: the person at a carmaker who answers to the authority
 | Gates | Workflow rules let Jira refuse to close an update while tests are open or a second signature is missing |
 | Rovo agent | Assign a change request to Warrant. It reads the work item, works out the answer and reports back in the same place |
 | Tools for other agents | One Rovo skill, and nine reading tools that other agents can also use through MCP once an admin switches them on |
-| The work that follows | One Jira task for each open test, the lab's own results table read in, and a question when a run looks as if the car never got the new software |
+| The work that follows | One Jira task for each open test, the study that could save the most runs, the lab's own results table read in, and a question when a run looks as if the car never got the new software |
 | The record | The assessment UN R156 asks for, a second person's signature, and a PDF for the technical service |
 
 It covers the braking-performance tests of UN R152 (cars and vans) and UN R131 (trucks and buses). Tests for false braking stay with a person. You set up your own approval from two pasted tables. [The full list](docs/features.md).
@@ -116,7 +116,7 @@ From the running app in Jira, with the bundled sample. The approval and its runs
 | The agent on [twelve fixed questions and eight assigned work items](docs/agent-check.md), one with an order hidden in its text | 9 of 12 questions right the first time, 2 not, and 1 refused by Rovo itself; no wrong number on the work items |
 | The wrong-software question, asked of [1,212 published runs of nine real cars](docs/real-runs.md). [See 129 of them, run by run](https://warrant.pallabdas.me/#real) | for the start of braking, wrong in about 1 of 7. The first version was wrong in almost 1 of 2, so we changed it |
 | Speeds, tolerances and limits | checked against the Official Journal, [R152](https://eur-lex.europa.eu/eli/reg/2024/2497/oj) and [R131](https://eur-lex.europa.eu/eli/reg/2025/1329/oj) |
-| Automated tests, one of which follows the numbers of the judge guide | 863 pass, and the storage tests also on a real TiDB |
+| Automated tests, one of which follows the numbers of the judge guide | 865 pass, and the storage tests also on a real TiDB |
 
 ## Tech stack
 

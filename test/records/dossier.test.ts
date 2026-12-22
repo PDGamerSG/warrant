@@ -1,4 +1,4 @@
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFRawStream, decodePDFRawStream, type PDFArray } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { importRuns } from '../../src/evidence/import';
 import { exampleFailedRow } from '../../src/evidence/run-row';
@@ -40,6 +40,18 @@ async function assessed() {
   return { ...f, review, assess, dossier };
 }
 
+/** The words drawn on one page. pdf-lib writes them as hexadecimal strings into compressed streams. */
+function textOf(pdf: PDFDocument, page: number): string {
+  const contents = pdf.getPage(page).node.normalizedEntries().Contents as PDFArray;
+  return contents
+    .asArray()
+    .map((ref) => pdf.context.lookup(ref))
+    .filter((stream): stream is PDFRawStream => stream instanceof PDFRawStream)
+    .map((stream) => Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1'))
+    .flatMap((stream) => [...stream.matchAll(/<([0-9A-F]+)> Tj/g)].map((m) => Buffer.from(m[1]!, 'hex').toString('latin1')))
+    .join('\n');
+}
+
 const words = (d: Dossier) => d.blocks.map((b) => (b.kind === 'table' ? [b.head, ...b.rows].map((r) => r.join(' | ')).join('\n') : b.kind === 'signatures' ? b.lines.join('; ') : b.text)).join('\n');
 
 describe('the dossier for the Technical Service', () => {
@@ -70,6 +82,32 @@ describe('the dossier for the Technical Service', () => {
     expect(text).toMatch(/Declared to influence no braking test: .*Media app/);
     expect(text).not.toContain('Media app | ');
     expect(d.blocks.filter((b) => b.kind === 'heading').map((b) => b.text.split('.')[0])).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+  });
+
+  // Seen in the PDF of the sample: heading and table head at the foot of page 1, every row on page 2.
+  it('never leaves the head of a table alone at the foot of a page', async () => {
+    const d = await (await assessed()).dossier();
+    const table = d.blocks.findIndex((b) => b.kind === 'table' && b.head[0] === 'Test');
+    const filler = { kind: 'text', text: 'One line.' } as const;
+    for (let lines = 0; lines < 45; lines++) {
+      const blocks = [...Array.from({ length: lines }, () => filler), ...d.blocks.slice(table - 2, table + 1)];
+      const pdf = await PDFDocument.load(await renderPdf({ ...d, blocks }, '2026-12-01T09:00:00.000Z'));
+      const pages = pdf.getPages().map((_, i) => textOf(pdf, i));
+      const [heading, head, row] = ['Every test and what it rests on', 'Lab reports', 'Stationary car, 20 km/h, fully loaded'].map((t) => pages.findIndex((p) => p.includes(t)));
+      expect([heading, head]).toEqual([row, row]);
+    }
+  });
+
+  it('never asks for signatures on an empty page', async () => {
+    const d = await (await assessed()).dossier();
+    const filler = { kind: 'text', text: 'One line.' } as const;
+    for (let lines = 20; lines < 45; lines++) {
+      const pdf = await PDFDocument.load(await renderPdf({ ...d, blocks: [...Array.from({ length: lines }, () => filler), ...d.blocks.slice(-2)] }, '2026-12-01T09:00:00.000Z'));
+      const last = textOf(pdf, pdf.getPageCount() - 1);
+      expect(last).toContain('Prepared by: name, date, signature');
+      expect(last).toContain('No second person has signed');
+    }
+    expect((await PDFDocument.load(await renderPdf(d, '2026-12-01T09:00:00.000Z'))).getPageCount()).toBe(2);
   });
 
   it('never leaves out a failed run, with or without its cause', async () => {
