@@ -11,8 +11,13 @@ export type Table<C extends string> = { ok: true; rows: Array<TableRow<C>> } | {
 
 type Separator = '\t' | ';' | ',';
 
-const separatorOf = (firstLine: string): Separator =>
-  firstLine.includes('\t') ? '\t' : firstLine.includes(';') && !firstLine.includes(',') ? ';' : ',';
+/** The one that splits the first line into the most cells. "39,4" is a number, so commas inside numbers do not count beside semicolons. */
+function separatorOf(firstLine: string): Separator {
+  if (firstLine.includes('\t')) return '\t';
+  const bare = firstLine.replace(/"(?:[^"]|"")*"/g, '');
+  const semicolons = bare.split(';').length;
+  return semicolons > 1 && semicolons >= bare.replace(/(\d),(\d)/g, '$1$2').split(',').length ? ';' : ',';
+}
 
 /** Where the comma does not separate cells, "39,4" is a number with a decimal comma. */
 const decimalPoint = (cell: string) => (/^-?\d+,\d+$/.test(cell) ? cell.replace(',', '.') : cell);
@@ -62,7 +67,7 @@ export function splitTable(text: string): string[][] | null {
 }
 
 /**
- * Reads a pasted table. The header row is recognised by its first column name and may
+ * Reads a pasted table. The header row is recognised by its column names, in any order, and may
  * be left out, if every column is there in the documented order. `tail` is how many of the
  * last columns may be missing then, all of them together.
  */
@@ -76,7 +81,8 @@ export function parseTable<C extends string>(
 
   const separator = separatorOf(lines[0]!);
   const first = splitLine(lines[0]!, separator).map((v) => v.toLowerCase());
-  const hasHeader = first[0] === columns[0];
+  // One wrong name in it is reported below, so most of them are enough.
+  const hasHeader = first[0] === columns[0] || first.filter((v) => (columns as readonly string[]).includes(v)).length > first.length / 2;
   const short = columns.length - (options.tail ?? 0);
   const header = hasHeader ? first : columns.slice(0, first.length === short ? short : columns.length);
   if (hasHeader) {

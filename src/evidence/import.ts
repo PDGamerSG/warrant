@@ -1,7 +1,7 @@
 // The paste-results path: validated rows become stored runs. The run id comes from
 // the lab reference, so pasting the same rows twice changes nothing.
 
-import { today, type Catalog } from '../approvals/catalog';
+import { latestToday, type Catalog } from '../approvals/catalog';
 import { checkResults, insideConditions } from '../engine/evaluate';
 import type { CheckId } from '../engine/types';
 import { approvedSoftware } from '../approvals/approved';
@@ -39,7 +39,7 @@ export async function importRuns(deps: EvidenceDeps, catalog: Catalog, text: str
   const approvalId = catalog.approval.id;
   const { cases } = catalog.approval;
   const builds = [...catalog.builds, ...(await store.listBuilds(approvalId))];
-  const parsed = parseRunRows(text, { cases, builds, today: today(deps.nowMs()) });
+  const parsed = parseRunRows(text, { cases, builds, today: latestToday(deps.nowMs()) });
   if (!parsed.ok) return parsed;
 
   const bundled = new Set(catalog.runs.map((r) => r.source.ref));

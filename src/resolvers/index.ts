@@ -2,7 +2,7 @@ import { NeedsAuthenticationError } from '@forge/api';
 import Resolver from '@forge/resolver';
 import { appDeps, schemaReady } from '../app/deps';
 import { addAssumption, withdrawAssumption } from '../approvals/assumptions';
-import { NO_STORED_EVIDENCE, today, type Catalog } from '../approvals/catalog';
+import { NO_STORED_EVIDENCE, latestToday, today, type Catalog } from '../approvals/catalog';
 import { exampleApproval, exampleTruck } from '../approvals/example';
 import { SAMPLE_PACE, paceOf, setPace } from '../approvals/pace';
 import { approvedSoftware } from '../approvals/approved';
@@ -364,7 +364,7 @@ resolver.define('getExampleApproval', async ({ payload }) => ({ draft: field(pay
 resolver.define(
   'checkApproval',
   guarded(async ({ payload }) => {
-    const checked = checkApproval((payload as { draft?: unknown } | undefined)?.draft, today());
+    const checked = checkApproval((payload as { draft?: unknown } | undefined)?.draft, latestToday());
     return checked.ok ? { ok: true, check: checked.check } : checked;
   }),
 );
@@ -497,7 +497,7 @@ resolver.define(
     const catalog = await catalogOf(d, request.updateId);
     if (!catalog) return { ok: false, errors: [`${request.updateId} is not loaded.`] };
     const builds = [...catalog.builds, ...(await d.store.listBuilds(catalog.approval.id))];
-    const rows = parseRunRows(request.text, { cases: catalog.approval.cases, builds, today: today() });
+    const rows = parseRunRows(request.text, { cases: catalog.approval.cases, builds, today: latestToday() });
     const reviewer = await reviewerOfEvidence(d, request.updateId, rows.ok ? rows.runs.map((r) => r.buildId) : []);
     if (!reviewer.ok) return { ok: false, errors: [reviewer.error] };
     return importRuns(d, catalog, request.text, request);
