@@ -21,7 +21,7 @@ Press three buttons in your browser, nothing to install. For judges: the [judge 
 
 Late on a Saturday in October 2021, a software update went out to cars on the road. The next morning, their drivers reported emergency braking for no reason, and 11,728 cars were recalled. It is one of [three recalls we found](docs/recalls.md) in which the maker's own report blames an earlier update.
 
-In Europe and many other countries, a car needs an approval before it may be sold. For that it has to brake for obstacles on a test track, in front of an authority. Our sample car passed ten such tests.
+In Europe and many other countries, a car needs an approval before it may be sold. For that it has to brake for obstacles on a test track, in front of a technical service that the authority appoints. Our sample car passed ten such tests.
 
 Now two teams each change one number in its emergency braking. With the first change alone, 5 of the 10 tests still count; with the second alone, all 10. Put both changes into the same car, and none does: each new value was accepted only with the other number unchanged.
 
@@ -29,11 +29,11 @@ Warrant finds this in Jira, before the car ships. It says for every software cha
 
 ## Who needs this
 
-The homologation engineer: the person at a carmaker who answers to the authority for the approval. UN Regulation 156 makes the manufacturer assess, for every software update, whether "test results no longer cover the vehicle" (7.1.1.9 b). In November 2026 the Dutch authority had to decide this for a driver assistance system already on the road, and [found that the approval still holds](https://www.rdw.nl/en/news/2026/rdw-approves-changes-to-tesla-driver-assistance-system).
+The homologation engineer: the person at a carmaker who answers to the authority for the approval. UN Regulation 156 makes the manufacturer assess, for every software update, whether "test results no longer cover the vehicle" (7.1.1.9 b). In November 2026 the Dutch authority had to decide whether an approval still holds after a software change, for a driver assistance system already on the road, and [found that it does](https://www.rdw.nl/en/news/2026/rdw-approves-changes-to-tesla-driver-assistance-system).
 
 - **Software does break emergency braking.** By our reading of public US data, 39 recalls since 2015 were about automatic emergency braking or its warning, in 875,266 vehicles. The remedy of 18 names software. [The count, and what it does not show](docs/recalls.md).
 - **The UN wants the list Warrant works from.** In November 2025 its vehicle forum adopted a [model paragraph](https://docs.un.org/en/ECE/TRANS/WP.29/2025/147): software versions and system parameters that influence performance belong with the test report. Warrant prints that list in its dossier. The paragraph is [proposed for both braking regulations](https://docs.un.org/en/ECE/TRANS/WP.29/GRVA/2026/27) and not in force there yet.
-- **It is not cheap.** One published estimate puts a full UN R152 test programme at [four working days and €24,000](https://www.mdpi.com/2673-7590/6/1/1).
+- **It is not cheap.** One published estimate puts a full UN R152 test programme at [four working days and €24,000](https://www.mdpi.com/2673-7590/6/1/1). That includes tests with pedestrians and bicycles; our sample car holds only the ten tests with other cars.
 - **Both mistakes hurt.** Drive everything again and you pay for tests you had. Drive too little and the approval rests on tests of a different car.
 
 ## Features
@@ -47,7 +47,7 @@ The homologation engineer: the person at a carmaker who answers to the authority
 | Rovo agent | Assign a change request to Warrant. It reads the work item, works out the answer and reports back in the same place |
 | Tools for other agents | One Rovo skill, and nine reading tools that other agents can also use through MCP once an admin switches them on |
 | The work that follows | One Jira task for each open test, the lab's own results table read in, and a question when a run looks as if the car never got the new software |
-| The record | The assessment UN R156 asks for, a second person's signature, and a PDF for the test authority |
+| The record | The assessment UN R156 asks for, a second person's signature, and a PDF for the technical service |
 
 It covers the braking-performance tests of UN R152 (cars and vans) and UN R131 (trucks and buses). Tests for false braking stay with a person. You set up your own approval from two pasted tables. [The full list](docs/features.md).
 
@@ -116,7 +116,7 @@ From the running app in Jira, with the bundled sample. The approval and its runs
 | The agent on [twelve fixed questions and eight assigned work items](docs/agent-check.md), one with an order hidden in its text | 9 of 12 questions right the first time, 2 not, and 1 refused by Rovo itself; no wrong number on the work items |
 | The wrong-software question, asked of [1,212 published runs of nine real cars](docs/real-runs.md). [See 129 of them, run by run](https://warrant.pallabdas.me/#real) | for the start of braking, wrong in about 1 of 7. The first version was wrong in almost 1 of 2, so we changed it |
 | Speeds, tolerances and limits | checked against the Official Journal, [R152](https://eur-lex.europa.eu/eli/reg/2024/2497/oj) and [R131](https://eur-lex.europa.eu/eli/reg/2025/1329/oj) |
-| Automated tests, one of which follows the numbers of the judge guide | 851 pass, and the storage tests also on a real TiDB |
+| Automated tests, one of which follows the numbers of the judge guide | 863 pass, and the storage tests also on a real TiDB |
 
 ## Tech stack
 
@@ -181,7 +181,7 @@ npx forge install
 ## Known limits
 
 - Nobody outside the team has shown that the rule is right. Both implementations come from the same author and the same [written rule](docs/evidence-rule.md), and no homologation engineer has reviewed it yet.
-- About one change request in twenty is still misread. The sentence always stands beside the answer, and a person confirms it.
+- From about one change request in twenty, Warrant still reads a wrong value. The sentence always stands beside the answer, and a person confirms it.
 - Only the performance tests of UN R152 and UN R131 are decided. The rest is named, and a person answers it.
 - Warrant supports the reviewer's decision. It approves nothing.
 

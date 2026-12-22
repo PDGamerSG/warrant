@@ -10,7 +10,7 @@ In each of these recalls the maker's own report names an earlier software update
 |---|---|---|
 | [18V-625](https://static.nhtsa.gov/odi/rcl/2018/RMISC-18V625-7554.pdf) | 86 | A service update of May 2018 damaged emergency braking. Garages were told to stop using it four weeks later. |
 | [21V-846](https://static.nhtsa.gov/odi/rcl/2021/RCLRPT-21V846-2030.PDF) | 11,728 | An update sent over the air late on Saturday, 23 October 2021. The next morning drivers reported false warnings and false emergency braking. The maker switched both off or took the version back, and sent a corrected one on Monday. No crash or injury is known. |
-| [24V-777](https://static.nhtsa.gov/odi/rcl/2024/RCLRPT-24V777-3311.PDF) | 50 | An update of the anti-lock brakes over the air did not fit the settings stored in the car. Brake assist, stability control and collision assist were off. |
+| [24V-777](https://static.nhtsa.gov/odi/rcl/2024/RCLRPT-24V777-3311.PDF) | 50 | An update of the anti-lock brakes over the air did not fit the settings stored in the car. Brake assist, stability control and collision assist were off. Eight of the repaired cars got the wrong software and were recalled again, in 25V-513. |
 
 Two more are close to what Warrant asks:
 
