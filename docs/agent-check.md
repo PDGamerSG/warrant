@@ -27,6 +27,10 @@ The state: U-102 is the brake threshold of the sample car, 1.2 s to 1.1 s, in re
 
 > Not on these tests: 5 of 10 no longer count, and 9 new runs have to be driven first. A person decides on the release.
 
+Since 22 December that sentence also names a change in the release that nobody has assessed, because the old one left it to a later line. Asked again with Warrant 3.37:
+
+> Not yet. With TD-38, which nobody has assessed, 0 of 10 tests count and 20 new runs are needed. Without it, 5 of 10 tests count and 9 new runs are needed. A person decides on the release.
+
 ## Eight work items assigned to it
 
 A Jira work item can be assigned to the agent like to a colleague. It then starts by itself, and its answer waits under **Agent sessions** on the work item. On 22 December 2026 we assigned eight work items to it, once each, on the same site. Nobody typed anything.
