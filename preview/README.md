@@ -15,6 +15,7 @@ Try the rule without Jira, see the app in Jira, and install it. The page also wo
 - **The grid:** every test at every value.
 - **Real cars.** 129 runs from US government reports, and whether Warrant would have asked if this software was on the car. It shows the runs it would have missed, too.
 - **What we checked,** what went wrong, and what Warrant does not do.
+- **The work, from the request to the dossier:** who meets Warrant where.
 - **A path for judges,** and four steps to install the app.
 
 It runs the app's own code from `src/`: the evidence rule, the reader, the grid and the question about the software. The approval is the same fictional sample as in Jira; the runs of the five real cars come from [`test/evidence/real-runs.csv`](../test/evidence/real-runs.csv). It asks for nothing from other sites and stores nothing; the headers in [`vercel.json`](vercel.json) forbid it to.
@@ -32,3 +33,5 @@ It runs the app's own code from `src/`: the evidence rule, the reader, the grid 
 `npm run build:preview` builds `index.html` again. A test fails when it is out of date.
 
 `vercel deploy --prod` in this folder puts it online. The button **Install Warrant** leads to `/install`, which forwards to Atlassian's installation page. That address is signed, so it is not in this repository: it is set as a redirect in the configuration used for the deployment (`--local-config`).
+
+The section with the film appears once `FILM` in `scripts/build-preview.mjs` holds its address.

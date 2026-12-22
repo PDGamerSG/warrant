@@ -1,0 +1,15 @@
+/* The work, as stops on one road. */
+.flow-road{position:relative;margin-top:clamp(40px,5vw,72px)}
+.flow-road::before{content:"";position:absolute;inset:0 0 auto;height:72px;background:linear-gradient(var(--paint) 0 0) 0 34px/100% 0 no-repeat,repeating-linear-gradient(90deg,#cfd5d4 0 56px,transparent 56px 104px) 0 34px/100% 5px no-repeat,var(--tar);border-block:4px solid #4b5358}
+.flow{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:0 clamp(20px,2.4vw,36px);list-style:none}
+.flow li{position:relative;padding-top:104px}
+.flow li::before{content:"";position:absolute;left:0;top:-14px;width:12px;height:100px;border-radius:3px;background:var(--signal-hi)}
+.flow h3{font-size:clamp(22px,2vw,28px);letter-spacing:-.025em;line-height:1.1}
+.flow .who{margin-top:4px;font-weight:650;color:var(--signal)}
+.flow p:last-child{margin-top:12px;color:var(--soft);text-wrap:pretty}
+@media(max-width:1020px){
+  .flow-road::before{inset:0 auto 0 var(--gut);width:44px;height:auto;border-block:0;border-inline:4px solid #4b5358;background:repeating-linear-gradient(#cfd5d4 0 34px,transparent 34px 62px) 16px 0/4px 100% no-repeat,var(--tar)}
+  .flow{grid-template-columns:1fr;gap:36px;padding-block:28px}
+  .flow li{padding:0 0 0 76px}
+  .flow li::before{left:-8px;top:8px;width:60px;height:12px}
+}

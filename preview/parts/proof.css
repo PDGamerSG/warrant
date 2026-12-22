@@ -1,12 +1,13 @@
 .proof-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(32px,6vw,88px);margin-top:clamp(40px,5vw,64px);padding-top:clamp(28px,3vw,40px);border-top:3px solid var(--ink)}
 .proof-top p:not(.num){margin:8px 0 12px;max-width:34em;color:var(--soft);text-wrap:pretty}
 .proof-top h3{margin-top:12px}
-.proof-main .num{font-size:clamp(84px,15vw,188px);margin-left:-.04em;font-variant-numeric:normal}
+.green{--soft:#22493a;--edge:#8fc7af;--ink:#123f2d;color:var(--ink)}.green a{color:var(--ink)}
+.proof-main .num{font-size:clamp(84px,15.5vw,208px);margin-left:-.04em;font-variant-numeric:normal}
 .proof-main h3{font-size:clamp(23px,2.4vw,30px);margin-top:22px;letter-spacing:-.025em}
 .proof-side{display:grid;gap:28px;align-content:start}
 .proof-side>div+div{padding-top:28px;border-top:1px solid var(--edge)}
-.proof-side .num{font-size:clamp(44px,5vw,60px)}
-.proof-table{width:100%;border-collapse:collapse;margin-top:clamp(48px,6vw,80px)}
+.proof-side .num{font-size:clamp(50px,5.6vw,76px)}
+.proof-table{width:100%;border-collapse:collapse}
 .proof-table caption{text-align:left;font-size:21px;font-weight:700;letter-spacing:-.015em;padding-bottom:14px}
 .proof-table th,.proof-table td{text-align:left;vertical-align:top;padding:18px 32px 18px 0;border-top:1px solid var(--line)}
 .proof-table thead th{border-top:0;padding-block:0 10px;font-size:15px;font-weight:500;color:var(--faint)}
