@@ -57,4 +57,6 @@ The short version is in the [README](../README.md).
 
 - **Watches the work:** an overview; the planned releases and every update on a Jira dashboard, classic or new; a history; workflow rules that stop Jira from closing an update with open tests or without a second signature; and a daily check that comments when an assumption is about to end, or when a release in Jira is running out of time for its runs.
 
+![A Jira dashboard with Warrant's gadget: release 2027.01 keeps 5 of 10 tests, and none once TD-38 is in it](images/dashboard.png)
+
 Warrant supports the reviewer's decision. It does not certify or approve anything, and the approval authority may ask for more tests (R152 7.1.2).

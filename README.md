@@ -42,7 +42,7 @@ The homologation engineer: the person at a carmaker who answers to the authority
 | --- | --- |
 | Answer on the change request | A panel on any Jira work item reads the change from its text, quotes the sentence and shows which tests still count and which other update the change cannot ship with. If something in the text speaks against the value, it asks instead |
 | Every test at every value | A grid with a row for each test, a column for each value and the runs each cell would cost. It is exact, not sampled |
-| Release check | Every fix version planned in Jira is decided as one car would get it, with the days on the test track and the last day to start driving |
+| Release check | Every fix version planned in Jira is decided as one car would get it, with the days on the test track and the last day to start driving. The same list is a gadget for Jira dashboards |
 | Gates | Workflow rules let Jira refuse to close an update while tests are open or a second signature is missing |
 | Rovo agent | Assign a change request to Warrant. It reads the work item, works out the answer and reports back in the same place |
 | Tools for other agents | One Rovo skill, and nine reading tools that other agents can also use through MCP once an admin switches them on |
