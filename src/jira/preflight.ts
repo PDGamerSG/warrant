@@ -24,7 +24,7 @@ export type PreflightResult =
 
 export async function runPreflight(jira: JiraPort, projectId: string): Promise<PreflightResult> {
   const project = await jira.getProject(projectId);
-  const types = (await jira.listIssueTypes(project.id)).filter((t) => !t.subtask);
+  const types = (await jira.listIssueTypes(project.id)).filter((t) => !t.subtask && (t.hierarchyLevel ?? 0) === 0);
   const type =
     types.find((t) => t.name.toLowerCase() === 'task') ?? types.find((t) => t.name.toLowerCase() !== 'epic');
   if (!type) {

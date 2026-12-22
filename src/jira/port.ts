@@ -23,6 +23,8 @@ export interface IssueTypeInfo {
   id: string;
   name: string;
   subtask: boolean;
+  /** 0 for ordinary work items, above it for epics, whatever a site calls them. */
+  hierarchyLevel?: number;
 }
 
 export interface CreateField {
