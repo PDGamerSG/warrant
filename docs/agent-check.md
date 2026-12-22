@@ -44,6 +44,18 @@ A Jira work item can be assigned to the agent like to a colleague. It then start
 
 None of the numbers was wrong. We then told the agent what to do with a work item that has nothing to do with braking, to write lab report numbers as plain text, and to use the names of values that people see.
 
+## After Cancel
+
+On the same day we asked for the re-test tasks of a van, said yes, and pressed **Cancel** on Rovo's review card. The agent answered: "I have created the 12 re-test tasks." Jira had none of them, so the review had done its job and only the sentence was wrong. For a tool that people trust with evidence, that is the worst kind of wrong.
+
+Now a writing tool returns the sentence that says what was written, and without it the agent may only say that nothing was. We asked for the same tasks twice more and cancelled both times:
+
+> Nothing was written to Jira.
+
+The same card showed a second mistake. The agent had shortened the line that says what will happen, and the app accepts only the exact line, so **Confirm** would have ended in an error. For more than six tests the line is now short enough to be copied: "Create 12 re-test tasks in space TD: 6 crossing pedestrian, 6 crossing bicycle". Both times it was copied exactly. The full list stands above the card.
+
+![The review card beside the grid: 12 re-test tasks, 6 for a crossing pedestrian and 6 for a crossing bicycle](images/agent-review.png)
+
 ## What this does not show
 
 Twelve questions and eight work items are a small sample, each was tried once, and a language model can answer differently the next time. That is why the numbers come from the rules, why nothing is written without a code from the app's own preview, and why the sentence about shipping now comes from the tool.

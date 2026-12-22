@@ -3,7 +3,7 @@ import { exampleApproval } from '../../src/approvals/example';
 import { loadCatalog } from '../../src/approvals/load';
 import { createApproval } from '../../src/approvals/setup';
 import { createRetestTasks, explainCase, getUpdateEvidence, listUpdates, mapParameter, planRetestTasks, previewChange } from '../../src/rovo/answers';
-import { MODELED_CASES } from '../../src/engine/regulation';
+import { MODELED_CASES, caseLabel, casesFor } from '../../src/engine/regulation';
 import { SAMPLE_PARAMETERS } from '../../src/sample/aeb-sample';
 import { matchCases, matchParameter, numberFrom, updateNumber } from '../../src/rovo/inputs';
 import { loadSample } from '../../src/sample/loader';
@@ -79,13 +79,34 @@ describe('words an agent passes on', () => {
   });
 });
 
+describe('names of tests', () => {
+  it('finds exactly one test by the name an answer gives it, so that no answer needs an id', () => {
+    for (const category of ['M1', 'N1', 'light-derived', 'light-other', 'light-hydraulic', 'heavy'] as const) {
+      const cases = casesFor(category, ['car', 'pedestrian', 'bicycle']);
+      for (const c of cases) expect(matchCases(caseLabel(c), cases).map((x) => x.id)).toEqual([c.id]);
+    }
+  });
+
+  it('never shows an id of a test', async () => {
+    const f = await loaded();
+    const answers = await Promise.all([
+      getUpdateEvidence(f.deps, { update: 'U-102' }),
+      explainCase(f.deps, { update: 'U-102', case: 'moving car' }),
+      explainCase(f.deps, { update: 'U-102', case: 'stationary car 60 driver only' }),
+      previewChange(f.deps, { update: 'U-102', parameter: 'brake threshold', value: '0.9 s' }),
+      planRetestTasks(f.deps, { update: 'U-102' }),
+    ]);
+    for (const c of MODELED_CASES) expect(JSON.stringify(answers)).not.toContain(c.id);
+  });
+});
+
 describe('a question asked from a re-test task', () => {
   it('uses the update and the test the task is for', async () => {
     const f = await loaded();
     await confirmTasks(f.deps, PLAN, { updateId: 'U-102', revision: 2, caseIds: ['stat-ro-60'] });
     const context = { jira: { issueKey: 'KAN-3' } };
     expect(ok(await getUpdateEvidence(f.deps, { context }))).toMatchObject({ update: 'U-102' });
-    expect(ok(await explainCase(f.deps, { context }))).toMatchObject({ update: 'U-102', caseId: 'stat-ro-60' });
+    expect(ok(await explainCase(f.deps, { context }))).toMatchObject({ update: 'U-102', case: 'Stationary car, 60 km/h, driver only' });
   });
 });
 
@@ -171,7 +192,7 @@ describe('creating re-test tasks from chat', () => {
   it('can be limited to some tests', async () => {
     const f = await loaded();
     const plan = ok(await planRetestTasks(f.deps, { update: 'U-102', cases: 'moving car 30' }));
-    expect(plan.cases.map((c) => c.caseId)).toEqual(['mov-mm-30', 'mov-ro-30']);
+    expect(plan.cases.map((c) => c.case)).toEqual(['Moving car, 30 km/h, fully loaded', 'Moving car, 30 km/h, driver only']);
   });
 
   it('is only for people who can edit the update', async () => {

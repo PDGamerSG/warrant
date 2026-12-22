@@ -171,7 +171,6 @@ export async function getUpdateEvidence(deps: AnswerDeps, payload: ActionPayload
       const issue = task ? readable.get(task.issueId) : undefined;
       const assumption = assumptionText(row);
       return {
-        caseId: row.caseId,
         case: row.caseLabel,
         state: row.stateLabel,
         why: row.why,
@@ -203,7 +202,7 @@ export async function explainCase(deps: AnswerDeps, payload: ActionPayload) {
     };
   }
   if (matches.length > 1) {
-    return { error: `More than one test fits: ${matches.map((c) => `${c.id} (${caseLabel(c)})`).join('; ')}. Ask the user which one, or explain each of them.` };
+    return { error: `More than one test fits: ${matches.map(caseLabel).join('; ')}. Ask the user which one, or explain each of them.` };
   }
 
   const row = toUpdateView(review.result, review.input).rows.find((r) => r.caseId === match.id)!;
@@ -213,7 +212,6 @@ export async function explainCase(deps: AnswerDeps, payload: ActionPayload) {
     issue: review.update.issueKey,
     revision: review.revision.revision,
     build: review.revision.buildId,
-    caseId: match.id,
     case: detail.caseLabel,
     paragraphs: `${detail.regulation} ${detail.paragraphs.join(', ')}`,
     state: detail.stateLabel,
@@ -271,7 +269,7 @@ export async function previewChange(deps: AnswerDeps, payload: ActionPayload) {
       .filter((c) => supported(before.get(c.caseId)!) === from && supported(c) !== from)
       .map((c) => {
         const row = rows.find((r) => r.caseId === c.caseId)!;
-        return { caseId: c.caseId, case: row.caseLabel, state: row.stateLabel, why: row.why };
+        return { case: row.caseLabel, state: row.stateLabel, why: row.why };
       });
   return {
     update: review.update.id,
@@ -774,7 +772,7 @@ export async function planRetestTasks(deps: AnswerDeps, payload: ActionPayload) 
     revision: revision.revision,
     tasksToCreate: fresh,
     tasksToUpdate: reused,
-    cases: p.rows.map((r) => ({ caseId: r.caseId, case: r.caseLabel, why: r.why })),
+    cases: p.rows.map((r) => ({ case: r.caseLabel, why: r.why })),
     whatHappens,
     confirmationCode: p.code,
     ask: `Show the user the tests and ask whether to do this for ${update.id} revision ${revision.revision}. Only if they say yes, call create-retest-tasks with the confirmation code and whatHappens copied word for word from above. ${IF_NOT}`,

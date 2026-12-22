@@ -314,11 +314,11 @@ describe('update evidence', () => {
     expect(answer).toMatchObject({ update: 'U-102', issue: 'KAN-2', revision: 2, newRunsNeeded: 9 });
     expect(answer.changes).toEqual(['Brake threshold: 1.2 s to 1.1 s']);
     expect(answer.cases).toHaveLength(10);
-    expect(answer.cases.find((c) => c.caseId === 'stat-mm-60')).toMatchObject({
+    expect(answer.cases.find((c) => c.case === 'Stationary car, 60 km/h, fully loaded')).toMatchObject({
       state: 'Still counts',
       sources: ['SAMPLE-LAB-0021', 'SAMPLE-LAB-0022'],
     });
-    expect(answer.cases.find((c) => c.caseId === 'stat-mm-40')).toMatchObject({ assumption: 'EQ-1 (Brake threshold 1–1.2 s)' });
+    expect(answer.cases.find((c) => c.case === 'Stationary car, 40 km/h, fully loaded')).toMatchObject({ assumption: 'EQ-1 (Brake threshold 1–1.2 s)' });
   });
 
   it('accepts the Jira issue key and the issue the user is looking at', async () => {
@@ -334,8 +334,8 @@ describe('update evidence', () => {
     f.jira.hidden.add(tasks.find((t) => t.caseId === 'mov-mm-60')!.issueId);
     const answer = await getUpdateEvidence(f.deps, { update: 'U-102' });
     if ('error' in answer) throw new Error(answer.error);
-    expect(answer.cases.find((c) => c.caseId === 'mov-mm-30')!.retestTask).toBe('KAN-3 (To Do)');
-    expect(answer.cases.find((c) => c.caseId === 'mov-mm-60')!.retestTask).toBeUndefined();
+    expect(answer.cases.find((c) => c.case === 'Moving car, 30 km/h, fully loaded')!.retestTask).toBe('KAN-3 (To Do)');
+    expect(answer.cases.find((c) => c.case === 'Moving car, 60 km/h, fully loaded')!.retestTask).toBeUndefined();
   });
 
   it('answers the same for a hidden update and one that does not exist', async () => {
@@ -356,7 +356,7 @@ describe('explain one test', () => {
     const f = await loaded();
     const answer = await explainCase(f.deps, { update: 'U-102', case: 'stationary car at 60 km/h in driver only' });
     if ('error' in answer) throw new Error(answer.error);
-    expect(answer).toMatchObject({ caseId: 'stat-ro-60', state: 'Needs new runs', revision: 2 });
+    expect(answer).toMatchObject({ case: 'Stationary car, 60 km/h, driver only', state: 'Needs new runs', revision: 2 });
     expect(answer.why).toBe('Only one passing run matches the new build; R152 6.10 needs two.');
     expect(answer.evidence.find((e) => e.source === 'SAMPLE-LAB-0023')).toMatchObject({ passed: true, differences: [] });
     expect(answer.evidence.find((e) => e.source === 'SAMPLE-LAB-0011')).toMatchObject({
@@ -367,7 +367,7 @@ describe('explain one test', () => {
   it('asks back when the words fit more than one test', async () => {
     const f = await loaded();
     expect(await explainCase(f.deps, { update: 'U-102', case: 'stationary 60' })).toEqual({
-      error: 'More than one test fits: stat-mm-60 (Stationary car, 60 km/h, fully loaded); stat-ro-60 (Stationary car, 60 km/h, driver only). Ask the user which one, or explain each of them.',
+      error: 'More than one test fits: Stationary car, 60 km/h, fully loaded; Stationary car, 60 km/h, driver only. Ask the user which one, or explain each of them.',
     });
     expect(await explainCase(f.deps, { update: 'U-102', case: 'cyclist' })).toMatchObject({
       error: expect.stringContaining('No modeled test fits'),
