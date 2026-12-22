@@ -1,6 +1,6 @@
 # A session with the agent
 
-Recorded on 21 December 2026 in Rovo chat on our demo site, with Warrant 3.17 to 3.26. The questions and the answers are copied from the chat; tables are written as lists, and `[…]` marks what was left out. All test results are fictional sample data.
+Recorded in Rovo chat on our demo site: the first question on 22 December 2026 with Warrant 3.37, the rest on 21 December with 3.17 to 3.26. The questions and the answers are copied from the chat; tables are written as lists, and `[…]` marks what was left out. All test results are fictional sample data.
 
 The state before: U-102 changes the brake threshold of the sample car from 1.2 s to 1.1 s and is in the Jira release 2027.01, planned for 15 January 2027. TD-38, *Warn the driver earlier in city traffic*, is in the same release, and nobody has assessed it. U-111 changes the brake threshold of a sample truck from 1.6 s to 1.5 s.
 
@@ -10,15 +10,16 @@ The state before: U-102 changes the brake threshold of the sample car from 1.2 s
 
 The agent calls `check-release` with the name of the Jira version.
 
-> Not on these tests: 5 of 10 no longer count, and 9 new runs have to be driven first. A person decides on the release. This leaves out 1 change in it that nobody has assessed.
+> Not yet. With TD-38, which nobody has assessed, 0 of 10 tests count and 20 new runs are needed. Without it, 5 of 10 tests count and 9 new runs are needed. A person decides on the release.
 >
-> The last day to start driving is **2027-01-06**. This rests on an example pace that comes with the sample: 6 runs a day, then 5 working days before the release.
+> For release 2027.01:
 >
-> **Not assessed in this release:** TD-38 Warn the driver earlier in city traffic (Warning lead time: 2 s to 2.2 s)
+> - **Last day to start driving:** 2027-01-06 (based on an example pace: 6 runs a day, then 5 working days before the release).
+> - **With all changes in the same car (including TD-38):** The last day to start driving is 2027-01-04.
 >
-> **With those changes in the same car:** If TD-38 is included, 0 of 10 tests would count, requiring 20 new runs (4 days on the track) starting by **2027-01-04**.
+> **Change requests not yet assessed:** TD-38: Warn the driver earlier in city traffic (Warning lead time: 2 s to 2.2 s)
 >
-> Would you like me to assess the change request TD-38 to see how it affects the evidence?
+> **Updates in this release:** U-102 (Revision 2, TD-37): AEB brake threshold change. Alone, 5 of 10 tests count and 9 new runs are needed.
 
 ![The answer beside the page](images/agent-release.png)
 
