@@ -5,9 +5,7 @@
 **Team**
 
 - [Hydra Of Malice](https://devpost.com/mr-aditya30112003)
-- [Yuvraj Singh](https://devpost.com/yuvraj6yt)
 - [Pallab Das](https://devpost.com/PDGamerSG)
-- [Sriram X Gen-Z IITian](https://devpost.com/pay-sriram)
 
 Live link: [warrant.pallabdas.me](https://warrant.pallabdas.me)
 
