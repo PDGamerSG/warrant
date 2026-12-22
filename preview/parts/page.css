@@ -125,9 +125,9 @@ textarea{width:100%;min-height:150px;border:1px solid var(--edge);border-radius:
 #answer.ask{background:var(--again);border-color:#d3ab1d}
 .gridhead{margin-top:clamp(48px,6vw,72px)}.gridhead h3{font-size:26px;letter-spacing:-.02em}.gridhead p{color:var(--soft);margin-top:6px}
 .scroll{overflow-x:auto;margin-top:18px;background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
-#grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:720px;font-size:16px}
+#grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:620px;font-size:16px}
 #grid th{text-align:left;font-weight:450}#grid thead th:first-child{font-weight:650}
-#grid td,#grid thead th:not(:first-child){text-align:center;min-width:76px;border-radius:6px;padding:7px 4px}
+#grid td,#grid thead th:not(:first-child){text-align:center;min-width:62px;border-radius:6px;padding:7px 4px}
 #grid thead th:not(:first-child){padding:0}
 #grid thead button{width:100%;border:0;background:#e6eae9;border-radius:6px;padding:9px 4px;font:inherit;color:var(--ink);cursor:pointer}
 #grid thead button:hover{background:#d6dbda}
