@@ -128,7 +128,7 @@ function grid(value: number) {
 /** Reads the text the way the app reads a Jira work item. */
 function read() {
   const text = $<HTMLTextAreaElement>('request').value;
-  const { changes, unclear, warnings } = readChange(text, SAMPLE_CATALOG);
+  const { changes, unclear, warnings, already } = readChange(text, SAMPLE_CATALOG);
   const out = $('answer');
   if (unclear.length > 0) {
     out.className = 'ask';
@@ -137,7 +137,7 @@ function read() {
   }
   if (changes.length === 0) {
     out.className = '';
-    out.replaceChildren(el('p', {}, 'This text names no braking value or component of the sample car.'));
+    out.replaceChildren(el('p', {}, already ? `${already.join(' ')} So nothing changes, and every test still counts.` : 'This text names no braking value or component of the sample car.'));
     return;
   }
   const pick = (kind: 'parameter' | 'component') => Object.fromEntries(changes.filter((c) => c.kind === kind).map((c) => [c.key, c.to]));

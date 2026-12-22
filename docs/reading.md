@@ -35,6 +35,8 @@ Set 4 is different on purpose: mostly short, ordinary sentences, many with two c
 
 Since then the rules have been fixed for the fourth set too. All 340 requests now run with the other tests, with no wrong value and one passed over, but that says little: these texts are known now. **For new texts, expect a wrong value in about one of twenty requests of this kind.** Many of them were written to be ambiguous, corrected or withdrawn.
 
+One more mistake came up on 22 December, when a review typed short sentences of its own into the browser page: “Reduce the braking lead time from 1.2 s to 1.1 s” was taken for the lead time of the *warning*, with a wrong answer for all 20 runs. The lead time of the brakes is now read as the brake threshold. Where the text starts from a number that is the approved value of the other setting, Warrant asks.
+
 ## Real texts
 
 Nobody publishes change requests for brakes. [Recalls](recalls.md) are public, and they talk about the same parts. They ask for no change, so the reader should stay silent. We ran it over all 10,623 vehicle recalls that the US road safety agency received from 2015 to 16 December 2026.

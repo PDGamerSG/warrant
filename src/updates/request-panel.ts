@@ -2,9 +2,11 @@
 // its text asks for, or the question that is open. Nothing is saved, and nobody has to press
 // anything to see it.
 
+import type { Catalog } from '../approvals/catalog';
 import { writtenByWarrant } from '../jira/issues';
 import { OPERATION_PROPERTY } from '../jira/port';
 import type { AccessDeps } from './access';
+import { readForBraking, readWithComments, type IssueWords } from './read-change';
 import { releaseRisks, riskOfChange, type ReleaseRisk } from './release';
 import { fitsOf } from './rule-step';
 import { restsOnAssumptions } from './trial';
@@ -19,6 +21,10 @@ export type RequestSummary =
       warnings: string[];
     }
   | { kind: 'question'; asks: Array<{ label: string; why: string; quote: string }> }
+  /** The text asks for values the approved software has already. */
+  | { kind: 'already'; says: string[] }
+  /** Warrant wrote it for an update that is not stored any more. */
+  | { kind: 'removed' }
   /** There is no approval to read the text against. */
   | { kind: 'no-approval' };
 
@@ -33,6 +39,12 @@ export async function besideUpdate(deps: AccessDeps, updateId: string): Promise<
   return update ? (await releaseRisks(deps, update)).map(besideText) : [];
 }
 
+/** A request for a value the approved software has is no change, and no text without a value either. */
+function alreadySo(catalogs: Catalog[], words: IssueWords): RequestSummary | null {
+  const says = [...new Set(catalogs.flatMap((c) => readWithComments(words, c, readForBraking).already ?? []))];
+  return says.length > 0 ? { kind: 'already', says } : null;
+}
+
 export async function requestSummary(deps: AccessDeps, issueId: string): Promise<RequestSummary | null> {
   const [text, catalogs] = await Promise.all([deps.jira.readText(issueId), catalogsInUse(deps)]);
   if (!text) return null;
@@ -41,10 +53,10 @@ export async function requestSummary(deps: AccessDeps, issueId: string): Promise
   const named = (w: typeof words) => fitsOf(catalogs, w);
   // Most work items name nothing of an approval. They cost no further call.
   const first = named(words);
-  if (first.clear.length === 0 && first.unclear.length === 0) return null;
+  if (first.clear.length === 0 && first.unclear.length === 0) return alreadySo(catalogs, words);
 
   const [comments, mark] = await Promise.all([deps.jira.commentsOf([issueId]), deps.jira.readProperty(issueId, OPERATION_PROPERTY)]);
-  if (writtenByWarrant(text.summary, { [OPERATION_PROPERTY]: mark ?? undefined })) return null;
+  if (writtenByWarrant(text.summary, { [OPERATION_PROPERTY]: mark ?? undefined })) return { kind: 'removed' };
   const { clear, unclear } = named({ ...words, comments: comments.get(issueId) ?? [] });
   if (clear.length === 0) {
     const asks = unclear.flatMap((f) => f.read.unclear);

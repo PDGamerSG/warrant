@@ -193,6 +193,8 @@ function App() {
   if (summary === null) return <Text>This work item names no braking value or component of an approval. If it changes braking software, write what changes, such as the old and the new value.</Text>;
   if (summary.kind === 'no-approval')
     return <Text>No approval is set up in Warrant yet, so there is nothing to compare this work item with. Open Warrant in the Apps menu to load the sample or set up an approval.</Text>;
+  if (summary.kind === 'already') return <Text>{summary.says.join(' ')} So this work item changes nothing, and every test counts as before.</Text>;
+  if (summary.kind === 'removed') return <Text>Warrant wrote this work item for an update or an approval that it no longer holds, for example because the sample was started over.</Text>;
   if (summary.kind === 'request') return <RequestSummaryView s={summary} />;
   if (summary.kind === 'question') return <QuestionView s={summary} />;
   if (summary.kind === 'approval') return <ApprovalSummaryView s={summary} />;

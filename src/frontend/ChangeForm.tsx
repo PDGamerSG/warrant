@@ -168,7 +168,9 @@ export function ReadFrom({ read, issueKey }: { read: ReadChange; issueKey: strin
         </SectionMessage>
       )}
       {read.changes.length === 0 && read.unclear.length === 0 && (
-        <Text>{issueKey} names no value or component of this approval. Enter the change below.</Text>
+        <Text>
+          {read.already ? `${read.already.join(' ')} So ${issueKey} changes nothing in this approval.` : `${issueKey} names no value or component of this approval.`} Enter the change below.
+        </Text>
       )}
     </Stack>
   );

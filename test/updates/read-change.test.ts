@@ -86,6 +86,31 @@ describe('reading a change out of a work item', () => {
     });
   });
 
+  // Found by a reader who was new to the page: each was answered for the wrong value before.
+  it('does not take the lead time of the brakes for that of the warning', () => {
+    expect(found('Reduce the braking lead time from 1.2 s to 1.1 s')).toEqual({ 'aeb.ttc_brake_s': 1.1 });
+    expect(found('Lead time from 2.0 s to 2.2 s')).toEqual({ 'aeb.warn_lead_s': 2.2 });
+    expect(read('AEB lead time 1.1 s')).toMatchObject({ changes: [], unclear: [{ why: 'This fits Brake threshold and Warning lead time.' }] });
+    expect(read('Change the lead time from 1.2 s to 1.1 s')).toMatchObject({
+      changes: [],
+      unclear: [{ label: 'Warning lead time', why: 'The text starts from 1.2 s. That is Brake threshold today; Warning lead time is 2 s.' }],
+    });
+  });
+
+  it('reads two times to collision in one sentence', () => {
+    expect(found('Brake at 1.1 s TTC and warn at 2.2 s TTC')).toEqual({ 'aeb.ttc_brake_s': 1.1, 'aeb.warn_lead_s': 2.2 });
+  });
+
+  it('says when a number cannot be the value', () => {
+    expect(read('Set brake threshold to -1.1 s').unclear).toMatchObject([{ why: 'The text gives no value that can be read in s.' }]);
+    expect(read('Highest active speed to 45 mph').unclear).toMatchObject([{ why: 'The text gives no value that can be read in km/h.' }]);
+  });
+
+  it('says when the approved software has the value already', () => {
+    expect(read('Set the brake threshold back to 1.2 s')).toMatchObject({ changes: [], unclear: [], already: ['Brake threshold is already 1.2 s.'] });
+    expect(read('Set the brake threshold to 1.2 s and the warning lead time to 2.2 s').already).toBeUndefined();
+  });
+
   it('keeps a value that is mentioned again without a number', () => {
     const r = read('Brake threshold to 1.1 s. The brake threshold matters for UN R152 and for U-102, see CS-14.');
     expect(r.changes).toHaveLength(1);

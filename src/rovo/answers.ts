@@ -574,6 +574,9 @@ async function readRequest(deps: AnswerDeps, payload: ActionPayload) {
     };
   }
   const catalog = catalogs.find((c) => c.approval.id === reading.approvalId)!;
+  if (changes.length === 0 && reading.read.already) {
+    return { error: `${reading.read.already.join(' ')} So nothing changes, and every test counts as before. Ask the user whether another value is meant.` };
+  }
   if (changes.length === 0) {
     const names = [...catalog.parameters.filter((p) => p.tryable), ...catalog.components].map((d) => d.label.toLowerCase());
     return { error: `No software value or component of the approval is named there. It has: ${names.join(', ')}. Ask the user what changes.` };

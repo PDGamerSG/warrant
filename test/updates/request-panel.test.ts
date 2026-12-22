@@ -62,6 +62,17 @@ describe('the panel on a change request', () => {
     expect(await requestSummary(fresh.deps, fresh.jira.write('Brake later', 'Brake threshold to 1.1 s.').id)).toEqual({ kind: 'no-approval' });
   });
 
+  it('says that nothing changes when the request asks for the approved value', async () => {
+    expect(await on('Brake as before', 'Set the brake threshold back to 1.2 s.')).toEqual({ kind: 'already', says: ['Brake threshold is already 1.2 s.'] });
+  });
+
+  it('says what its own work item is after the sample was started over', async () => {
+    const { issueId } = (await f.store.getUpdate('U-102'))!;
+    await f.store.clear(SAMPLE_CATALOG.approval.id);
+    await loadSample(f.deps, PLAN);
+    expect(await requestSummary(f.deps, issueId)).toEqual({ kind: 'removed' });
+  });
+
   it('says nothing about other work items, and reads no comments for them', async () => {
     let asked = 0;
     const comments = f.jira.commentsOf.bind(f.jira);
