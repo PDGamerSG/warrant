@@ -7,6 +7,9 @@ import { counts, Together, Track } from './JiraWork';
 import { Line } from './Line';
 import { AssessmentState } from './Overview';
 
+/** A date that stays on one line. */
+const unbroken = (date: string) => date.replaceAll('-', '\u2011');
+
 type Read<T> = { value: T } | { error: string } | null;
 
 /** Asks once. Null while the answer is on its way. */
@@ -44,7 +47,7 @@ function Answer<T>({ read, waiting, children }: { read: Read<T>; waiting: string
   return <>{children(read.value)}</>;
 }
 
-/** For a Jira dashboard, classic or new: the planned releases first, because that is where evidence gets lost, then every update. */
+/** For a Jira dashboard, classic or new, often in a column of 450 pixels: the planned releases first, because that is where evidence gets lost, then every update. */
 export function Dashboard() {
   const work = useAnswer<JiraWork>(() => api.getJiraWork(null));
   const updates = useAnswer<Overview>(() => api.getOverview());
@@ -74,11 +77,11 @@ function Planned({ work: { releases, requests } }: { work: JiraWork }) {
           label="Releases planned in Jira"
           head={{
             cells: [
-              { key: 'release', content: 'Release' },
-              { key: 'updates', content: 'In it' },
-              { key: 'kept', content: 'In one car' },
-              { key: 'runs', content: 'New runs' },
-              { key: 'track', content: 'On the track' },
+              { key: 'release', content: 'Release', width: 22 },
+              { key: 'updates', content: 'In it', width: 17 },
+              { key: 'kept', content: 'In one car', width: 27 },
+              { key: 'runs', content: 'Runs', width: 10 },
+              { key: 'track', content: 'On the track', width: 24 },
             ],
           }}
           rows={releases.flatMap((release) =>
@@ -94,7 +97,7 @@ function Planned({ work: { releases, requests } }: { work: JiraWork }) {
                       content: (
                         <Stack>
                           <Line strong>{release.name}</Line>
-                          <Line>{release.date ?? 'No date'}</Line>
+                          <Line>{release.date ? unbroken(release.date) : 'No date'}</Line>
                         </Stack>
                       ),
                     },
@@ -126,7 +129,7 @@ function Planned({ work: { releases, requests } }: { work: JiraWork }) {
       {unclear.length > 0 && <Text>Not in these numbers, because the new value is not clear from the text: {unclear.join('; ')}.</Text>}
       {requests.length > 0 && (
         <Text>
-          Assessed by nobody yet:{' '}
+          Nobody has assessed{' '}
           {requests.map((r, i) => (
             <React.Fragment key={r.issueKey}>
               {i > 0 && ', '}
@@ -149,18 +152,17 @@ function Updates({ overview: { rows, total } }: { overview: Overview }) {
         rowsPerPage={8}
         head={{
           cells: [
-            { key: 'update', content: 'Update', isSortable: true },
-            { key: 'kept', content: 'Alone', isSortable: true },
-            { key: 'runs', content: 'New runs', isSortable: true },
-            { key: 'hold', content: 'On hold', isSortable: true },
-            { key: 'assessment', content: 'Assessment' },
+            { key: 'update', content: 'Update', width: 39 },
+            { key: 'kept', content: 'Alone', width: 27 },
+            { key: 'runs', content: 'Runs', width: 10 },
+            { key: 'assessment', content: 'Assessment', width: 24 },
           ],
         }}
         rows={rows.map((r) => ({
           key: r.updateId,
           cells: [
             {
-              key: r.updateId,
+              key: 'update',
               content: (
                 <Stack>
                   <Line strong>
@@ -172,9 +174,16 @@ function Updates({ overview: { rows, total } }: { overview: Overview }) {
                 </Stack>
               ),
             },
-            { key: r.kept / r.total, content: counts(r.kept, r.total) },
-            { key: r.runsNeeded, content: String(r.runsNeeded) },
-            { key: r.onHold, content: String(r.onHold) },
+            {
+              key: 'kept',
+              content: (
+                <Stack space="space.050">
+                  {counts(r.kept, r.total)}
+                  {r.onHold > 0 && <Lozenge appearance="removed">{`${r.onHold} on hold`}</Lozenge>}
+                </Stack>
+              ),
+            },
+            { key: 'runs', content: String(r.runsNeeded) },
             { key: 'assessment', content: <AssessmentState assessment={r.assessment} /> },
           ],
         }))}
