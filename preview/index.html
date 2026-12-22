@@ -105,7 +105,7 @@ td.here{box-shadow:inset 2px 0 var(--blue),inset -2px 0 var(--blue);border-radiu
 .dot::after{content:"";position:absolute;inset:-8px}
 .dot.missed{background:#fff}
 .axis{position:relative;height:22px;font-size:13px;color:var(--faint);font-variant-numeric:tabular-nums}.axis span{position:absolute;transform:translateX(-50%);top:3px}
-.real .key{display:flex;flex-wrap:wrap;gap:4px 24px;font-size:14px;color:var(--soft);margin-top:8px}.real .key .dot{position:static;display:inline-block;margin:0 8px 0 0;vertical-align:-1px;box-shadow:none}
+.real .key{display:flex;flex-wrap:wrap;gap:4px 24px;font-size:14px;color:var(--soft);margin-top:8px}.real .key .dot::after{content:none}.real .key .dot{position:static;display:inline-block;margin:0 8px 0 0;vertical-align:-1px;box-shadow:none}
 #real-said{font-size:18px;font-weight:600;margin-top:16px}#real-why{color:var(--soft);margin-top:4px;max-width:58em;min-height:48px}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 footer{margin-top:48px;border-top:1px solid var(--line);padding-top:18px;color:var(--faint);font-size:14px;max-width:60em}
