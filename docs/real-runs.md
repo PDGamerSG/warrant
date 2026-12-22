@@ -30,6 +30,8 @@ Where two numbers stand, the first is a needless question and the second a mix-u
 
 `npx vitest run test/evidence/real-runs.test.ts` repeats it with the function the app uses.
 
+**See it run by run:** the [browser preview](https://warrant.pallabdas.me/#real) shows the 129 runs of cars A to E. There every run is booked as software that brakes 0.1 s later, although nobody updated the car. Warrant asks in 105 of them and misses 24. That is one direction only, so the share is not the one in the table.
+
 ## What follows
 
 - **It stays a question.** One run points the wrong way about one time in seven. Warrant asks a person and never judges the run.

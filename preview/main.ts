@@ -10,6 +10,7 @@ import { decideChange, trialView } from '../src/updates/trial';
 import { toMapView, segmentFor } from '../src/view/map-view';
 import { valueGrid } from '../src/view/value-grid';
 import type { CaseState } from '../src/engine/types';
+import { asks, REAL_TESTS } from './real-runs';
 
 const BRAKE = 'aeb.ttc_brake_s';
 const WARN = 'aeb.warn_lead_s';
@@ -149,6 +150,54 @@ function read() {
   );
 }
 
+// Real runs: when five cars began to brake, and whether Warrant would have asked.
+const [LEFT, RIGHT] = [0.5, 1.7]; // seconds before impact shown
+const along = (seconds: number) => `${((seconds - LEFT) / (RIGHT - LEFT)) * 100}%`;
+const TICKS = [0.6, 0.8, 1, 1.2, 1.4, 1.6];
+const every = REAL_TESTS.flatMap((t) => t.brakeStart.map((_, i) => asks(t, i)));
+
+function realCar(car: string) {
+  const tests = REAL_TESTS.filter((t) => t.car === car);
+  for (const b of Array.from($('cars').children)) b.setAttribute('aria-pressed', String(b.textContent === `Car ${car}`));
+  let count = 0;
+  const lanes = tests.map((t) => {
+    const name = `${t.ahead}, ${t.mph} mph`;
+    const lane = el('div', { class: 'dots' }, ...TICKS.map((s) => el('i', { style: `left:${along(s)}` })));
+    const taken: Array<{ x: number; level: number }> = [];
+    let found = 0;
+    [...t.brakeStart.keys()]
+      .sort((a, b) => t.brakeStart[a]! - t.brakeStart[b]!)
+      .forEach((i) => {
+        const x = t.brakeStart[i]!;
+        // Runs with nearly the same time stand above and below each other.
+        const level = [0, 1, -1, 2, -2].find((l) => !taken.some((o) => o.level === l && Math.abs(o.x - x) < 0.022)) ?? 0;
+        taken.push({ x, level });
+        const ask = asks(t, i);
+        if (ask) found++;
+        const text = `${name}: braking began ${x.toFixed(2)} s before impact. ${ask ? 'Warrant asks which software was on the car.' : 'Warrant does not notice.'}`;
+        const dot = el('span', { class: ask ? 'dot' : 'dot missed', title: text, style: `left:${along(x)};top:calc(50% + ${level} * (var(--d) + 2px))` });
+        for (const e of ['mouseenter', 'click']) dot.addEventListener(e, () => ($('real-why').textContent = text));
+        lane.append(dot);
+      });
+    count += found;
+    lane.setAttribute('role', 'img');
+    lane.setAttribute('aria-label', `${t.brakeStart.length} runs, braking began ${Math.min(...t.brakeStart).toFixed(2)} to ${Math.max(...t.brakeStart).toFixed(2)} s before impact. Warrant asks in ${found}.`);
+    return el('div', { class: 'lane' }, el('span', {}, name), lane);
+  });
+  const axis = el('div', { class: 'lane', 'aria-hidden': 'true' }, el('span', { class: 'unit' }, 'Braking began, before impact'), el('div', { class: 'axis' }, ...TICKS.map((s) => el('span', { style: `left:${along(s)}` }, `${s.toFixed(1)} s`))));
+  $('lanes').replaceChildren(...lanes, axis);
+  const times = tests.flatMap((t) => t.brakeStart);
+  $('real-said').textContent = `Car ${car}: Warrant asks in ${count} of ${times.length} runs. In ${times.length - count} it does not notice.`;
+  $('real-why').textContent = `This car began to brake anywhere from ${Math.min(...times).toFixed(2)} to ${Math.max(...times).toFixed(2)} s before impact, so a difference of 0.1 s says nothing by itself. Warrant puts a run beside two others of the same test. Over all ${every.length} runs of the five cars it asks in ${every.filter(Boolean).length}. That is why it asks and never judges a run.`;
+}
+$('cars').append(
+  ...[...new Set(REAL_TESTS.map((t) => t.car))].map((car) => {
+    const b = el('button', { type: 'button' }, `Car ${car}`);
+    b.addEventListener('click', () => realCar(car));
+    return b;
+  }),
+);
+realCar('D');
 
 // The two numbers on the road. Distance is speed times time, which is what "seconds before impact"
 // means. What follows after braking starts is a drawing with a round figure, and no answer uses it.
