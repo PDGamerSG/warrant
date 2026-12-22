@@ -19,6 +19,15 @@ describe('preflight', () => {
     });
   });
 
+  it('knows an epic by its level where a site has another name for it', async () => {
+    const jira = new FakeJira();
+    jira.issueTypes = [
+      { id: '1', name: 'Epopeya', subtask: false, hierarchyLevel: 1 },
+      { id: '2', name: 'Tarea', subtask: false, hierarchyLevel: 0 },
+    ];
+    expect(await runPreflight(jira, '10000')).toMatchObject({ ready: true, plan: { issueTypeId: '2' } });
+  });
+
   it('falls back to the first standard issue type that is not an epic', async () => {
     const jira = new FakeJira();
     jira.issueTypes = [

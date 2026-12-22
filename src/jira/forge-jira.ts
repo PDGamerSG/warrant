@@ -86,7 +86,7 @@ export class ForgeJira implements JiraPort {
       'GET',
       route`/rest/api/3/issue/createmeta/${projectId}/issuetypes?maxResults=50`,
     );
-    return (page.issueTypes ?? page.values ?? []).map((t) => ({ id: t.id, name: t.name, subtask: Boolean(t.subtask) }));
+    return (page.issueTypes ?? page.values ?? []).map((t) => ({ id: t.id, name: t.name, subtask: Boolean(t.subtask), ...(typeof t.hierarchyLevel === 'number' && { hierarchyLevel: t.hierarchyLevel }) }));
   }
 
   async listCreateFields(projectId: string, issueTypeId: string): Promise<CreateField[]> {
