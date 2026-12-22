@@ -76,6 +76,9 @@ export interface RevisionBuild {
 /** Assumptions expire and can be withdrawn, so an evaluation uses the current date. */
 export const today = (nowMs = Date.now()): string => new Date(nowMs).toISOString().slice(0, 10);
 
+/** The date where the day starts first, UTC+14. A run driven this morning in Seoul or Auckland is not in the future. */
+export const latestToday = (nowMs = Date.now()): string => today(nowMs + 14 * 3_600_000);
+
 /** Every assumption of the approval, the withdrawn ones marked. */
 export function allAssumptions(catalog: Catalog, stored: Pick<StoredEvidence, 'assumptions' | 'withdrawals'>): Assumption[] {
   const ended = new Map(stored.withdrawals.map((w) => [w.assumptionId, w.date]));

@@ -31,7 +31,7 @@ export function SpacePicker({
   }, [start]);
 
   if (error) return <Text>{error}</Text>;
-  if (spaces?.length === 0) return <Text>Create a Jira space first. Warrant puts its work items there.</Text>;
+  if (spaces?.length === 0) return <Text>Create a Jira space first, or ask for permission to create work items in one. Warrant puts its work items there.</Text>;
   const options = (spaces ?? []).map((s) => ({ label: `${s.name} (${s.key})`, value: s.id }));
   return (
     <Stack space="space.050">

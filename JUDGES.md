@@ -22,7 +22,7 @@
 
 The page opens on **U-102**: emergency braking starts 1.1 s before impact instead of 1.2 s, so later. The car was approved on 20 runs, two for each of ten tests.
 
-**5 of 10 tests still count: drive 9 new runs, not 20.** At the sample's pace of 6 runs a day that is 2 days on the track instead of 4.
+**5 of 10 tests still count: drive 9 new runs, not 20.** At the pace that comes with the sample, a deliberately slow 6 runs a day, that is 2 days on the track instead of 4.
 
 - *Stationary car, 60 km/h, fully loaded* **still counts**: two runs were driven at exactly 1.1 s.
 - Four stationary tests count **by assumption** EQ-1: an engineer accepted 1.0 to 1.2 s for named tests.
@@ -71,7 +71,7 @@ Work items that Warrant does not track always pass. A second rule, *… complete
 
 To check that an assessment was not changed: **Attach as a file to verify** puts the file on the work item and its SHA-256 in a comment beside it. Then run `node scripts/verify-assessment.mjs U-102-A1.json <SHA-256 from the comment>`.
 
-**Start over with a fresh sample** at the bottom of the page removes the updates, results and assessments Warrant stored. The Jira work items stay.
+**Start over with a fresh sample** at the bottom of the page removes the updates, results and assessments Warrant stored. The Jira work items stay. Update numbers are never used twice, so the next change you track is then U-104 or later.
 
 ## 7. Ask Rovo
 

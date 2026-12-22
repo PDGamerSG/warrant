@@ -100,6 +100,15 @@ describe('pasted result row', () => {
     ]);
   });
 
+  it('knows its own columns in another order, and rows separated by semicolons with commas in the words', () => {
+    const swapped = [RUN_COLUMNS[1]!, RUN_COLUMNS[0]!, ...RUN_COLUMNS.slice(2)];
+    const table = (columns: readonly string[]) => [columns.join(';'), columns.map((c) => (values[c] ?? '').replace(/^(\d+)\.(\d+)$/, '$1,$2')).join(';')].join('\n');
+    expect(values.variant).toContain(', ');
+    expect(parseRunRow(table(swapped), ctx)).toMatchObject({ ok: true, run: { caseId: 'stat-mm-40' } });
+    // Without a header the first line is the row itself, with commas in the name of the vehicle.
+    expect(parseRunRow(table(RUN_COLUMNS).split('\n')[1]!, ctx)).toMatchObject({ ok: true, run: { caseId: 'stat-mm-40' } });
+  });
+
   it('names missing and unknown header columns', () => {
     const text = csv().replace('impact_kph', 'impact');
     expect(errorsOf(text)).toEqual(expect.arrayContaining(['Missing column: impact_kph.', 'Unknown column: impact.']));

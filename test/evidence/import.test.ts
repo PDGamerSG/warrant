@@ -56,6 +56,15 @@ describe('importing a pasted run', () => {
     expect((await caseState(store, 'stat-mm-40')).state).toBe(before.state);
   });
 
+  it('takes a run of this morning from a team ahead of UTC', async () => {
+    const { deps, buildId } = await loaded();
+    const next = new Date(deps.nowMs() + 86_400_000).toISOString().slice(0, 10);
+    const evening = { ...deps, nowMs: () => Date.parse(`${next}T00:00:00Z`) - 3_600_000 };
+    expect(await importRuns(evening, SAMPLE_CATALOG, example(buildId).replaceAll(TODAY, next))).toMatchObject({ ok: true });
+    const dayAfter = new Date(Date.parse(next) + 86_400_000).toISOString().slice(0, 10);
+    expect(await importRuns(evening, SAMPLE_CATALOG, example(buildId, { source: 'SAMPLE-LAB-1004' }).replaceAll(TODAY, dayAfter))).toMatchObject({ ok: false });
+  });
+
   it('imports the same row once', async () => {
     const { store, deps, buildId } = await loaded();
     await importRuns(deps, SAMPLE_CATALOG, example(buildId));

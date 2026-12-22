@@ -42,16 +42,27 @@ describe('the change request that comes with the sample', () => {
     expect(f.jira.issues).toHaveLength(1);
   });
 
-  it('is hidden from someone who cannot open it, and comes again after starting over', async () => {
+  it('is hidden from someone who cannot open it, and serves again after starting over', async () => {
     const f = fakeDeps();
     await loadSample(f.deps, PLAN);
     await loadSampleRequest(f.deps, PLAN);
     f.jira.hidden.add(f.jira.byKey('KAN-3').id);
     expect(await sampleRequest(f.deps)).toBeNull();
     f.jira.hidden.clear();
+    // It is an ordinary work item, so it stays in Jira. A second one would be a duplicate in the space.
     await startOver(f.deps);
-    expect(await sampleRequest(f.deps)).toBeNull();
     await loadSampleRequest(f.deps, PLAN);
-    expect(await sampleRequest(f.deps)).toMatchObject({ issueKey: 'KAN-4' });
+    expect(await sampleRequest(f.deps)).toEqual({ issueKey: 'KAN-3', updateId: null });
+    expect(f.jira.issues).toHaveLength(3);
+  });
+
+  it('is written again when it was deleted, or when the sample goes to another space', async () => {
+    const f = fakeDeps();
+    await loadSampleRequest(f.deps, PLAN);
+    f.jira.deleted.add(f.jira.issues[0]!.id);
+    await loadSampleRequest(f.deps, PLAN);
+    expect(await sampleRequest(f.deps)).toMatchObject({ issueKey: 'KAN-2' });
+    await loadSampleRequest(f.deps, { ...PLAN, projectId: 'another' });
+    expect(await sampleRequest(f.deps)).toMatchObject({ issueKey: 'KAN-3' });
   });
 });
