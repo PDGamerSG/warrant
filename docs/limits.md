@@ -9,5 +9,5 @@
 - A second person's signature was tested automatically only, because our test sites have one user. That the author is refused was seen in Jira.
 - The daily check was tested automatically only. It has run on a real site, but had no reason to write a comment there yet.
 - The browser may ask once whether Warrant may download several files.
-- The dashboard widget needs Jira's new dashboards, which Atlassian is still rolling out. Our test sites do not have them yet, so the widget has been deployed but not seen running.
+- The gadget was seen running on Jira's classic dashboards. The new dashboards, which Atlassian is still rolling out, get the same view as a widget; our test sites do not have them yet, so the widget has not been seen running.
 - MCP access from outside Atlassian needs an admin to turn it on: admin.atlassian.com, **Apps > Connected apps > Warrant > Tools**. The MCP tools only read.
