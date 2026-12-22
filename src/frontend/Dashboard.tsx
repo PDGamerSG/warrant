@@ -7,8 +7,8 @@ import { counts, Together, Track } from './JiraWork';
 import { Line } from './Line';
 import { AssessmentState } from './Overview';
 
-/** A date that stays on one line. */
-const unbroken = (date: string) => date.replaceAll('-', '\u2011');
+/** A date or a work item key that stays on one line. */
+const unbroken = (text: string) => text.replaceAll('-', '\u2011');
 
 type Read<T> = { value: T } | { error: string } | null;
 
@@ -78,9 +78,9 @@ function Planned({ work: { releases, requests } }: { work: JiraWork }) {
           head={{
             cells: [
               { key: 'release', content: 'Release', width: 22 },
-              { key: 'updates', content: 'In it', width: 17 },
-              { key: 'kept', content: 'In one car', width: 27 },
-              { key: 'runs', content: 'Runs', width: 10 },
+              { key: 'updates', content: 'In it', width: 15 },
+              { key: 'kept', content: 'In one car', width: 26 },
+              { key: 'runs', content: 'Runs', width: 13 },
               { key: 'track', content: 'On the track', width: 24 },
             ],
           }}
@@ -133,7 +133,7 @@ function Planned({ work: { releases, requests } }: { work: JiraWork }) {
           {requests.map((r, i) => (
             <React.Fragment key={r.issueKey}>
               {i > 0 && ', '}
-              <Link href={`/browse/${r.issueKey}`}>{r.issueKey}</Link>
+              <Link href={`/browse/${r.issueKey}`}>{unbroken(r.issueKey)}</Link>
             </React.Fragment>
           ))}
           .
@@ -152,9 +152,9 @@ function Updates({ overview: { rows, total } }: { overview: Overview }) {
         rowsPerPage={8}
         head={{
           cells: [
-            { key: 'update', content: 'Update', width: 39 },
-            { key: 'kept', content: 'Alone', width: 27 },
-            { key: 'runs', content: 'Runs', width: 10 },
+            { key: 'update', content: 'Update', width: 37 },
+            { key: 'kept', content: 'Alone', width: 26 },
+            { key: 'runs', content: 'Runs', width: 13 },
             { key: 'assessment', content: 'Assessment', width: 24 },
           ],
         }}
@@ -177,7 +177,7 @@ function Updates({ overview: { rows, total } }: { overview: Overview }) {
             {
               key: 'kept',
               content: (
-                <Stack space="space.050">
+                <Stack space="space.050" alignInline="start">
                   {counts(r.kept, r.total)}
                   {r.onHold > 0 && <Lozenge appearance="removed">{`${r.onHold} on hold`}</Lozenge>}
                 </Stack>
