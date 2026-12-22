@@ -75,7 +75,7 @@ describe('checks the rules do not decide', () => {
 
   it('need a document behind every answer but "open"', () => {
     const request = (check: object) =>
-      parseAssessmentRequest({ updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-2', answers: { ...ANSWERS, checks: [check] } });
+      parseAssessmentRequest({ updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-3', answers: { ...ANSWERS, checks: [check] } });
     expect(request({ id: 'false-reactions', title: 'False reactions', status: 'done', reference: ' ' })).toMatchObject({ ok: false, error: expect.stringContaining('False reactions') });
     expect(request({ id: 'false-reactions', title: 'False reactions', status: 'maybe', reference: 'x' })).toMatchObject({ ok: false });
     expect(request({ id: 'false-reactions', title: 'False reactions', status: 'open' })).toMatchObject({ ok: true, answers: { checks: [{ status: 'open', reference: '' }] } });

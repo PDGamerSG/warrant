@@ -124,7 +124,7 @@ describe('saving the manufacturer assessment', () => {
 
   it('refuses an update that is not loaded', async () => {
     const f = fakeDeps();
-    const result = await saveAssessment(f.deps, { updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-2', answers: ANSWERS });
+    const result = await saveAssessment(f.deps, { updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-3', answers: ANSWERS });
     expect(result).toMatchObject({ ok: false });
   });
 });

@@ -93,7 +93,7 @@ describe('a saved assessment and the assumptions behind it', () => {
     const expiresAt = today(now + 86_400_000);
     await addAssumption(deps, SAMPLE_CATALOG, { ...REQUEST, expiresAt });
     const before = await f.review(today(now));
-    expect(await saveAssessment(deps, { updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-2', answers })).toMatchObject({ ok: false, stale: true });
+    expect(await saveAssessment(deps, { updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-3', answers })).toMatchObject({ ok: false, stale: true });
     expect(await saveAssessment(deps, { updateId: 'U-102', revision: 2, evidence: 0, assumptions: before.vector.assumptions, answers })).toMatchObject({ ok: true });
     const status = async (asOf: string) => toRecordViews(await f.store.listRecords('U-102'), await f.review(asOf))[0]!;
     expect((await status(expiresAt)).status).toBe('current');

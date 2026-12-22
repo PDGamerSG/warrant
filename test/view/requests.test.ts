@@ -123,7 +123,7 @@ describe('assessment requests', () => {
     authorityStatus: 'not-notified',
     authorityReference: '',
   };
-  const request = { updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-2', answers };
+  const request = { updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-3', answers };
 
   it('accepts complete answers and trims text', () => {
     expect(parseAssessmentRequest({ ...request, answers: { ...answers, rationale: '  No approval-relevant value changed. ' } })).toEqual({

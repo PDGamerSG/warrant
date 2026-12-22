@@ -136,7 +136,7 @@ describe('the judge path', () => {
       authorityStatus: 'notified-pending' as const,
       authorityReference: '',
     };
-    expect(await saveAssessment(deps, { updateId: 'U-102', revision: 2, evidence: 3, assumptions: 'sample-2', answers })).toMatchObject({ ok: true });
+    expect(await saveAssessment(deps, { updateId: 'U-102', revision: 2, evidence: 3, assumptions: 'sample-3', answers })).toMatchObject({ ok: true });
     expect((await approvalRegister(deps, SAMPLE_CATALOG)).map((r) => [r.rxswin, r.source])).toEqual([
       ['R152-SAMPLE-0001', 'Approval'],
       ['R152-SAMPLE-0002', 'U-102-A1'],

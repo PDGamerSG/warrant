@@ -46,7 +46,7 @@ const record = (updateId: string, vector: { revision: number; evidence: number }
   id,
   updateId,
   revision: vector.revision,
-  vector: { updateId, ...vector, assumptions: 'sample-2', profile: 'R152' },
+  vector: { updateId, ...vector, assumptions: 'sample-3', profile: 'R152' },
   digest: 'd'.repeat(64),
   snapshot: { cases: [], runCounts: { car: { performed: 23, failed: 0 } } } as unknown as AssessmentRecord['snapshot'],
   answers: {

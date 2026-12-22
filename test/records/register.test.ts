@@ -98,7 +98,7 @@ describe('the RXSWIN register', () => {
   });
 
   it('keeps the integrity reference optional', () => {
-    const request = { updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-2' };
+    const request = { updateId: 'U-102', revision: 2, evidence: 0, assumptions: 'sample-3' };
     const { integrityReference: _left, ...without } = ANSWERS;
     const parsed = parseAssessmentRequest({ ...request, answers: without });
     expect(parsed.ok && 'integrityReference' in parsed.answers).toBe(false);
