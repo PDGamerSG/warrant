@@ -83,7 +83,7 @@ async function findReview(deps: AnswerDeps, payload: ActionPayload): Promise<Fou
   }
   if (!found) return NOT_OPEN;
   const review = await loadReview(deps.store, found.update.id);
-  return review ? { review, ...(found.taskCaseId && { taskCaseId: found.taskCaseId }) } : NOT_OPEN;
+  return review ? { review: { ...review, update: found.update }, ...(found.taskCaseId && { taskCaseId: found.taskCaseId }) } : NOT_OPEN;
 }
 
 /** The updates by name, or the newest ten and how many more there are. */
@@ -400,15 +400,36 @@ const releaseSummary = (r: PlannedRelease) => ({
   notAssessed: r.notAssessed.length,
 });
 
-/** The first thing to say when someone asks whether a release can ship. The tests are no yes, and open tests are a clear not yet. */
-function canItShip(tests: ReadonlyArray<{ kept: number | null; total: number | null; runsNeeded: number | null }>, notAssessed = 0): string {
+/** How many tests count and what has to be driven, in one clause. */
+const standing = (kept: number, total: number, runs: number): string =>
+  kept === total ? `all ${total} tests count` : `${kept} of ${total} tests count and ${runs} new ${runs === 1 ? 'run is' : 'runs are'} needed`;
+
+/**
+ * The first thing to say when someone asks whether a release can ship. The tests are no yes, and
+ * open tests are a clear not yet. A change nobody has assessed comes first when it costs tests:
+ * the numbers without it would answer for a car nobody builds.
+ */
+function canItShip(
+  tests: ReadonlyArray<{ kept: number | null; total: number | null; runsNeeded: number | null }>,
+  { notAssessed = 0, withRequests }: { notAssessed?: number; withRequests?: PlannedApproval['withRequests'] } = {},
+): string {
   const sum = (of: (t: (typeof tests)[number]) => number | null) => tests.reduce((n, t) => n + (of(t) ?? 0), 0);
-  const [total, runs] = [sum((t) => t.total), sum((t) => t.runsNeeded)];
-  const open = total - sum((t) => t.kept);
-  const rest = notAssessed > 0 ? ` This leaves out ${notAssessed} ${notAssessed === 1 ? 'change' : 'changes'} in it that nobody has assessed.` : '';
-  if (tests.length === 0 || tests.some((t) => t.kept === null)) return `Warrant cannot say yet: the changes in it are not assessed, or contradict each other.${rest}`;
-  if (open === 0) return `Warrant does not decide that. All braking tests still count; a person has to decide on the release.${rest}`;
-  return `Not on these tests: ${open} of ${total} no longer ${open === 1 ? 'counts' : 'count'}, and ${runs} new ${runs === 1 ? 'run has' : 'runs have'} to be driven first. A person decides on the release.${rest}`;
+  const [kept, total, runs] = [sum((t) => t.kept), sum((t) => t.total), sum((t) => t.runsNeeded)];
+  const decided = tests.length > 0 && tests.every((t) => t.kept !== null);
+  const rest = (n: number) => (n > 0 ? ` This leaves out ${n} ${n === 1 ? 'change' : 'changes'} in it that nobody has assessed.` : '');
+  if (tests.length === 1 && withRequests && withRequests.kept !== null && (!decided || withRequests.kept !== kept || withRequests.runsNeeded !== runs)) {
+    const { issueKeys } = withRequests;
+    const all = standing(withRequests.kept, withRequests.total!, withRequests.runsNeeded!);
+    const others = rest(notAssessed - issueKeys.length);
+    const start = withRequests.kept < withRequests.total! || (decided && kept < total) ? 'Not yet' : 'Warrant does not decide that';
+    return decided
+      ? `${start}. With ${listed(issueKeys)}, which nobody has assessed, ${all}. Without ${issueKeys.length === 1 ? 'it' : 'them'}, ${standing(kept, total, runs)}. A person decides on the release.${others}`
+      : `${start}. Nobody has assessed the changes in it. With ${listed(issueKeys)} in one car, ${all}. A person decides on the release.${others}`;
+  }
+  if (!decided) return `Warrant cannot say yet: the changes in it are not assessed, or contradict each other.${rest(notAssessed)}`;
+  const open = total - kept;
+  if (open === 0) return `Warrant does not decide that. All braking tests still count; a person has to decide on the release.${rest(notAssessed)}`;
+  return `Not yet: ${open} of ${total} tests no longer ${open === 1 ? 'counts' : 'count'}, and ${runs} new ${runs === 1 ? 'run has' : 'runs have'} to be driven first. A person decides on the release.${rest(notAssessed)}`;
 }
 
 /** Whether a text names updates and nothing else, so that no release has to be looked for. */
@@ -441,7 +462,7 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
     // Several approvals, or requests alone: there is no list of updates to decide one by one.
     if (release && (release.approvals.length !== 1 || release.approvals[0]!.updateIds.length === 0)) {
       const [only] = release.approvals;
-      return { canItShip: canItShip(release.approvals, release.notAssessed.length), ...releaseSummary(release), ...notAssessedIn(release), ...(release.approvals.length === 1 && only?.withRequests && withThose(only.withRequests)), saved: false };
+      return { canItShip: canItShip(release.approvals, { notAssessed: release.notAssessed.length, withRequests: only?.withRequests }), ...releaseSummary(release), ...notAssessedIn(release), ...(release.approvals.length === 1 && only?.withRequests && withThose(only.withRequests)), saved: false };
     }
     if (release) ids = release.approvals[0]!.updateIds;
   }
@@ -455,7 +476,7 @@ export async function checkReleaseAnswer(deps: AnswerDeps, payload: ActionPayloa
   const track = release?.approvals[0]?.track;
   const pace = track && (await paceOf(deps.store, release!.approvals[0]!.approvalId));
   return {
-    ...(together && { canItShip: canItShip([together], release?.notAssessed.length) }),
+    ...(together && { canItShip: canItShip([together], { notAssessed: release?.notAssessed.length, withRequests: joined }) }),
     ...(release && { release: release.name, planned: release.date ?? 'no date in Jira' }),
     approval: approvalName,
     alone: parts.map((p) => ({ update: p.updateId, revision: p.revision, issue: p.issueKey, summary: p.summary, supportedCases: p.kept, cases: p.total, newRunsNeeded: p.runsNeeded })),
@@ -687,7 +708,7 @@ export async function trackChange(deps: AnswerDeps, payload: ActionPayload) {
     changes: r.trial.changes,
     finding: r.trial.headline,
     newRunsNeeded: r.trial.runsNeeded,
-    next: r.trial.open.length > 0 ? 'Offer to create the re-test tasks with plan-retest-tasks.' : 'No test needs a new run. The assessment is saved on the Warrant page.',
+    next: r.trial.open.length > 0 ? 'Offer to create the re-test tasks with plan-retest-tasks.' : 'No test needs a new run. No assessment is saved yet. A person saves it on the Warrant page, under Assessment.',
   };
 }
 
@@ -752,16 +773,26 @@ const IF_NOT = 'If the user cancels the review or the tool returns no "written",
 
 /** What creating the tasks of a plan writes to Jira, in one line for the review card. */
 async function plannedWork(deps: AnswerDeps, { review, rows, plan }: Exclude<Awaited<ReturnType<typeof retestPlan>>, Failure>) {
-  const tasks = new Set((await deps.store.listTasks(review.update.id)).map((t) => t.caseId));
-  const fresh = rows.filter((r) => !tasks.has(r.caseId)).length;
-  const reused = rows.length - fresh;
+  const stored = await deps.store.listTasks(review.update.id);
+  const alive = stored.length > 0 ? await deps.jira.existing(stored.map((t) => t.issueId)) : new Set<string>();
+  // A task deleted in Jira is created again, and one that has the current target is left alone.
+  const tasks = new Map(stored.filter((t) => alive.has(t.issueId)).map((t) => [t.caseId, t]));
+  const { revision, buildId } = review.revision;
+  const upToDate = (caseId: string) => {
+    const task = tasks.get(caseId);
+    return task?.state === 'open' && task.target.revision === revision && task.target.buildId === buildId;
+  };
+  const touched = rows.filter((r) => !upToDate(r.caseId));
+  if (touched.length === 0) return { error: `Every test asked about has its re-test task already, up to date with ${review.update.id} revision ${revision}. There is nothing to write to Jira.` };
+  const fresh = touched.filter((r) => !tasks.has(r.caseId)).length;
+  const reused = touched.length - fresh;
   const what = [
     fresh > 0 ? `create ${fresh} re-test ${fresh === 1 ? 'task' : 'tasks'}` : null,
     reused > 0 ? `update ${reused} existing ${reused === 1 ? 'task' : 'tasks'}` : null,
   ]
     .filter(Boolean)
     .join(' and ');
-  return { fresh, reused, whatHappens: `${what[0]!.toUpperCase()}${what.slice(1)} in space ${plan.projectKey}: ${namedOnCard(rows.map((r) => r.caseLabel))}` };
+  return { fresh, reused, whatHappens: `${what[0]!.toUpperCase()}${what.slice(1)} in space ${plan.projectKey}: ${namedOnCard(touched.map((r) => r.caseLabel))}` };
 }
 
 /** Says which tasks would be created, and gives the code that creating them needs. Changes nothing. */
@@ -769,7 +800,9 @@ export async function planRetestTasks(deps: AnswerDeps, payload: ActionPayload) 
   const p = await retestPlan(deps, payload);
   if (failed(p)) return p;
   const { update, revision } = p.review;
-  const { fresh, reused, whatHappens } = await plannedWork(deps, p);
+  const work = await plannedWork(deps, p);
+  if (failed(work)) return work;
+  const { fresh, reused, whatHappens } = work;
   return {
     update: update.id,
     revision: revision.revision,
@@ -791,7 +824,9 @@ export async function createRetestTasks(deps: AnswerDeps, payload: ActionPayload
   if (given !== p.code) {
     return { error: 'That confirmation code does not fit the current revision and tests. Call plan-retest-tasks again, show the user the list and ask again.' };
   }
-  const { whatHappens } = await plannedWork(deps, p);
+  const work = await plannedWork(deps, p);
+  if (failed(work)) return work;
+  const { whatHappens } = work;
   if (plainly(words(payload.whatHappens)) !== plainly(whatHappens)) {
     return { error: `What happens must be exactly "${whatHappens}", so that the user sees on the review card what is written to Jira.` };
   }

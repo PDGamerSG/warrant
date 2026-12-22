@@ -21,7 +21,7 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: "Warrant: which braking tests still count"
+      title: Warrant braking tests
       label: Warrant
       icon: resource:icons;warrant.svg
       # On every work item: a change request nobody tracks gets its answer here as well.
