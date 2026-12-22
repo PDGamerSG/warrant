@@ -39,7 +39,7 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: "Warrant: software updates and their evidence"
+      title: "Warrant: braking tests"
       description: Which planned releases and software updates still need braking tests, and by when driving has to start.
       thumbnail: resource:icons;warrant.svg
   # The same view for Jira's classic dashboards, which many sites still have. Atlassian deprecates this module by 17 May 2027.
@@ -49,7 +49,7 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: "Warrant: software updates and their evidence"
+      title: "Warrant: braking tests"
       description: Which planned releases and software updates still need braking tests, and by when driving has to start.
       thumbnail: resource:icons;warrant.svg
   jira:workflowValidator:
