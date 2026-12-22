@@ -38,6 +38,8 @@ export interface ReadChange {
   warnings: string[];
   /** How many of the changes start, in the text, from another value than the approved one. */
   startElsewhere: number;
+  /** Set when the text asks only for values the approved software has already. */
+  already?: string[];
 }
 
 const affectsBraking = (def: { influences: string[] | null }) => ALL_GROUPS.some((g) => influencesGroup(def.influences, g));
@@ -60,7 +62,7 @@ export function namesToSearch(catalogs: ReadonlyArray<Pick<Catalog, 'parameters'
   return [...new Set(names.map((n) => n.replace(/[^A-Za-z0-9 ._-]+/g, ' ').trim().toLowerCase()).filter((n) => n.length > 2))].slice(0, 40);
 }
 
-type Value = { value: ParamValue; from?: ParamValue; /** The sentence states it and wants nothing. */ stated?: true } | { unchanged: true } | { why: string } | null;
+type Value = { value: ParamValue; from?: ParamValue; /** The sentence states it and wants nothing. */ stated?: true } | { unchanged: true; /** The text leaves it alone and asks for nothing. */ left?: true } | { why: string } | null;
 
 /** The line of a form that holds the new value. */
 const NEW_VALUE = /^\W*(?:requested|new|target|desired|wanted|proposed)(?:\s+(?:value|version|setting))?\s*[:=|]\s*/i;
@@ -161,6 +163,13 @@ function newValue<T extends ParamValue>(text: string, approved: ParamValue | nul
   return others.length === 1 ? { value: others[0]! } : { why: SEVERAL };
 }
 
+/** Why a name comes without a usable value: there is no number, or one that cannot be this value. */
+function noValue(item: Item, quote: string): string {
+  if (item.kind === 'component') return 'The text gives no version.';
+  const unusable = /(?:^|\s)[-\u2212]\s?\d|\d\s*(?:mph|m\/s|km\/h|kph|kmh|ms|s|sec|seconds?|metres?|meters?|m)\b/i.test(quote);
+  return unusable ? `The text gives no value that can be read in ${item.def.unit}.` : 'The text gives no value.';
+}
+
 const joined = (names: string[]) => `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 /** For reading many work items: a component that no braking test depends on is worth a question only when its version is given. */
@@ -212,7 +221,7 @@ export function readChange(text: string, catalog: Names, asked = false): ReadCha
       const before = sentence.slice(mentions[i - 1]?.end ?? 0, m.start);
       const against = OPEN.test(after) ? 'The text says that the value is still open.' : read && 'value' in read ? (objection(sentence, before, m.words, after, vehicles) ?? (item.kind === 'parameter' && item.def.unit === 's' && ONLY_SOME.test(after) ? FOR_SOME : null) ?? (testOrder(at, sentence) ? TO_TEST : null)) : null;
       const stated = (m.phrase || !isTerse(sentence)) && !WISH.test(sentence) && !PLEASE_DO.test(text);
-      let value: Value = against ? { why: against } : !read && isLeftAlone(before, after) ? { unchanged: true } : read && 'value' in read && stated ? { ...read, stated } : read;
+      let value: Value = against ? { why: against } : !read && isLeftAlone(before, after) ? { unchanged: true, left: true } : read && 'value' in read && stated ? { ...read, stated } : read;
       if (value && 'why' in value && value.why === DIFFERENCE && item.kind === 'parameter' && typeof approved === 'number') {
         const to = afterDifference(sentence, approved, item.def.unit);
         if (to !== null) value = { why: `${DIFFERENCE} From the approved ${withUnit(approved, item.def.unit)} it would be ${withUnit(to, item.def.unit)}.` };
@@ -237,6 +246,7 @@ export function readChange(text: string, catalog: Names, asked = false): ReadCha
 
   const changes: FoundChange[] = [];
   const warnings: string[] = [];
+  const already: string[] = [];
   let startElsewhere = 0;
   for (const [item, uses] of seen) {
     const { kind, def } = item;
@@ -253,12 +263,19 @@ export function readChange(text: string, catalog: Names, asked = false): ReadCha
     else if (!first) {
       // "The warning comes at 2.0 s. Please adapt it" still asks for something.
       const open = uses.every((u) => u.value === null) ? uses[0] : uses.find((u) => u.value === null && ASKS.test(u.quote));
-      if (open) unclear.push({ label, why: `The text gives no ${kind === 'parameter' ? 'value' : 'version'}.`, quote: open.quote });
+      if (open) unclear.push({ label, why: noValue(item, open.quote), quote: open.quote });
+      else if (approved !== null && uses.some((u) => u.value && 'unchanged' in u.value && !u.value.left && WISH.test(plain(u.quote)) && !STAYS.test(plain(u.quote)))) already.push(`${label} is already ${withUnit(approved, unit)}.`);
     } else {
       const to = first.value.value;
       const checked = kind === 'parameter' ? parseEdits({ [key]: to }, catalog.parameters) : { ok: VERSION.test(String(to)), error: 'This is not a version Warrant can read.' };
       if (!checked.ok) {
         unclear.push({ label, why: 'error' in checked ? checked.error : '', quote: first.quote });
+        continue;
+      }
+      const start = given.map((u) => u.value.from).find((v) => v !== undefined && v !== approved);
+      const owner = start === undefined ? undefined : items.find((x) => roleOf(x) !== roleOf(item) && x.kind === 'parameter' && x.def.unit === unit && x.def.tryable && catalog.baseline.parameters[x.def.key] === start);
+      if (owner) {
+        unclear.push({ label, why: `The text starts from ${withUnit(start!, unit)}. That is ${owner.def.label} today; ${label} is ${withUnit(approved, unit)}.`, quote: first.quote });
         continue;
       }
       const doubt = doubtInText({ item, to, approved }, sentences, first.at, items, asked) ?? (first.value.stated ? { why: DESCRIBES, quote: first.quote } : null);
@@ -267,10 +284,9 @@ export function readChange(text: string, catalog: Names, asked = false): ReadCha
         continue;
       }
       changes.push({ kind, key, label, unit: unit ?? '', approved, to, quote: first.quote });
-      const from = given.map((u) => u.value.from).find((v) => v !== undefined && v !== approved);
-      if (from !== undefined) {
+      if (start !== undefined) {
         startElsewhere += 1;
-        warnings.push(`The request says ${label} is ${withUnit(from, unit)} today. The approved software has ${withUnit(approved, unit)}.`);
+        warnings.push(`The request says ${label} is ${withUnit(start, unit)} today. The approved software has ${withUnit(approved, unit)}.`);
       }
     }
   }
@@ -317,7 +333,7 @@ export function readChange(text: string, catalog: Names, asked = false): ReadCha
   const title = text.split('\n')[0]!;
   const where = changes.map((c) => ONLY_WHERE.exec(c.quote)?.[1] ?? ONLY_WHERE.exec(title)?.[1]).find((w) => w !== undefined);
   if (where) warnings.push(`The text speaks of ${where.toLowerCase()}. The answer is for a change that always applies.`);
-  return { changes, unclear, warnings, startElsewhere };
+  return { changes, unclear, warnings, startElsewhere, ...(changes.length === 0 && unclear.length === 0 && already.length > 0 && { already }) };
 }
 
 /** What people wrote on a work item. */
@@ -377,5 +393,6 @@ export function readWithComments({ summary, text, comments }: IssueWords, catalo
       unclear = [...unclear, { label: c.label, ...doubt }];
     }
   }
-  return { ...read, changes, unclear };
+  const { already, ...rest } = read;
+  return { ...rest, changes, unclear, ...(already && changes.length === 0 && unclear.length === 0 && { already }) };
 }

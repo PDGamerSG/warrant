@@ -18,21 +18,29 @@ export function roleOf(item: Item): Role | null {
   return /before (?:an? )?(?:impact|collision) at which .*\bbrak|\bbrak(?:e|ing) threshold\b/i.test(words) ? 'brake' : null;
 }
 
+/** "At 1.1 s TTC" behind the word. */
+const AT_TTC = '\\s+at(?=\\s+\\d+(?:\\.\\d+)?\\s*(?:ms|milliseconds?|s|secs?|seconds?)\\s+TTC\\b)';
+
 /** Other names for a value. */
 const NAMES: Record<Role, string[]> = {
   brake: [
     'br(?:ea?|a)?k(?:e|ing)?\\s+th?r?e?sh+(?:h?old)?s?',
     'brk\\s+thr\\.?',
     '(?:brak(?:e|ing)|intervention)\\s+(?:(?:activation|trigger|intervention)\\s+)?(?:threshold|trigger|point)s?(?:\\s+(?:time|timing))?',
-    'ttc(?:\\s+threshold)?',
+    // "1.1 s TTC" is a value with its kind behind it, and names nothing that follows.
+    '(?<!\\d\\s*(?:ms|milliseconds?|s|secs?|seconds?)\\s+)ttc(?:\\s+threshold)?',
     'time[- ]to[- ]collision threshold',
+    'brak(?:e|ing)\\s+lead(?:\\s+time)?',
+    `brak(?:es?|ing)${AT_TTC}`,
   ],
   warn: [
     '(?:warn(?:ing)?|alert|FCW)\\s+(?:lead\\s+time|lead|time|timing|threshold|TTC)',
-    'lead time(?: of the warning)?',
+    // The lead time of the brakes is another value.
+    '(?<!\\b(?:brak(?:e|ing)|AEBS?|intervention)\\s+)lead time(?: of the warning)?',
     // The time to collision of the warning is not that of the brakes.
     '(?:TTC|time[- ]to[- ]collision)(?:\\s+threshold)?\\s+(?:of|for)\\s+(?:the\\s+)?(?:driver\\s+|(?:forward\\s+)?collision\\s+)?(?:warning|alert|FCW)',
     'warn\\w*\\s+(?:the\\s+driver\\s+)?at\\s+(?:a\\s+)?TTC(?:\\s+of)?',
+    `warn(?:ing)?(?:\\s+the\\s+driver)?${AT_TTC}`,
   ],
   speed: [
     '(?:highest|max(?:imum|imal|\\.)?|top)\\s+(?:active|activation|AEBS?|(?:emergency\\s+)?braking)\\s+speed',
@@ -160,6 +168,9 @@ export function mentionsIn(sentence: string, items: Item[], text: string): Menti
   for (const last of new Set(items.flatMap((x) => (x.kind === 'component' ? [x.def.label.split(/\s+/).at(-1)!] : [])))) {
     if (last.length > 3) add(`${escaped(last)}(?=\\s+(?:(?:to|version)\\s+)?v?\\d+\\.\\d)`, items.filter((x) => x.kind === 'component' && x.def.label.endsWith(last)));
   }
+  // "AEB lead time" can be the time of the warning or of the brakes.
+  const lead = items.filter((x) => ['brake', 'warn'].includes(roleOf(x) ?? ''));
+  if (lead.length > 1) add('(?:AEBS?|intervention)\\s+lead\\s+time', lead);
   // "The gap between warning and braking should be 1 second" gives neither of the two.
   const aboutBraking = ABOUT_BRAKING.test(text) && !GAP.test(sentence);
   for (const role of ['brake', 'warn', 'speed'] as const) {
