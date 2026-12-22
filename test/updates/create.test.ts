@@ -25,7 +25,7 @@ describe('assessing another change', () => {
     expect(await f.store.getUpdate('U-103')).toMatchObject({ summary: 'Earlier collision warning', currentRevision: 1 });
     const review = (await loadReview(f.store, 'U-103'))!;
     expect(review.result.changedParameters).toEqual(['aeb.warn_lead_s']);
-    // EQ-2 lets the warning lead move between 1.8 and 2.4 s for every case.
+    // EQ-2 lets the warning lead move between 2.0 and 2.4 s for every case.
     expect(review.result.counts['carried-forward-under-assumption']).toBe(10);
   });
 

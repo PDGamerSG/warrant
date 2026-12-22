@@ -38,7 +38,7 @@ describe('the Warrant panel on an issue', () => {
       updateId: 'U-102',
       revision: 2,
       evidence: 0,
-      assumptions: 'sample-2',
+      assumptions: 'sample-3',
       answers: {
         otherSystems: 'None beyond AEB.',
         changesFunctions: 'no',

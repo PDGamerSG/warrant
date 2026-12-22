@@ -137,7 +137,7 @@ export const SAMPLE_RUNS: TestRun[] = [
 ];
 
 /** Raise this when the bundled assumptions change; saved assessments then show as out of date. */
-export const SAMPLE_ASSUMPTIONS_VERSION = 'sample-2';
+export const SAMPLE_ASSUMPTIONS_VERSION = 'sample-3';
 
 export const SAMPLE_ASSUMPTIONS: Assumption[] = [
   {
@@ -156,12 +156,13 @@ export const SAMPLE_ASSUMPTIONS: Assumption[] = [
   {
     id: 'EQ-2',
     parameter: 'aeb.warn_lead_s',
-    lo: 1.8,
+    // Braking at 1.2 s comes 0.8 s after a warning at 2.0 s, the least that UN R152 5.2.1.1 accepts for cars.
+    lo: 2.0,
     hi: 2.4,
     caseIds: MODELED_CASES.map((c) => c.id),
     baseline: { 'aeb.ttc_brake_s': 1.2, 'aeb.max_speed_kph': 60 },
     baselineComponents: { 'aeb-ctrl': '4.1.0' },
-    basis: 'Warning timing study CS-17 (sample): the warning still came at least 0.8 s before braking, which did not move, across 1.8–2.4 s.',
+    basis: 'Warning timing study CS-17 (sample): the warning still came at least 0.8 s before braking, which did not move, across 2.0–2.4 s.',
     reviewer: 'Validation lead (sample)',
     approvedAt: '2026-09-11',
   },
