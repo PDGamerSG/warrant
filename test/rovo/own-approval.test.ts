@@ -50,7 +50,7 @@ describe('the agent on an approval of your own', () => {
     expect(await previewChange(deps, { update: updateId, parameter: 'crossing threshold', value: '1.0 s' })).toMatchObject({
       supportedCases: { saved: 10, preview: 22 },
     });
-    expect(await explainCase(deps, { update: updateId, case: 'bicycle 36 fully loaded' })).toMatchObject({ caseId: 'n1-bike-mm-36' });
+    expect(await explainCase(deps, { update: updateId, case: 'bicycle 36 fully loaded' })).toMatchObject({ case: 'Van: crossing bicycle, 36 km/h, fully loaded' });
   });
 });
 

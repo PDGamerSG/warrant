@@ -399,7 +399,7 @@ modules:
           title: Tests
           type: string
           required: false
-          description: Only these tests, separated by semicolons, in ids or plain words. Leave empty for every open test.
+          description: Only these tests, separated by semicolons, in plain words. Leave empty for every open test.
     - key: create-retest-tasks
       name: Create re-test tasks
       function: fn-create-tasks
